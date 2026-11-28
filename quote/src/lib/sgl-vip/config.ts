@@ -20,7 +20,7 @@ export const VIP_REGIONS = ["벳부", "다카마쓰", "마쓰야마", "후지", 
 export const VIP_CONSENT_VERSION = "2026-11-01.3";
 
 /**
- * 인스타그램 릴스로 공개된 혜택(1탄 11/1, 2탄 11/8, 3탄 11/14). CMS(vip-benefits)의 기본 항목이라
+ * 인스타그램 릴스로 공개된 혜택(1탄 11/1, 2탄 11/8, 3탄 11/14, 4탄 11/22, 5탄 11/29). CMS(vip-benefits)의 기본 항목이라
  * 스토어에 없어도 랜딩·관리자에 보이고, 관리자에서 저장하면 스토어 값이 우선한다. reveal_at 은 릴스 게시 시각.
  */
 export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
@@ -67,6 +67,42 @@ export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
     note: "연회비 페이백 혜택이에요. 항공 포함 패키지를 한 번만 이용해도 연회비 10만원만큼 돌려받아요.",
     image: "/sgl-vip/kagoshima-view.jpg",
     image_alt: "가고시마 골프장에서 바라본 사쿠라지마",
+  },
+  {
+    id: "benefit-4",
+    sort_order: 4,
+    status: "publish",
+    reveal_at: "2026-11-22T05:00",
+    title: "제주 라헨느 골프 & 리조트 1박 2일",
+    highlight: "주중 1인 4만원 할인",
+    items: [
+      "37평형 4인실 리조트 1박 · 트윈룸 2개, 욕실 2개, 거실, 키친",
+      "36홀 그린피, 조식, 커피 포함",
+      "렌터카 36시간과 보험까지",
+    ],
+    before_text: "홈페이지 공지가 주중 1인 28.9만원",
+    after_text: "주중 1인 24.9만원",
+    note: "12월 한정 특가예요. SGL 카카오톡 채널 고객 특가(26.9만원)보다도 2만원 더 저렴해요.",
+    image: "/sgl-vip/jeju-laheune.jpg",
+    image_alt: "제주 라헨느 골프장의 그린과 오름이 보이는 풍경",
+  },
+  {
+    id: "benefit-5",
+    sort_order: 5,
+    status: "publish",
+    reveal_at: "2026-11-29T05:00",
+    title: "후지산 설산뷰 당일치기 골프",
+    highlight: "1인 5만원 할인",
+    items: [
+      "도쿄 시내 원하는 곳에서 전용 차량으로 왕복 송영",
+      "눈 덮인 후지산을 바라보며 18홀",
+      "설산뷰는 10월 말부터 6월 말까지 · 4·5월은 골프 최고 시즌",
+    ],
+    before_text: "1인 31.9만원",
+    after_text: "1인 26.9만원부터",
+    note: "4인이 함께 가면 20만원이 할인돼요. SGL 카카오톡 채널 고객가는 29.9만원부터예요.",
+    image: "/sgl-vip/fuji-snow.jpg",
+    image_alt: "단풍 든 숲 너머로 보이는 눈 덮인 후지산",
   },
 ];
 
