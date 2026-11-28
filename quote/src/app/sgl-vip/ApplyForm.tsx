@@ -83,7 +83,7 @@ export default function ApplyForm() {
       <h3 ref={doneTitle} tabIndex={-1}>사전신청이 완료되었습니다</h3>
       <p><b>{name.trim()}</b>님, 남겨주신 연락처로 담당자가 SGL VIP 상세 내용을 안내해 드릴게요.</p>
       <ul>
-        <li><span>매주 일요일 19시</span>새 혜택 공개</li>
+        <li><span>매주 일요일</span>새 혜택 공개</li>
         <li><span>12월 26일</span>SGL VIP 오픈</li>
       </ul>
       <button type="button" className="vip-btn vip-btn--ghost" onClick={share}><Icon name="share" /> {copied ? "링크를 복사했어요" : "함께 라운딩할 분께 공유하기"}</button>

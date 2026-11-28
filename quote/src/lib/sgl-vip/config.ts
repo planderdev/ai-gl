@@ -6,12 +6,11 @@ import type { VipBenefit } from "@/types";
 
 const KST_MS = 9 * 3600_000;
 const DAY_MS = 86_400_000;
-const REVEAL_HOUR = 19;
 
 /** 광고 기준 "12월 26일 오픈". 오픈 시각은 정해지지 않아 D-Day 표시에만 쓴다 */
 export const VIP_OPEN_AT = Date.UTC(2026, 11, 26) - KST_MS;
-/** 첫 혜택은 11/1 광고로 공개됐으므로 페이지의 다음 공개는 11/8(일) 19시부터 센다 */
-const FIRST_NEXT_REVEAL_AT = Date.UTC(2026, 10, 8, REVEAL_HOUR) - KST_MS;
+/** 첫 혜택은 11/1 광고로 공개됐으므로 페이지의 다음 공개는 11/8(일)부터 센다 */
+const FIRST_NEXT_REVEAL_AT = Date.UTC(2026, 10, 8) - KST_MS;
 
 export const VIP_ANNUAL_FEE = "10만원";
 export const VIP_SUPPORT_TEL = "1544-7567";
@@ -120,15 +119,14 @@ export const normalizeInstagram = (v: string) => v.trim().replace(/^https?:\/\/(
 export const isValidInstagram = (id: string) => /^[A-Za-z0-9._]{0,30}$/.test(id);
 
 /**
- * 다음 공개 시각(매주 일요일 19시). 마지막 혜택이 그 일요일 전에 당겨 공개됐으면(3탄은 토요일 밤) 그 주 몫으로 보고 다음 주로 넘긴다.
- * 오픈 이후로 넘어가면 null
+ * 다음 공개일(매주 일요일, 그날 0시 KST). 시각은 정하지 않고 일요일 중 릴스와 함께 공개하므로, 오늘이 일요일이면
+ * 새 혜택이 올라오기 전까지 오늘을 가리킨다. 마지막 혜택이 그 일요일 전에 당겨 공개됐으면(3탄은 토요일 밤) 그 주 몫으로 보고
+ * 다음 주로 넘긴다. 오픈 이후로 넘어가면 null
  */
 export function nextRevealAt(now: number, lastRevealAt = -Infinity): number | null {
-  const shifted = now + KST_MS;
-  const midnight = Math.floor(shifted / DAY_MS) * DAY_MS;
-  let t = midnight + ((7 - new Date(midnight).getUTCDay()) % 7) * DAY_MS + REVEAL_HOUR * 3600_000;
-  if (t <= shifted) t += 7 * DAY_MS;
-  let at = Math.max(t - KST_MS, FIRST_NEXT_REVEAL_AT);
+  const midnight = Math.floor((now + KST_MS) / DAY_MS) * DAY_MS;
+  const sunday = midnight + ((7 - new Date(midnight).getUTCDay()) % 7) * DAY_MS;
+  let at = Math.max(sunday - KST_MS, FIRST_NEXT_REVEAL_AT);
   if (at - lastRevealAt < 3.5 * DAY_MS) at += 7 * DAY_MS;
   return at < VIP_OPEN_AT ? at : null;
 }
@@ -140,9 +138,10 @@ export const dDayLabel = (d: number) => (d > 0 ? `D-${d}` : d === 0 ? "D-DAY" : 
 export const parseKst = (s: unknown) => (typeof s === "string" && s ? new Date(`${s.trim().replace(" ", "T").slice(0, 16)}:00+09:00`).getTime() : NaN);
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-export function formatKst(ms: number) {
+/** "12월 6일 (일)" */
+export function formatKstDate(ms: number) {
   const d = new Date(ms + KST_MS);
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEKDAYS[d.getUTCDay()]}) ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEKDAYS[d.getUTCDay()]})`;
 }
 
 const ORDINALS = ["첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"];

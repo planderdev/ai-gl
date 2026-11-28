@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Image from "next/image";
-import { dDayLabel, dDayOf, formatKst, nextRevealAt, ordinalLabel, parseKst, VIP_ANNUAL_FEE, VIP_SUPPORT_TEL } from "@/lib/sgl-vip/config";
+import { dDayLabel, dDayOf, formatKstDate, nextRevealAt, ordinalLabel, parseKst, VIP_ANNUAL_FEE, VIP_SUPPORT_TEL } from "@/lib/sgl-vip/config";
 import { loadVipBenefits } from "@/lib/sgl-vip/service";
 import type { VipBenefit } from "@/types";
 import { suit } from "../fonts/suit";
@@ -11,11 +11,11 @@ import StickyCta from "./StickyCta";
 import { DdayText, RevealCountdown } from "./Timers";
 import "./sgl-vip.css";
 
-/** 광고 유입을 CDN 캐시로 받되 일요일 19시 공개가 1분 안에 반영되도록 한다 */
+/** 광고 유입을 CDN 캐시로 받되 일요일 혜택 공개가 1분 안에 반영되도록 한다 */
 export const revalidate = 60;
 
 const TITLE = "SGL VIP 사전신청 | 12월 26일 오픈";
-const DESCRIPTION = "SGL 인스타그램 운영 1주년, 감사의 마음을 담아 SGL VIP가 12월 26일 오픈합니다. 연회비 10만원, 매주 일요일 19시 VIP 혜택 공개. 지금 사전신청하세요.";
+const DESCRIPTION = "SGL 인스타그램 운영 1주년, 감사의 마음을 담아 SGL VIP가 12월 26일 오픈합니다. 연회비 10만원, 매주 일요일 VIP 혜택 공개. 지금 사전신청하세요.";
 export const metadata: Metadata = {
   // 링크 미리보기(카카오톡·인스타 DM)는 절대 주소가 필요하다. 운영 도메인을 연결하면 Vercel 이 이 값을 바꿔 준다
   metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "ai-gl.vercel.app"}`),
@@ -82,7 +82,7 @@ export default async function SglVipPage() {
           <p className="vip-hero__lead">일본 골프여행을 즐기시는 분들께 특별한 소식이 있습니다.</p>
           <ul className="vip-facts">
             <li><span>연회비</span><strong>{VIP_ANNUAL_FEE}</strong></li>
-            <li><span>혜택 공개</span><strong>매주 일요일 19시</strong></li>
+            <li><span>혜택 공개</span><strong>매주 일요일</strong></li>
           </ul>
           <a id="vip-hero-cta" className="vip-btn" href="#apply">사전신청하기 <Icon name="arrow" /></a>
           <p className="vip-hero__foot">사전신청은 무료이며, 결제는 진행되지 않습니다.</p>
@@ -102,7 +102,7 @@ export default async function SglVipPage() {
         <div className="vip-wrap">
           <header className="vip-head vip-reveal">
             <p className="vip-eyebrow">VIP 혜택 공개</p>
-            <h2>매주 일요일 19시,<br />VIP 혜택을 하나씩 공개합니다.</h2>
+            <h2>매주 일요일,<br />VIP 혜택을 하나씩 공개합니다.</h2>
           </header>
           <div className="vip-benefits__list">
             {benefits.map((b, i) => <BenefitCard key={b.id} benefit={b} index={i} />)}
@@ -111,7 +111,7 @@ export default async function SglVipPage() {
                 <Image className="vip-lock__bg" src="/sgl-vip/onsen.jpg" alt="" fill sizes="(min-width: 860px) 1180px, 100vw" />
                 <div className="vip-lock__copy">
                   <p className="vip-tag vip-tag--dark"><Icon name="lock" /> {ordinalLabel(benefits.length + 1)} 혜택</p>
-                  <h3>다음 혜택은 <br className="vip-only-mobile" />{formatKst(reveal)} 공개</h3>
+                  <h3>다음 혜택은 <br className="vip-only-mobile" />{formatKstDate(reveal)} 공개</h3>
                   <p>사전신청하시면 공개되는 혜택과 가입 방법을 담당자가 함께 안내해 드려요.</p>
                 </div>
                 <RevealCountdown target={reveal} />
@@ -128,7 +128,7 @@ export default async function SglVipPage() {
             <h2>SGL VIP는<br />이렇게 시작됩니다.</h2>
             <ol className="vip-steps">
               <li><span>지금</span><h3>사전신청</h3><p>연락처를 남겨주시면 담당자가 상세 내용을 안내해 드립니다.</p></li>
-              <li><span>매주 일요일 19시</span><h3>VIP 혜택 공개</h3><p>이 페이지에서 혜택을 하나씩 공개합니다.</p></li>
+              <li><span>매주 일요일</span><h3>VIP 혜택 공개</h3><p>이 페이지에서 혜택을 하나씩 공개합니다.</p></li>
               <li><span>12월 26일</span><h3>SGL VIP 오픈</h3><p>연회비 {VIP_ANNUAL_FEE}</p></li>
             </ol>
           </div>

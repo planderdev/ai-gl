@@ -169,7 +169,7 @@ COLLECTIONS.push(
   },
   {
     id: "vip-benefits", label: "VIP 혜택 공개", singular: "혜택", titleField: "title", searchFields: ["title", "highlight"],
-    desc: "상태가 '공개'이고 공개 일시가 지난 혜택만 랜딩페이지에 나타납니다(최대 1분 지연). 공개 전 내용은 고객 화면으로 전달되지 않습니다. 릴스로 공개된 1~5탄은 기본으로 들어 있어 삭제할 수 없고, 내리려면 상태를 '숨김'으로 바꾸세요. 다음 혜택을 공개 일시와 함께 미리 등록하면 랜딩 카운트다운이 그 시각을 가리키고, 없으면 다음 일요일 19시를 가리킵니다.",
+    desc: "상태가 '공개'이고 공개 일시가 지난 혜택만 랜딩페이지에 나타납니다(최대 1분 지연). 공개 전 내용은 고객 화면으로 전달되지 않습니다. 릴스로 공개된 1~5탄은 기본으로 들어 있어 삭제할 수 없고, 내리려면 상태를 '숨김'으로 바꾸세요. 다음 혜택을 공개 일시와 함께 미리 등록하면 랜딩 카운트다운이 그 시각을 가리키고, 없으면 다음 일요일을 가리킵니다.",
     statusField: "status", statusOptions: PUBLISH,
     columns: [{ key: "title", label: "혜택" }, { key: "highlight", label: "핵심 문구" }, { key: "reveal_at", label: "공개 일시", type: "date" }, { key: "status", label: "상태", type: "status" }, { key: "sort_order", label: "순서", type: "number" }],
     defaults: { status: "draft", sort_order: VIP_ANNOUNCED_BENEFITS.length + 1 }, sortBy: { key: "sort_order", dir: "asc" }, seedItems: VIP_ANNOUNCED_BENEFITS as unknown as Record<string, unknown>[],

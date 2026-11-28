@@ -24,7 +24,7 @@ export function DdayText({ initial }: { initial: string }) {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** 다음 혜택 공개까지 남은 시간. 0 이 되면 새 혜택이 반영될 때까지 페이지 데이터를 다시 받는다(캐시 최대 1분) */
+/** 다음 혜택 공개일(일요일 0시)까지 남은 시간. 0 이 되면 새 혜택이 반영될 때까지 페이지 데이터를 다시 받는다(캐시 최대 1분) */
 export function RevealCountdown({ target }: { target: number }) {
   const router = useRouter();
   const now = useNow();
@@ -36,7 +36,7 @@ export function RevealCountdown({ target }: { target: number }) {
     const id = setInterval(() => { router.refresh(); if (++tries >= 6) clearInterval(id); }, 20_000);
     return () => clearInterval(id);
   }, [expired, router]);
-  if (expired) return <p className="vip-count__soon">새 혜택을 공개하고 있어요. 잠시만 기다려 주세요.</p>;
+  if (expired) return <p className="vip-count__soon">오늘 새 혜택이 공개돼요. 조금만 기다려 주세요.</p>;
   const cells: [string, number | null][] = [
     ["일", left == null ? null : Math.floor(left / 86400)],
     ["시간", left == null ? null : Math.floor((left % 86400) / 3600)],
