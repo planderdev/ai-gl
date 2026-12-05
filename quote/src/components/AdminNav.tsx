@@ -10,6 +10,7 @@ type Group = { key: string; label: string; icon: string; href?: string; children
 const MENU: Group[] = [
   { key: "dashboard", label: "대시보드", icon: "ri-dashboard-line", href: "/" },
   { key: "guide", label: "사용 가이드", icon: "ri-book-open-line", href: "/guide" },
+  { key: "features", label: "기능소개서", icon: "ri-file-list-2-line", href: "/features" }, // 지금 제공하는 기능을 업무 영역별로 정리한 문서
   // 상품관리 = 원가표 기준 구조(국가 › 지역 › 상품군 › 원가표)와 그 단가·운임
   { key: "product", label: "상품관리", icon: "ri-golf-ball-line", children: [
     { label: "상품 구조 · 원가표", href: "/products" }, { label: "새 원가표 만들기", href: "/products/new" }, { label: "원가표 엑셀 가져오기", href: "/products/new#import" }, { label: "입력표 빈 양식 받기", href: "/api/input-template", external: true },

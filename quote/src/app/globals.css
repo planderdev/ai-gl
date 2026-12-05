@@ -161,6 +161,24 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .doc-sheet > * + * { margin-top: 3.4mm; }
 }
 
+/* ---------- 기능소개서(/features): 인쇄하면 화면 틀을 빼고 본문만 나간다 ---------- */
+.feat-doc { display: flex; flex-direction: column; gap: var(--space-16); }
+.feat-chip { min-height: 20px; padding: 0 var(--space-8); font-size: var(--font-size-11, 11px); }
+.feat-table tbody td { vertical-align: top; }
+.feat-link { color: var(--admin-primary); } /* 전역 a { color: inherit } 보다 앞서도록 클래스로 준다 */
+@media print {
+  body:has(.feat-doc) { background: #fff; }
+  body:has(.feat-doc) .admin-header, body:has(.feat-doc) .admin-sidebar, body:has(.feat-doc) .admin-content > [role="status"] { display: none !important; }
+  body:has(.feat-doc) .admin-layout { display: block; min-height: 0; }
+  body:has(.feat-doc) .admin-content { display: block; max-width: none; padding: 0; }
+  .feat-doc { display: block; }
+  .feat-doc > * + * { margin-top: 5mm; }
+  .feat-doc .admin-card, .feat-doc .admin-page-head { box-shadow: none; }
+  .feat-doc .admin-card__head { break-after: avoid; }
+  .feat-doc tr, .feat-doc .feat-tile { break-inside: avoid; }
+  .feat-doc .admin-table tbody td { padding: 2mm 3mm; font-size: 10pt; }
+}
+
 @media (max-width: 1024px) { .admin-sidebar { display: none; } .admin-content { padding: var(--space-16); } .admin-page-head { padding: var(--space-20); } }
 
 /* ---------- 로그인 (admin/assets/css/login.css) ---------- */
