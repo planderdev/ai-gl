@@ -1,0 +1,134 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
+import type { PayStatus, Settlement } from "@/types";
+import { CATEGORY_LABEL, COST_CATEGORIES, PAY_LABEL, PAY_STATUSES, STAGE_LABEL, TIMING_LABEL, payablesOf, type PayableRow } from "@/lib/settlements/calc";
+import { krw } from "@/lib/format";
+
+/** 지급 내역: 모든 정산의 지급 항목을 거래처·상태로 모아 보고, 고른 줄을 한 번에 지급요청·지급완료 처리한다 */
+type Filters = { q: string; status: string; category: string; supplier: string; month: string; timing: string };
+const NONE: Filters = { q: "", status: "", category: "", supplier: "", month: "", timing: "" };
+const PAY_CHIP: Record<PayStatus, string> = { unpaid: "admin-chip admin-chip--gray", requested: "admin-chip admin-chip--warning", paid: "admin-chip admin-chip--success" };
+const monthLabel = (ym: string) => `${ym.slice(2, 4)}년 ${Number(ym.slice(5, 7))}월`;
+const keyOf = (p: PayableRow) => `${p.settlementId}:${p.line.id}`;
+const NO_SUPPLIER = "(거래처 미지정)";
+const PAGE = 200;
+
+export default function PayableBoard({ items, today }: { items: Settlement[]; today: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [f, setF] = useState<Filters>({ ...NONE, status: "open" });
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [date, setDate] = useState(today);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+
+  const all = useMemo(() => payablesOf(items).sort((a, b) => a.departDate.localeCompare(b.departDate) || a.code.localeCompare(b.code)), [items]);
+  const months = useMemo(() => [...new Set(all.map((p) => p.departDate.slice(0, 7)))].sort().reverse(), [all]);
+  const match = (p: PayableRow, x: Filters, skip?: keyof Filters) => {
+    const l = p.line;
+    if (skip !== "status" && x.status && (x.status === "open" ? l.payStatus === "paid" : l.payStatus !== x.status)) return false;
+    if (skip !== "category" && x.category && l.category !== x.category) return false;
+    if (skip !== "supplier" && x.supplier && (l.supplier || NO_SUPPLIER) !== x.supplier) return false;
+    if (x.month && !p.departDate.startsWith(x.month)) return false;
+    if (x.timing && l.timing !== x.timing) return false;
+    const q = x.q.trim().toLowerCase();
+    return !q || [l.supplier, l.item, p.code, p.productName, p.customerName, l.memo ?? ""].some((v) => v.toLowerCase().includes(q));
+  };
+  const shown = useMemo(() => all.filter((p) => match(p, f)), [all, f]);
+  // 거래처별 합계는 거래처 조건만 빼고 계산해, 누른 뒤에도 다른 거래처가 보이게 한다
+  const bySupplier = useMemo(() => {
+    const m = new Map<string, { lines: number; krw: number; jpy: number }>();
+    for (const p of all.filter((x) => match(x, f, "supplier"))) { const k = p.line.supplier || NO_SUPPLIER; const v = m.get(k) ?? { lines: 0, krw: 0, jpy: 0 }; v.lines++; v.krw += p.krw; v.jpy += p.foreign; m.set(k, v); }
+    return [...m.entries()].sort((a, b) => b[1].krw - a[1].krw);
+  }, [all, f]);
+  const sum = shown.reduce((a, p) => ({ krw: a.krw + p.krw, jpy: a.jpy + p.foreign }), { krw: 0, jpy: 0 });
+  const shownKeys = shown.map(keyOf);
+  const pickedRows = shown.filter((p) => picked.has(keyOf(p)));
+  const pickedSum = pickedRows.reduce((a, p) => ({ krw: a.krw + p.krw, jpy: a.jpy + p.foreign }), { krw: 0, jpy: 0 });
+  const allPicked = shownKeys.length > 0 && shownKeys.every((k) => picked.has(k));
+  const filtered = JSON.stringify(f) !== JSON.stringify(NONE);
+  const set = <K extends keyof Filters>(k: K, v: Filters[K]) => { setF((x) => ({ ...x, [k]: x[k] === v ? "" : v })); setLimit(PAGE); };
+  const toggle = (k: string) => setPicked((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+
+  async function pay(payStatus: PayStatus) {
+    const rows = pickedRows.filter((p) => p.stage !== "closed");
+    if (!rows.length) { setNote("마감된 정산의 줄은 바꿀 수 없습니다."); return; }
+    const label = payStatus === "unpaid" ? "미지급으로 되돌리기" : `${PAY_LABEL[payStatus]}(${date})`;
+    if (!confirm(`고른 ${rows.length}줄 · ${krw(rows.reduce((a, p) => a + p.krw, 0))}원을 ${label} 처리할까요?`)) return;
+    setBusy(true); setNote("");
+    const res = await fetch("/api/settlements/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: rows.map((p) => ({ settlementId: p.settlementId, lineId: p.line.id })), payStatus, ...(payStatus === "unpaid" ? {} : { date }) }) });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    setNote(res.ok ? `${label}: ${j.updated}줄 처리${j.skipped ? ` · 마감된 정산 ${j.skipped}줄은 건너뜀` : ""}` : `실패: ${j.error ?? res.statusText}`);
+    if (res.ok) { setPicked(new Set()); start(() => router.refresh()); }
+  }
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[250px_minmax(0,1fr)]">
+      <section className="admin-card self-start">
+        <div className="admin-card__head"><h2>거래처별</h2><span className="admin-card__desc">{f.status === "paid" ? "지급완료" : f.status === "open" ? "줄 돈" : "합계"} 많은 순</span></div>
+        <div className="admin-card__body max-h-[70vh] space-y-0.5 overflow-auto !p-2">
+          {bySupplier.map(([k, v]) => (
+            <button key={k} type="button" onClick={() => set("supplier", k)} aria-pressed={f.supplier === k} className={`block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-[var(--admin-surface-muted)] ${f.supplier === k ? "bg-[var(--admin-primary-soft)]" : ""}`}>
+              <span className="block truncate text-[13px] font-bold text-[var(--admin-text-strong)]">{k}</span>
+              <span className="block text-xs tabular-nums text-[var(--admin-text-muted)]">{krw(v.krw)}원{v.jpy ? ` · ¥${krw(v.jpy)}` : ""} · {v.lines}줄</span>
+            </button>
+          ))}
+          {!bySupplier.length && <p className="px-2 py-4 text-sm text-[var(--admin-text-soft)]">조건에 맞는 지급 항목이 없습니다.</p>}
+        </div>
+      </section>
+
+      <section className="admin-card min-w-0">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--admin-border)] p-3">
+          <input value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setLimit(PAGE); }} placeholder="거래처 · 항목 · 예약자 검색" className="w-52" aria-label="검색" />
+          <select value={f.status} onChange={(e) => { setF({ ...f, status: e.target.value }); setLimit(PAGE); }} aria-label="지급 여부"><option value="">지급 여부 전체</option><option value="open">미지급 + 지급요청</option>{PAY_STATUSES.map((s) => <option key={s} value={s}>{PAY_LABEL[s]}</option>)}</select>
+          <select value={f.category} onChange={(e) => { setF({ ...f, category: e.target.value }); setLimit(PAGE); }} aria-label="구분"><option value="">구분 전체</option>{COST_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select>
+          <select value={f.timing} onChange={(e) => { setF({ ...f, timing: e.target.value }); setLimit(PAGE); }} aria-label="직후불"><option value="">직/후불 전체</option>{(["deferred", "direct", "prepaid"] as const).map((x) => <option key={x} value={x}>{TIMING_LABEL[x]}</option>)}</select>
+          <select value={f.month} onChange={(e) => { setF({ ...f, month: e.target.value }); setLimit(PAGE); }} aria-label="출발 달"><option value="">출발 달 전체</option>{months.map((m) => <option key={m} value={m}>{monthLabel(m)} 출발</option>)}</select>
+          {f.supplier && <button type="button" className="admin-chip" onClick={() => set("supplier", f.supplier)}>{f.supplier} <i className="ri-close-line" /></button>}
+          {filtered && <button type="button" className="btn-ghost" onClick={() => { setF(NONE); setLimit(PAGE); }}><i className="ri-close-line" /> 조건 지우기</button>}
+          {pending && <span className="text-xs text-[var(--admin-text-soft)]">새로 고치는 중…</span>}
+          <span className="ml-auto text-sm text-[var(--admin-text-muted)]"><b className="text-[var(--admin-text-strong)]">{shown.length.toLocaleString()}</b>줄 · <b className="text-[var(--admin-text-strong)]">{krw(sum.krw)}</b>원{sum.jpy ? ` (엔화분 ¥${krw(sum.jpy)})` : ""}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-2 text-sm">
+          <b>{pickedRows.length}줄 선택</b>{pickedRows.length > 0 && <span className="tabular-nums text-[var(--admin-text-muted)]">{krw(pickedSum.krw)}원{pickedSum.jpy ? ` · ¥${krw(pickedSum.jpy)}` : ""}</span>}
+          <label className="ml-2 flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">처리일 <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!h-8" /></label>
+          <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("requested")}><i className="ri-send-plane-line" /> 지급요청</button>
+          <button type="button" className="admin-btn admin-btn--primary admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("paid")}><i className="ri-check-line" /> 지급완료</button>
+          <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("unpaid")}>미지급으로</button>
+          {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
+        </div>
+        <div className="max-h-[68vh] overflow-auto">
+          <table className="admin-table min-w-[1040px]">
+            <thead className="sticky top-0 z-10"><tr>
+              <th className="w-10"><input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(shownKeys))} aria-label="모두 고르기" /></th>
+              <th>지급상태</th><th>출발일</th><th>정산 · 예약자</th><th>지출거래처</th><th>구분</th><th>지출항목</th><th className="num">인원</th><th className="num">외화합계</th><th className="num">원화합계</th><th>요청일 · 지급일</th>
+            </tr></thead>
+            <tbody>
+              {shown.slice(0, limit).map((p) => { const l = p.line, k = keyOf(p); return (
+                <tr key={k}>
+                  <td><input type="checkbox" checked={picked.has(k)} onChange={() => toggle(k)} disabled={p.stage === "closed"} aria-label={`${l.supplier} ${l.item} 고르기`} /></td>
+                  <td className="whitespace-nowrap"><span className={PAY_CHIP[l.payStatus]}>{PAY_LABEL[l.payStatus]}</span><span className="ml-1.5 text-xs text-[var(--admin-text-muted)]">{TIMING_LABEL[l.timing]}</span></td>
+                  <td className="whitespace-nowrap tabular-nums">{p.departDate.slice(2)}</td>
+                  <td className="min-w-44 max-w-64"><Link href={`/settlements/${p.settlementId}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{p.code}</Link><span className="ml-1.5 text-xs text-[var(--admin-text-muted)]">{p.customerName}{p.stage !== "open" ? ` · ${STAGE_LABEL[p.stage]}` : ""}</span><span className="block truncate text-xs text-[var(--admin-text-soft)]" title={p.productName}>{p.productName}</span></td>
+                  <td className="min-w-32 max-w-52 font-semibold text-[var(--admin-text-strong)]">{l.supplier || <span className="font-normal text-[var(--admin-text-soft)]">미지정</span>}</td>
+                  <td className="whitespace-nowrap">{CATEGORY_LABEL[l.category]}</td>
+                  <td className="min-w-44 max-w-72">{l.item}{l.memo && <span className="block text-xs text-[var(--admin-text-muted)]">{l.memo}</span>}</td>
+                  <td className="num">{l.qty}</td>
+                  <td className="num whitespace-nowrap">{l.currency === "JPY" ? <>¥{krw(p.foreign)}<span className="block text-xs text-[var(--admin-text-soft)]">@{l.exchangeRate}</span></> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
+                  <td className="num font-semibold text-[var(--admin-text-strong)]">{krw(p.krw)}</td>
+                  <td className="whitespace-nowrap text-xs tabular-nums">{l.payRequestDate || l.payDate ? <>{l.payRequestDate && <span className="block text-[var(--admin-text-muted)]">요청 {l.payRequestDate.slice(2)}</span>}{l.payDate && <span className="block font-bold text-[var(--admin-success)]">지급 {l.payDate.slice(2)}</span>}</> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
+                </tr>
+              ); })}
+              {!shown.length && <tr><td colSpan={11} className="py-10 text-center text-[var(--admin-text-muted)]">{all.length ? "조건에 맞는 지급 항목이 없습니다." : "아직 지급 항목이 없습니다. 정산을 등록하면 원가표의 항목이 여기에 모입니다."}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {shown.length > limit && <div className="border-t border-[var(--admin-border)] p-3 text-center"><button type="button" className="btn-ghost" onClick={() => setLimit(limit + PAGE * 2)}>더 보기 ({(shown.length - limit).toLocaleString()}줄 남음)</button></div>}
+      </section>
+    </div>
+  );
+}

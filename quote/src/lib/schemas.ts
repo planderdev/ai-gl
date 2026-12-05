@@ -203,3 +203,52 @@ const inquiryBase = z.object({
 });
 export const inquiryPatchSchema = inquiryBase.partial();
 export const inquiryCreateSchema = inquiryBase.partial().extend({ name: inquiryBase.shape.name });
+
+/** 정산관리. 수정(PATCH)에 기본값이 끼어들지 않도록 .default() 를 두지 않는다 */
+const settlementLineSchema = z.object({
+  id: z.string().min(1).max(60),
+  category: z.enum(["air", "hotel", "golf", "vehicle", "meal", "insurance", "etc", "income"]),
+  supplier: z.string().trim().max(100),
+  item: z.string().trim().max(200),
+  currency: z.enum(["KRW", "JPY"]),
+  unitAmount: z.number().min(-1e10).max(1e10),
+  qty: z.number().min(0).max(100000),
+  exchangeRate: z.number().positive().max(10000),
+  amountKrw: z.number().min(-1e11).max(1e11).nullable().optional(),
+  timing: z.enum(["direct", "deferred", "prepaid"]),
+  payStatus: z.enum(["unpaid", "requested", "paid"]),
+  payRequestDate: z.union([date, z.literal("")]).nullable().optional(),
+  payDate: z.union([date, z.literal("")]).nullable().optional(),
+  memo: z.string().max(500).nullable().optional(),
+  source: z.enum(["cost", "manual"]),
+});
+const settlementReceiptSchema = z.object({
+  id: z.string().min(1).max(120),
+  date,
+  amount: z.number().min(-1e11).max(1e11),
+  method: z.enum(["bank", "card", "cash", "etc"]).nullable().optional(),
+  memo: z.string().max(200).nullable().optional(),
+});
+const settlementHead = z.object({
+  customerName: z.string().trim().min(1, "예약자 이름을 입력하세요").max(60),
+  productName: z.string().trim().max(200),
+  region: z.string().trim().max(40),
+  departDate: date,
+  nights: z.number().int().min(0).max(60),
+  people: z.number().int().min(1, "인원은 1명 이상이어야 합니다").max(999),
+  saleAmount: z.number().min(0).max(1e11),
+  exchangeRate: z.number().positive().max(10000),
+  manager: z.string().trim().max(40),
+  memo: z.string().max(2000),
+});
+export const settlementCreateSchema = settlementHead.partial().extend({
+  customerName: settlementHead.shape.customerName, departDate: date, people: settlementHead.shape.people,
+  productId: z.string().max(200).optional(), bookingId: z.string().max(100).optional(), paidAmount: z.number().min(0).max(1e11).optional(), paidDate: date.optional(),
+});
+export const settlementPatchSchema = settlementHead.partial().extend({ lines: z.array(settlementLineSchema).max(300).optional(), receipts: z.array(settlementReceiptSchema).max(100).optional(), confirmed: z.boolean().optional(), closed: z.boolean().optional() });
+export const settlementPaySchema = z.object({
+  lines: z.array(z.object({ settlementId: z.string().min(1), lineId: z.string().min(1) })).min(1).max(2000),
+  payStatus: z.enum(["unpaid", "requested", "paid"]),
+  date: date.optional(),
+});
+export const settlementStageSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500), action: z.enum(["confirm", "unconfirm", "close", "reopen"]) });

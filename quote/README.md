@@ -80,6 +80,27 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - API: `/api/inquiries`(GET/POST), `/api/inquiries/:id`(GET/PATCH/DELETE). 외부 자동화가 `x-api-key` 로 POST 하면 `source: "api"` 로 등록된다.
 - 이름·연락처·상담 내용은 개인정보다. 로그에 남기지 않고, 고객 화면·공개 API 로 내보내지 않는다.
 
+## 정산관리 (`src/lib/settlements/`, `/settlements`)
+예약(행사) 한 건 = 정산 한 건. 고객에게 받은 돈(판매금액·입금 내역)과 거래처에 줄 돈(지급 항목)을 맞춰 수익을 본다. 여행사 ERP 의 행사별정산 흐름(원가 가져오기 → 지급 처리 → 정산확정 → 정산마감 → 정산서·수익 현황)을 원가표 데이터에 맞춰 옮긴 것이다.
+- `Settlement`(컬렉션 `settlements`, 한 파일): 머리(정산번호 `S-YYMMDD-NN` · 원가표 · 예약자 · 출발일 · 인원 · 판매금액 · 기준 환율 · 담당자) + `lines`(지급 항목) + `receipts`(입금 내역). `paidAmount` 는 저장할 때 입금 합계로 맞춘다.
+- 지급 항목 줄: 구분(항공비 · 호텔비 · 골프비 · 차량·이동비 · 식비 · 보험료 · 기타경비 · 기타수익) · 직/후불(직불 · 후불 · 선급) · 지출거래처 · 지출항목 · 화폐(KRW/JPY) · 단가 · 수량(인원) · 환율 · 지급상태(미지급 → 지급요청 → 지급완료) · 지급요청일 · 지급일자. 원화합계 = 단가 × 수량 × 환율, `amountKrw` 가 있으면 그 값(실제 송금액).
+- **원가 가져오기** `linesFromCost`(`calc.ts`, 순수 함수): `computeRow` 결과에서 호텔은 이어 묵는 호텔별, 골프는 라운드별, 차량·기타 원가는 항목별, 항공은 인디비 운임으로 줄을 만든다(1인 단가 × 인원). 줄 합계 ÷ 인원 = 원가표의 그 날짜 원가합. 원가표에서 합계를 직접 고친 날은 한 줄로 묶는다. 운임이 미정·마감이면 항공비 0원 + 비고.
+- 수익 = 판매금액 + 기타수익 − 총경비. 미수금 = 판매금액 − 입금 합계.
+- 단계: 정산중(전부 수정) → **정산확정**(금액·거래처 잠금, 입금·지급 정보·담당자·메모만) → **정산마감**(전부 잠금, 마감취소만). 규칙 위반은 409.
+- 결제된 고객 사이트 예약(`cms-bookings` 의 결제완료·예약확정 중 `source: sgl-web` 이거나 원가표와 이어진 것)은 정산 목록을 읽을 때 `syncPaidBookings` 가 정산으로 만든다. 예약관리에 손으로 넣은 예약은 정산 등록에서 직접 만든다. 예약 결제 금액은 입금 내역의 `rc_bk_<예약번호>` 한 줄로 맞추고, 관리자가 넣은 입금 줄은 건드리지 않는다.
+- 화면: `/settlements`(정산 현황 — 조건·일괄 확정/마감·등록), `/settlements/[id]`(정산 상세 — 탭별 항목·입금·단계), `/settlements/payables`(지급 내역 — 거래처별·일괄 지급 처리), `/settlements/report`(수익 현황 — 출발 월·지역·상품별).
+- API (세션 또는 `x-api-key`)
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET · POST | `/api/settlements` | 목록(합계 포함, 예약 동기화) / 등록 `{ productId?, departDate, people, customerName, saleAmount?, paidAmount?, paidDate?, manager?, memo? }` — `productId` 가 없으면 `productName · region · nights` |
+| GET | `/api/settlements/preview?productId=&date=&people=` | 등록 전 미리 보기: 1인 판매가 · 원가 합계 · 항공 운임 유무 |
+| GET · PATCH · DELETE | `/api/settlements/[id]` | 한 건. PATCH 는 보낸 칸만(`lines` · `receipts` 는 통째로), `confirmed` · `closed` 로 단계 변경 |
+| POST | `/api/settlements/[id]/reload-cost` | 원가표에서 다시 가져오기(정산중만) |
+| POST | `/api/settlements/stage` | `{ ids, action: confirm \| unconfirm \| close \| reopen }` 일괄 단계 변경 |
+| POST | `/api/settlements/pay` | `{ lines: [{ settlementId, lineId }], payStatus, date? }` 일괄 지급 처리 |
+| GET | `/api/settlements/[id]/export` · `/api/settlements/export[?month=YYYY-MM]` | 정산서(한 건) / 정산 현황 · 지급 내역 · 월별 수익 엑셀 |
+
 ## 크롤러 연동 API
 인증: `x-api-key: <CRAWLER_API_KEY>` (로컬에서 미설정이면 생략 가능, 운영은 필수)
 

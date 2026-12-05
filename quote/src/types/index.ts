@@ -314,3 +314,67 @@ export interface Inquiry {
   createdAt: string;
   updatedAt: string;
 }
+
+/** 정산 항목 구분: 항공비 · 호텔비 · 골프비 · 차량/이동비 · 식비 · 보험료 · 기타경비 · 기타수익 */
+export type SettlementCategory = "air" | "hotel" | "golf" | "vehicle" | "meal" | "insurance" | "etc" | "income";
+/** 지급 방식: 직불(현지에서 바로) · 후불(나중에 송금) · 선급(미리 지급) */
+export type PayTiming = "direct" | "deferred" | "prepaid";
+/** 지급 진행: 미지급 → 지급요청 → 지급완료 */
+export type PayStatus = "unpaid" | "requested" | "paid";
+/** 정산 항목 한 줄 = 거래처 한 곳에 줄(또는 받을) 돈 */
+export interface SettlementLine {
+  id: string;
+  category: SettlementCategory;
+  supplier: string; // 지출거래처(호텔·골프장·차량업체·식당·항공사)
+  item: string; // 지급 항목 내역(12/1 숙박 1박, 12/2 18H 셀프플레이 …)
+  currency: "KRW" | "JPY";
+  unitAmount: number; // 1인(1단위) 금액 — currency 기준
+  qty: number; // 인원(수량)
+  exchangeRate: number; // 엔→원. KRW 줄은 1
+  amountKrw?: number; // 원화 합계를 직접 정한 경우(실제 송금액 등). 없으면 단가 × 수량 × 환율
+  timing: PayTiming;
+  payStatus: PayStatus;
+  payRequestDate?: string; // 지급요청일
+  payDate?: string; // 지급일자
+  memo?: string;
+  source: "cost" | "manual"; // 원가표에서 가져온 줄 / 직접 넣은 줄
+}
+/**
+ * 정산 한 건 = 예약(행사) 한 건. 판매금액에서 거래처별 지급액을 빼 수익을 낸다.
+ * 흐름: 예약 결제 → 원가표에서 항목 가져오기 → 거래처별 지급 → 정산확정 → 마감.
+ */
+/** 고객 입금 한 건(계약금·잔금 등) */
+export interface SettlementReceipt {
+  id: string;
+  date: string;
+  amount: number;
+  method?: "bank" | "card" | "cash" | "etc";
+  memo?: string;
+}
+export interface Settlement {
+  id: string;
+  code: string; // 정산번호(S-261201-01)
+  bookingId?: string; // 고객 사이트 예약(cms-bookings)의 id
+  productId?: string; // 원가표
+  productName: string;
+  region: string;
+  customerName: string;
+  departDate: string;
+  returnDate: string;
+  nights: number;
+  people: number;
+  saleAmount: number; // 판매금액(총액, 원)
+  receipts: SettlementReceipt[]; // 입금 내역
+  paidAmount: number; // 입금 합계(원) — 저장할 때 receipts 합으로 맞춘다
+  exchangeRate: number; // 새 줄의 기본 환율
+  lines: SettlementLine[];
+  manager?: string; // 담당자
+  confirmed: boolean; // 정산확정: 항목 수정 잠금(입금·지급 처리는 계속 가능)
+  confirmedAt?: string;
+  closed: boolean; // 정산마감: 전부 잠금
+  closedAt?: string;
+  memo?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+

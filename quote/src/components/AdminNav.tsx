@@ -24,6 +24,8 @@ const MENU: Group[] = [
   // 인스타·카카오 채널·직판·홈페이지 상담 폼으로 들어온 문의와 상담 경과
   { key: "inquiry", label: "문의관리", icon: "ri-customer-service-2-line", href: "/inquiries" },
   { key: "booking", label: "예약관리", icon: "ri-calendar-check-line", children: [{ label: "예약 목록", href: "/cms/bookings" }, { label: "예약 캘린더", href: "/cms/bookings/calendar" }, { label: "예약 등록", href: "/cms/bookings/new" }, { label: "고객 사이트", href: "/sgl", external: true, newTab: true }] },
+  // 예약(행사)별 판매·입금과 호텔·골프장·차량·식비·항공 지급을 맞추는 정산
+  { key: "settlement", label: "정산관리", icon: "ri-calculator-line", children: [{ label: "정산 현황", href: "/settlements" }, { label: "지급 내역", href: "/settlements/payables" }, { label: "수익 현황", href: "/settlements/report" }] },
   { key: "customer", label: "고객관리", icon: "ri-user-3-line", children: [{ label: "고객 목록", href: "/cms/customers" }, { label: "고객 등록", href: "/cms/customers/new" }] },
   { key: "content", label: "콘텐츠관리", icon: "ri-file-list-3-line", children: [{ label: "공지사항", href: "/cms/notices" }, { label: "FAQ", href: "/cms/faqs" }, { label: "배너관리", href: "/cms/banners" }] },
   { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/cms/settings/general" }, { label: "결제 설정", href: "/cms/settings/payment" }, { label: "취소/환불 설정", href: "/cms/settings/cancellation" }, { label: "고객 사이트", href: "/cms/settings/sgl" }, { label: "API 설정", href: "/cms/settings/api" }] },
@@ -39,6 +41,8 @@ export default function AdminNav() {
     return path === p || path.startsWith(p + "/");
   };
   const groupCur = (g: Group) => (g.children ?? []).some((c) => !c.external && (isCur(c.href) || path === c.href.split(/[?#]/)[0] || path.startsWith(c.href.split(/[?#]/)[0] + "/")));
+  /** 같은 묶음 안에서 주소가 겹치면(/settlements 와 /settlements/payables) 가장 길게 맞는 항목만 현재로 표시한다 */
+  const curChild = (g: Group) => (g.children ?? []).filter((c) => !c.external && isCur(c.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   return (
     <nav className="admin-nav" aria-label="관리자 메뉴">
@@ -48,7 +52,7 @@ export default function AdminNav() {
             <Link href={m.href!} className={`admin-nav__single ${isCur(m.href!) ? "is-current" : ""}`}><i className={m.icon} aria-hidden /> <span>{m.label}</span></Link>
           </div>
         );
-        const hasCur = groupCur(m);
+        const hasCur = groupCur(m), cur = curChild(m);
         const isOpen = open[m.key] ?? hasCur;
         return (
           <div key={m.key} className={`admin-nav__group ${isOpen ? "is-open" : ""} ${hasCur ? "is-current" : ""}`}>
@@ -59,7 +63,7 @@ export default function AdminNav() {
             <div className="admin-nav__children">
               {m.children.map((c) => c.external
                 ? <a key={c.href} href={c.href} target={c.newTab ? "_blank" : undefined} className="admin-nav__child">{c.label} <i className={`${c.newTab ? "ri-external-link-line" : "ri-download-2-line"} ml-auto text-sm opacity-60`} /></a>
-                : <Link key={c.href} href={c.href} className={`admin-nav__child ${isCur(c.href) ? "is-current" : ""}`}>{c.label}</Link>)}
+                : <Link key={c.href} href={c.href} className={`admin-nav__child ${c.href === cur ? "is-current" : ""}`}>{c.label}</Link>)}
             </div>
           </div>
         );
