@@ -57,7 +57,7 @@ const MENU: Group[] = [
     { section: "콘텐츠" },
     { label: "공지사항", href: "/cms/notices" }, { label: "FAQ", href: "/cms/faqs" }, { label: "배너관리", href: "/cms/banners" },
   ] },
-  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/cms/settings/general" }, { label: "결제 설정", href: "/cms/settings/payment" }, { label: "취소/환불 설정", href: "/cms/settings/cancellation" }, { label: "API 설정", href: "/cms/settings/api" }] },
+  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/cms/settings/general" }, { label: "결제 설정", href: "/cms/settings/payment" }, { label: "취소/환불 설정", href: "/cms/settings/cancellation" }, { label: "회계 설정", href: "/cms/settings/accounting" }, { label: "API 설정", href: "/cms/settings/api" }] },
   { key: "help", label: "도움말", icon: "ri-book-open-line", children: [{ label: "사용 가이드", href: "/guide" }, { label: "기능소개서", href: "/features" }] }, // 기능소개서 = 지금 제공하는 기능을 업무 영역별로 정리한 문서
 ];
 

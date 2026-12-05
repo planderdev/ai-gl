@@ -287,7 +287,8 @@ const depositBase = z.object({
   kind: z.enum(["booking", "etc"]),
   memo: z.string().max(300),
 });
-const depositRow = depositBase.partial().extend({ date, depositor: depositBase.shape.depositor, amount: depositBase.shape.amount });
-export const depositCreateSchema = z.object({ rows: z.array(depositRow).min(1).max(500) });
-export const depositPatchSchema = depositBase.partial();
+/** allowDuplicate: 같은 입금(입금일 · 입금자 · 금액)이 있어도 넣겠다고 담당자가 고른 줄. 저장하지 않는 요청 값이다. rows 밖에 주면 보낸 줄 전부에 적용 */
+const depositRow = depositBase.partial().extend({ date, depositor: depositBase.shape.depositor, amount: depositBase.shape.amount, allowDuplicate: z.boolean().optional() });
+export const depositCreateSchema = z.object({ rows: z.array(depositRow).min(1).max(500), allowDuplicate: z.boolean().optional() });
+export const depositPatchSchema = depositBase.partial().extend({ allowDuplicate: z.boolean().optional() });
 export const depositMatchSchema = z.object({ matches: z.array(z.object({ settlementId: z.string().min(1), amount: z.number().int().min(1).max(1e11) })).min(1).max(20) });
