@@ -275,6 +275,9 @@ export const voucherPatchSchema = voucherBase.partial();
 export const voucherStatusSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500), action: z.enum(["submit", "approve", "unapprove", "reject", "pay", "unpay"]), date: date.optional() });
 export const voucherFromLinesSchema = z.object({ lines: z.array(z.object({ settlementId: z.string().min(1), lineId: z.string().min(1) })).min(1).max(2000), date: date.optional() });
 
+/** 유류할증료 기준 금액을 원가표 유택에 반영(부가정보 › 유류할증료) */
+export const surchargeApplySchema = z.object({ items: z.array(z.object({ productId: z.string().min(1), month: z.string().regex(/^\d{4}-\d{2}$/), from: money, expect: z.number().int().positive() })).min(1).max(500) });
+
 /** 은행 입금 */
 const depositBase = z.object({
   date,

@@ -1,0 +1,40 @@
+import { listInquiries } from "@/lib/inquiries/service";
+import { listVouchers } from "@/lib/expenses/service";
+import { listTrips } from "@/lib/trips/service";
+import { hrefOf, inPeriod, shiftDays } from "@/lib/period";
+import { todayKst } from "@/lib/crawler/airseoul";
+import { can, type Role } from "@/lib/auth/roles";
+import { ALERTS, type AlertItem, type AlertKey } from "./labels";
+
+/**
+ * 머리줄 알림 건수(읽기만). 모든 화면의 머리줄이 주기적으로 물어보므로 인스턴스 메모리에 잠깐(60초) 담아 둔다.
+ * 건수와 눌렀을 때 열리는 목록이 어긋나지 않게, 예약은 목록과 같은 기간(예약일 기준 최근 1년)으로 센다.
+ */
+const TTL_MS = 60_000;
+type Counts = { at: number; n: Record<AlertKey, number | null>; href: Partial<Record<AlertKey, string>> };
+const g = globalThis as unknown as { __aiglAlerts?: Counts };
+
+async function count(): Promise<Counts> {
+  const today = todayKst(), from = shiftDays(today, -365);
+  const [inquiries, trips, vouchers] = await Promise.all([
+    listInquiries().catch((e) => { console.error("[alerts] 문의를 읽지 못했습니다", e); return null; }),
+    listTrips().catch((e) => { console.error("[alerts] 예약을 읽지 못했습니다", e); return null; }),
+    listVouchers().catch((e) => { console.error("[alerts] 결의서를 읽지 못했습니다", e); return null; }),
+  ]);
+  return {
+    at: Date.now(),
+    n: {
+      inquiries: inquiries ? inquiries.filter((q) => q.status === "new").length : null,
+      bookings: trips ? trips.filter((t) => t.status === "pending" && inPeriod(t.bookedAt, { from, to: today })).length : null,
+      vouchers: vouchers ? vouchers.filter((v) => v.status === "submitted").length : null,
+    },
+    href: { bookings: hrefOf("/bookings/status", { basis: "booked", from, to: today, status: "pending" }) },
+  };
+}
+
+/** 그 역할이 볼 알림만(결재는 결재할 수 있는 사람에게만) */
+export async function headerAlerts(role: Role | null | undefined): Promise<AlertItem[]> {
+  if (!g.__aiglAlerts || Date.now() - g.__aiglAlerts.at > TTL_MS) g.__aiglAlerts = await count();
+  const c = g.__aiglAlerts;
+  return ALERTS.filter((a) => !a.perm || can(role, a.perm)).map((a) => ({ key: a.key, n: c.n[a.key], href: c.href[a.key] ?? a.href }));
+}

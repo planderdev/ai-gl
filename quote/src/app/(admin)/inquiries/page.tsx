@@ -1,13 +1,15 @@
 import InquiryBoard from "@/components/InquiryBoard";
 import PageHead from "@/components/PageHead";
 import { listInquiries } from "@/lib/inquiries/service";
-import { viewOf } from "@/lib/inquiries/parse";
+import { STATUSES, viewOf } from "@/lib/inquiries/parse";
+import { oneOf } from "@/lib/period";
 import { todayKst } from "@/lib/crawler/airseoul";
 
 export const dynamic = "force-dynamic";
 
-/** 문의관리: 인스타·카카오 채널·직판·홈페이지로 들어온 문의를 한곳에서 본다 */
-export default async function InquiriesPage() {
+/** 문의관리: 인스타·카카오 채널·직판·홈페이지로 들어온 문의를 한곳에서 본다. `?status=new` 처럼 주소로 상태 조건을 미리 줄 수 있다(머리줄 알림) */
+export default async function InquiriesPage({ searchParams }: PageProps<"/inquiries">) {
+  const status = oneOf((await searchParams).status, ["", ...STATUSES] as const, "");
   const today = todayKst();
   const items = (await listInquiries()).map((q) => viewOf(q, today));
   const month = today.slice(0, 7);
@@ -26,7 +28,7 @@ export default async function InquiriesPage() {
           { label: "확정률", value: items.length ? `${((confirmed / items.length) * 100).toFixed(1)}%` : "-" },
         ]}
       />
-      <InquiryBoard items={items} today={today} />
+      <InquiryBoard key={status} items={items} today={today} initialStatus={status} />
     </>
   );
 }

@@ -88,7 +88,7 @@ export default async function GuidePage() {
               <tr><td className="whitespace-nowrap"><b>고객</b></td><td>고객 목록 · 고객 등록 · 고객 분석(여행 횟수 · 지역 상품 · 연령대 · 여행 기록)</td></tr>
               <tr><td className="whitespace-nowrap"><b>회계</b></td><td>지출결의서 · 은행 입금 · 지급 내역(정산 항목별) · 거래처별 지급 현황</td></tr>
               <tr><td className="whitespace-nowrap"><b>인사</b></td><td>직원 · 부서</td></tr>
-              <tr><td className="whitespace-nowrap"><b>부가정보</b></td><td>사내 공지 · 안내 문구 템플릿 · 거래처 · 로그인 이력</td></tr>
+              <tr><td className="whitespace-nowrap"><b>부가정보</b></td><td>사내 공지 · 안내 문구 템플릿 · 거래처 · 교통편 · 유류할증료 · 로그인 이력</td></tr>
               <tr><td className="whitespace-nowrap"><b>사이트관리</b></td><td>고객 사이트 · 사이트 상품 · 이벤트 · VIP · 공지사항 · FAQ · 배너</td></tr>
               <tr><td className="whitespace-nowrap"><b>설정 · 도움말</b></td><td>기본 · 결제 · 취소/환불 · API 설정, 사용 가이드 · 기능소개서</td></tr>
             </tbody>
@@ -122,6 +122,13 @@ export default async function GuidePage() {
           <li><b>오늘의 할 일</b> — 상담 중인 문의, 결제를 기다리는 예약, 곧 출발하는 예약, 미수가 남은 예약, 환불할 취소 예약, 결재·지급을 기다리는 결의서를 건수로 보여 줍니다.</li>
           <li><b>최근 문의 · 최근 예약</b> — 새로 들어온 문의(모든 채널)와 예약(관리자 등록 · 고객 사이트)을 여섯 건씩 보여 줍니다.</li>
         </ul>
+        <p className="mt-3"><b>머리줄 알림</b> — 어느 화면에서나 맨 위 오른쪽에 처리할 일이 건수로 보입니다. 건수가 있으면 빨갛게 바뀌고, 누르면 그 건만 걸러진 목록이 열립니다.</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><b>새 문의</b> — 아직 상담을 시작하지 않은 ‘신규’ 문의입니다. 상담을 시작해 상태를 바꾸면 줄어듭니다.</li>
+          <li><b>예약 대기</b> — 최근 1년 안에 들어와 결제(입금 확인)를 기다리는 예약입니다.</li>
+          <li><b>결재</b> — 결재상신된 지출결의서입니다. 결재완료를 할 수 있는 계정(관리자)에만 보입니다.</li>
+        </ul>
+        <p className="text-[13px] text-[var(--admin-text-muted)]">건수는 화면을 옮기거나 창으로 돌아올 때, 그리고 3분마다 다시 읽습니다. 방금 처리한 건은 1분쯤 뒤에 반영될 수 있습니다. 화면이 좁으면 이름은 숨고 아이콘과 숫자만 남습니다.</p>
       </Section>
 
       <Section id="types" icon="ri-flight-takeoff-line" title="원가표 유형 두 가지">
@@ -370,6 +377,8 @@ export default async function GuidePage() {
               <tr><td className="whitespace-nowrap"><Go href="/cms/departments">부서</Go> · <Go href="/cms/staff">직원</Go></td><td>정산 담당자 자동완성. 직원 이름을 정산의 담당자와 같게 적으면 담당자별 수익 현황과 맞습니다. 주민등록번호·집 주소·급여는 적지 않습니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/cms/staff-notices">사내 공지</Go></td><td>‘게시’ 상태인 공지가 대시보드 첫 화면에 나옵니다. 고객에게 보이는 공지(사이트관리 › 공지사항)와는 별개입니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/cms/message-templates">안내 문구 템플릿</Go></td><td>예약·입금·출발 안내처럼 자주 보내는 문구를 모아 두고 복사해 씁니다. 이 화면에서 문자를 보내지는 않습니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/carriers">교통편</Go></td><td>항공사·열차·버스·선박 같은 운송편과 그 코드입니다. 항공사 코드를 원가표의 항공사 코드(예: 7C)와 같게 적으면 유류할증료 화면에 이름으로 나옵니다. 처음부터 들어 있는 항공사는 지울 수 없으니 쓰지 않으면 ‘미사용’으로 바꿉니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/fuel-surcharges">유류할증료</Go></td><td>항공사가 알려 준 유류할증료와 택스를 노선 · 적용 기간별로 적어 둡니다(1인 기준, 편도로 적으면 두 배로 왕복 합계를 냅니다). 기준일을 바꿔 그날 적용되는 금액을 보고, 아래 <b>원가표의 유택과 맞춰 보기</b>에서 금액이 다른 달을 찾습니다. 그 줄의 <b>원가표에 반영</b>을 누르면 그 달 유택이 기준 금액으로 바뀌고(여러 달은 ‘모두 반영’), 그룹 원가와 판매가도 함께 바뀝니다. 누르지 않은 달은 그대로이고, 되돌리려면 원가표 설정의 월별 유택에서 직접 고칩니다. 원가표에 그 달 유택 칸이 없거나 ‘운항없음’처럼 적혀 있으면 바꾸지 않습니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/logs/logins">로그인 이력</Go></td><td>누가 언제 어디서 로그인했는지, 실패한 시도는 무엇인지 봅니다.</td></tr>
             </tbody>
           </table>
