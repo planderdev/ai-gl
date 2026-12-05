@@ -106,11 +106,23 @@ export type SettlementPatch = Partial<Pick<Settlement, "customerName" | "product
 const PAY_FIELDS = ["payStatus", "payRequestDate", "payDate", "memo", "timing"] as const;
 
 /**
+ * 지출결의서에 묶인 줄의 지급 상태·요청일·지급일은 결의서로만 바뀐다 → 정산을 저장할 때는 보낸 값과 상관없이 지금 값을 지킨다.
+ * (거절하지 않고 지키는 이유: 화면은 줄을 통째로 보내므로, 열어 둔 사이에 결의서가 지급처리되면 손대지 않은 저장도 예전 값을 싣고 온다)
+ * 금액·거래처·직후불·비고는 여기서 잠그지 않는다. 화면(정산 상세)은 같은 계산으로 그 세 칸을 잠근다.
+ */
+async function keepLinkedPay(settlementId: string, before: SettlementLine[], after: SettlementLine[]): Promise<SettlementLine[]> {
+  const voucherOf = voucherCodeByLine(await vouchers().list());
+  const old = new Map(before.map((l) => [l.id, l]));
+  return after.map((l) => { const o = old.get(l.id); return o && voucherOf.has(lineKey({ settlementId, lineId: l.id })) ? { ...l, payStatus: o.payStatus, payRequestDate: o.payRequestDate, payDate: o.payDate } : l; });
+}
+
+/**
  * 단계별로 고칠 수 있는 범위가 다르다.
  * - 정산중: 전부
  * - 정산확정: 입금 내역·담당자·메모와 줄의 지급 정보(상태·요청일·지급일·직후불·비고)만. 확정취소·마감은 가능
  * - 마감: 마감취소만
  * 단계가 실제로 바뀌는 요청(확정·확정취소·마감·마감취소)은 actor 의 역할을 검사한다. actor 없이 부르면 단계를 바꿀 수 없다(입금 연결 같은 내부 호출용).
+ * 어느 단계든 지출결의서에 묶인 줄의 지급 상태·요청일·지급일은 바꾸지 않는다(keepLinkedPay).
  */
 export async function updateSettlement(id: string, patch: SettlementPatch, actor?: Actor | null): Promise<Settlement | null> {
   const cur = await getSettlement(id);
@@ -137,6 +149,7 @@ export async function updateSettlement(id: string, patch: SettlementPatch, actor
     if (closed === true) { next.closed = true; next.closedAt = now; }
   }
   if (!!next.confirmed !== !!cur.confirmed || !!next.closed !== !!cur.closed) assertCan(actor, "settlement.stage");
+  if (next.lines !== cur.lines) next.lines = await keepLinkedPay(id, cur.lines, next.lines);
   return store().upsert(tidy({ ...next, id, code: cur.code, createdAt: cur.createdAt, updatedAt: now }));
 }
 
