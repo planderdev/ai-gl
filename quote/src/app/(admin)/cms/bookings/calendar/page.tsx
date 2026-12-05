@@ -20,7 +20,7 @@ export default async function BookingCalendar({ searchParams }: PageProps<"/cms/
   const lab = (s: unknown) => BOOKING_STATUS.find(([k]) => k === String(s))?.[1] ?? String(s);
   return (
     <>
-      <PageHead crumb="예약 캘린더" title={`예약 캘린더 · ${y}년 ${m}월`} desc="날짜별 예약 현황입니다. 예약을 누르면 상세로 이동합니다." stats={[{ label: "이달 예약", value: items.length }, { label: "인원", value: items.reduce((a, b) => a + (Number(b.people) || 0), 0) }, { label: "금액", value: items.reduce((a, b) => a + (Number(b.total_price) || 0), 0).toLocaleString("ko-KR") }]}
+      <PageHead crumb="상담/예약" title={`예약 캘린더 · ${y}년 ${m}월`} desc="날짜별 예약 현황입니다. 예약을 누르면 상세로 이동합니다." stats={[{ label: "이달 예약", value: items.length }, { label: "인원", value: items.reduce((a, b) => a + (Number(b.people) || 0), 0) }, { label: "금액", value: items.reduce((a, b) => a + (Number(b.total_price) || 0), 0).toLocaleString("ko-KR") }]}
         actions={<><Link href={`/cms/bookings/calendar?month=${prev}`} className="admin-btn admin-btn--light"><i className="ri-arrow-left-s-line" /> 이전 달</Link><Link href={`/cms/bookings/calendar?month=${next}`} className="admin-btn admin-btn--light">다음 달 <i className="ri-arrow-right-s-line" /></Link><Link href="/cms/bookings/new" className="admin-btn admin-btn--primary"><i className="ri-add-line" /> 예약 등록</Link></>} />
       <section className="admin-card"><div className="admin-card__body">
         <div className="grid grid-cols-7 gap-1 text-xs">

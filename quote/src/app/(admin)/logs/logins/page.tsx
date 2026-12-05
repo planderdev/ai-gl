@@ -26,7 +26,7 @@ export default async function LoginLogsPage({ searchParams }: PageProps<"/logs/l
   return (
     <>
       <PageHead
-        crumb="기준정보"
+        crumb="부가정보"
         title="로그인 이력"
         desc="이 관리자 화면에 로그인한 기록입니다. 성공과 실패를 모두 남기고, 비밀번호는 적지 않습니다. 최근 1,000건까지 보관합니다. 모르는 접속 주소나 반복되는 실패가 보이면 비밀번호를 바꾸세요."
         stats={[

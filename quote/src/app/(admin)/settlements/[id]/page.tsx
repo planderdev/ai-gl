@@ -32,7 +32,7 @@ export default async function SettlementPage({ params }: PageProps<"/settlements
   return (
     <>
       <PageHead
-        crumb="정산관리"
+        crumb="정산"
         title={<>정산 {s.code}</>}
         desc={<><Link href="/settlements" className="font-bold text-[var(--admin-primary)]"><i className="ri-arrow-left-line" /> 정산 현황</Link> · {s.productName || "상품명 없음"} · {s.customerName} · {s.departDate} ~ {s.returnDate}</>}
         actions={<SettlementTabs current="list" />}

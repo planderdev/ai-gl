@@ -5,10 +5,10 @@ import { productGroups, products } from "@/lib/products/service";
 
 export const dynamic = "force-dynamic";
 
-/** 상품관리(원가표) 사용 가이드. 내용은 고정 문서이고, 숫자와 예시 링크만 현재 데이터에서 가져온다 */
+/** 사용 가이드(원가표부터 정산·회계까지). 내용은 고정 문서이고, 숫자와 예시 링크만 현재 데이터에서 가져온다 */
 const SECTIONS = [
-  ["structure", "구조 한눈에 보기"], ["menu", "메뉴 안내"], ["types", "원가표 유형 두 가지"], ["input", "입력표로 만들기"], ["import", "기존 원가표 가져오기"], ["sheet", "원가표 보기·고치기"], ["settings", "원가표 설정"],
-  ["rates", "단가 고치기"], ["export", "엑셀 받기"], ["groups", "상품군 관리"], ["fares", "항공 운임"], ["rules", "계산 규칙"], ["inquiries", "문의관리"], ["bookings", "예약 현황·라운딩·실적"], ["settlements", "정산관리"], ["accounting", "회계관리"], ["customers", "고객 분석"], ["base", "기준정보"], ["faq", "자주 묻는 질문"],
+  ["structure", "구조 한눈에 보기"], ["menu", "메뉴 안내"], ["dashboard", "첫 화면(대시보드)"], ["types", "원가표 유형 두 가지"], ["input", "입력표로 만들기"], ["import", "기존 원가표 가져오기"], ["sheet", "원가표 보기·고치기"], ["settings", "원가표 설정"],
+  ["rates", "단가 고치기"], ["export", "엑셀 받기"], ["groups", "상품군 관리"], ["fares", "항공 운임"], ["rules", "계산 규칙"], ["inquiries", "문의관리"], ["bookings", "예약 현황·라운딩·실적"], ["settlements", "정산"], ["accounting", "회계"], ["customers", "고객 분석"], ["base", "인사 · 부가정보"], ["faq", "자주 묻는 질문"],
 ] as const;
 
 function Section({ id, icon, title, children }: { id: string; icon: string; title: string; children: ReactNode }) {
@@ -52,8 +52,8 @@ export default async function GuidePage() {
     <>
       <div id="top" />
       <PageHead
-        crumb="사용 가이드"
-        title="상품관리 사용 가이드"
+        crumb="도움말"
+        title="사용 가이드"
         desc="원가표 엑셀을 가져와 상품으로 관리하고, 단가를 고치고, 다시 엑셀로 내려받는 방법을 정리했습니다. 처음이라면 위에서부터 차례로, 익숙하다면 필요한 항목만 골라 보세요."
         stats={[{ label: "지역", value: regions.size }, { label: "상품군", value: groups.length }, { label: "원가표", value: list.length }]}
         actions={<Link href="/products" className="admin-btn admin-btn--primary"><i className="ri-node-tree" /> 상품 구조 열기</Link>}
@@ -77,7 +77,24 @@ export default async function GuidePage() {
       </Section>
 
       <Section id="menu" icon="ri-menu-line" title="메뉴 안내">
-        <p>왼쪽 사이드바의 <b>상품관리</b>에 원가표 관련 메뉴가 모여 있습니다.</p>
+        <p>왼쪽 사이드바는 여행사 업무가 흘러가는 순서로 묶여 있습니다. 묶음을 누르면 펼쳐지고, 한 화면은 한 묶음에만 있습니다.</p>
+        <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
+          <table className="admin-table">
+            <thead><tr><th>묶음</th><th>들어 있는 화면</th></tr></thead>
+            <tbody>
+              <tr><td className="whitespace-nowrap"><b>상품/행사</b></td><td>상품 구조 · 원가표, 새 원가표, 엑셀 가져오기, 단가, 항공 운임, 차량 요금표</td></tr>
+              <tr><td className="whitespace-nowrap"><b>상담/예약</b></td><td>문의관리 · 예약 목록 · 예약 등록 · 예약 현황 · 예약 캘린더 · 라운딩·숙박 현황 · 입금 현황 · 환불 현황 · 미수 현황 · 실적 현황</td></tr>
+              <tr><td className="whitespace-nowrap"><b>정산</b></td><td>정산 현황(행사별 정산 · 확정 · 마감) · 수지계산서 · 수익 현황</td></tr>
+              <tr><td className="whitespace-nowrap"><b>고객</b></td><td>고객 목록 · 고객 등록 · 고객 분석(여행 횟수 · 지역 상품 · 연령대 · 여행 기록)</td></tr>
+              <tr><td className="whitespace-nowrap"><b>회계</b></td><td>지출결의서 · 은행 입금 · 지급 내역(정산 항목별) · 거래처별 지급 현황</td></tr>
+              <tr><td className="whitespace-nowrap"><b>인사</b></td><td>직원 · 부서</td></tr>
+              <tr><td className="whitespace-nowrap"><b>부가정보</b></td><td>사내 공지 · 안내 문구 템플릿 · 거래처 · 로그인 이력</td></tr>
+              <tr><td className="whitespace-nowrap"><b>사이트관리</b></td><td>고객 사이트 · 사이트 상품 · 이벤트 · VIP · 공지사항 · FAQ · 배너</td></tr>
+              <tr><td className="whitespace-nowrap"><b>설정 · 도움말</b></td><td>기본 · 결제 · 취소/환불 · API 설정, 사용 가이드 · 기능소개서</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><b>상품/행사</b>에는 원가표 관련 메뉴가 모여 있습니다.</p>
         <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
           <table className="admin-table">
             <thead><tr><th>메뉴</th><th>하는 일</th></tr></thead>
@@ -93,7 +110,18 @@ export default async function GuidePage() {
             </tbody>
           </table>
         </div>
-        <p className="text-[var(--admin-text-muted)]"><b>사이트 상품</b> 메뉴는 캐디스 웹사이트에 노출하는 상품·호텔·분류를 관리하는 곳으로, 원가표와는 별개입니다.</p>
+        <p className="text-[var(--admin-text-muted)]"><b>사이트관리 › 사이트 상품</b>은 캐디스 웹사이트에 노출하는 상품·호텔·분류를 관리하는 곳으로, 원가표와는 별개입니다.</p>
+      </Section>
+
+      <Section id="dashboard" icon="ri-dashboard-line" title="첫 화면(대시보드)">
+        <p>로그인하면 나오는 <Go href="/">종합 예약 현황</Go>입니다. 숫자와 줄을 누르면 그 조건으로 걸러진 화면이 열립니다.</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><b>월별 출발 현황</b> — 그 해 1~12월에 출발하는 예약의 판매금액(만원)과 인원입니다(취소 제외). 달 위에 올리면 그 달 값이 위에 나오고, 누르면 그 달의 예약 현황으로 갑니다. 화살표로 해를 바꿉니다.</li>
+          <li><b>예약 현황</b> — 오늘 · 이번 달 · 올해에 <b>예약한</b> 인원과 건수(예약일 기준)와, 오늘 출발 · 오늘 귀국 · 여행 중인 예약입니다.</li>
+          <li><b>공지사항</b> — 부가정보 › 사내 공지에서 ‘게시’한 글입니다.</li>
+          <li><b>오늘의 할 일</b> — 상담 중인 문의, 결제를 기다리는 예약, 곧 출발하는 예약, 미수가 남은 예약, 환불할 취소 예약, 결재·지급을 기다리는 결의서를 건수로 보여 줍니다.</li>
+          <li><b>최근 문의 · 최근 예약</b> — 새로 들어온 문의(모든 채널)와 예약(관리자 등록 · 고객 사이트)을 여섯 건씩 보여 줍니다.</li>
+        </ul>
       </Section>
 
       <Section id="types" icon="ri-flight-takeoff-line" title="원가표 유형 두 가지">
@@ -272,7 +300,7 @@ export default async function GuidePage() {
       </Section>
 
       <Section id="bookings" icon="ri-calendar-check-line" title="예약 현황·라운딩·실적">
-        <p><b>예약관리</b>에는 예약을 한 건씩 고치는 <Go href="/cms/bookings">예약 목록</Go> 외에, 예약과 정산을 한 줄로 합쳐 보는 조회 화면이 세 개 있습니다. 조회 화면에서는 고치지 않고, 번호를 누르면 예약이나 정산 상세로 갑니다.</p>
+        <p><b>상담/예약</b>에는 예약을 한 건씩 고치는 <Go href="/cms/bookings">예약 목록</Go> 외에, 예약과 정산을 한 줄로 합쳐 보는 조회 화면이 세 개 있습니다. 조회 화면에서는 고치지 않고, 번호를 누르면 예약이나 정산 상세로 갑니다.</p>
         <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
           <table className="admin-table">
             <thead><tr><th>화면</th><th>보는 것</th></tr></thead>
@@ -286,8 +314,8 @@ export default async function GuidePage() {
         <Tip>라운딩·숙박은 예약이 <b>원가표에 연결된 상품</b>일 때만 뽑힙니다. 원가표 없이 직접 등록한 예약은 화면 위에 ‘일정을 알 수 없는 예약’으로 따로 알려 줍니다.</Tip>
       </Section>
 
-      <Section id="settlements" icon="ri-calculator-line" title="정산관리">
-        <p><Go href="/settlements">정산관리</Go>는 예약 한 건마다 <b>고객에게 받은 돈</b>(판매·입금)과 <b>호텔·골프장·차량·식비·항공으로 나갈 돈</b>(지급 항목)을 맞춰 수익을 보는 곳입니다. 예약 한 건이 정산 한 건입니다.</p>
+      <Section id="settlements" icon="ri-calculator-line" title="정산">
+        <p><Go href="/settlements">정산</Go>은 예약 한 건마다 <b>고객에게 받은 돈</b>(판매·입금)과 <b>호텔·골프장·차량·식비·항공으로 나갈 돈</b>(지급 항목)을 맞춰 수익을 보는 곳입니다. 예약 한 건이 정산 한 건입니다.</p>
         <Steps items={[
           <><b>정산 등록</b> — <Go href="/settlements">정산 현황</Go>에서 <b>정산 등록</b>을 누르고 원가표·출발일·인원·예약자를 넣습니다. 그 출발일의 원가(호텔은 호텔별, 골프는 라운드별, 차량·식비·항공)가 지급 항목으로 들어옵니다. 판매금액을 비우면 원가표의 1인 판매가 × 인원으로 들어갑니다. 고객 사이트에서 <b>결제된 예약은 자동으로</b> 정산이 만들어집니다.</>,
           <><b>지급 항목 고치기</b> — 정산번호를 누르면 상세가 열립니다. 탭(정산 · 판매·입금 · 항공비 · 호텔비 · 골프비 · 차량·이동비 · 식비 · 보험료 · 기타경비 · 기타수익)으로 나눠 보고, 거래처·단가·인원·환율을 실제 금액으로 고칩니다. 원화합계는 단가 × 수량 × 환율이고, 실제 송금액이 다르면 원화합계 칸에 직접 적습니다(주황색). 원가표가 바뀌었으면 <b>원가 가져오기</b>로 다시 불러옵니다 — 직접 넣은 줄과 지급 상태는 남습니다.</>,
@@ -306,8 +334,8 @@ export default async function GuidePage() {
         </ul>
       </Section>
 
-      <Section id="accounting" icon="ri-bank-line" title="회계관리">
-        <p><b>회계관리</b>는 거래처에 <b>보낼 돈</b>(지출결의서)과 통장에 <b>들어온 돈</b>(은행 입금)을 다룹니다. 둘 다 정산과 이어져 있어, 여기서 처리하면 정산의 지급 상태와 입금 내역이 함께 바뀝니다.</p>
+      <Section id="accounting" icon="ri-bank-line" title="회계">
+        <p><b>회계</b>는 거래처에 <b>보낼 돈</b>(지출결의서)과 통장에 <b>들어온 돈</b>(은행 입금)을 다룹니다. 둘 다 정산과 이어져 있어, 여기서 처리하면 정산의 지급 상태와 입금 내역이 함께 바뀝니다.</p>
         <Steps items={[
           <><b>결의서 만들기</b> — <Go href="/settlements/payables">지급 내역</Go>에서 보낼 줄을 고르고 <b>결의서 만들기</b>를 누르면 거래처·화폐별로 한 장씩 만들어지고 그 줄은 ‘지급요청’이 됩니다. 임차료처럼 행사와 무관한 지출은 <Go href="/expenses">지출결의서</Go>에서 <b>결의서 작성</b>으로 직접 적습니다.</>,
           <><b>결재 → 지급</b> — 결의서를 골라 <b>결재상신 → 결재완료 → 지급처리</b> 순서로 넘깁니다. 지급처리하면 묶인 정산 줄도 그 날짜로 ‘지급완료’가 됩니다. 잘못 넘겼으면 반려·지급취소로 한 단계씩 되돌립니다.</>,
@@ -332,15 +360,15 @@ export default async function GuidePage() {
         </ul>
       </Section>
 
-      <Section id="base" icon="ri-database-2-line" title="기준정보">
-        <p><b>기준정보</b>는 다른 화면이 읽어 쓰는 자료입니다. 한 번 적어 두면 정산·결의서·대시보드에서 따라옵니다.</p>
+      <Section id="base" icon="ri-database-2-line" title="인사 · 부가정보">
+        <p><b>인사</b>(직원 · 부서)와 <b>부가정보</b>(거래처 · 사내 공지 · 안내 문구)는 다른 화면이 읽어 쓰는 자료입니다. 한 번 적어 두면 정산·결의서·대시보드에서 따라옵니다.</p>
         <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
           <table className="admin-table">
             <thead><tr><th>메뉴</th><th>쓰이는 곳</th></tr></thead>
             <tbody>
               <tr><td className="whitespace-nowrap"><Go href="/cms/partners">거래처</Go></td><td>정산의 지출거래처 자동완성, 지출결의서의 지급 계좌, 거래처별 지급 현황의 연락처·결제 조건. <b>거래처명을 정산에 적은 이름과 같게</b> 적어야 이어집니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/cms/departments">부서</Go> · <Go href="/cms/staff">직원</Go></td><td>정산 담당자 자동완성. 직원 이름을 정산의 담당자와 같게 적으면 담당자별 수익 현황과 맞습니다. 주민등록번호·집 주소·급여는 적지 않습니다.</td></tr>
-              <tr><td className="whitespace-nowrap"><Go href="/cms/staff-notices">사내 공지</Go></td><td>‘게시’ 상태인 공지가 대시보드 첫 화면에 나옵니다. 고객에게 보이는 공지(콘텐츠관리 › 공지사항)와는 별개입니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/staff-notices">사내 공지</Go></td><td>‘게시’ 상태인 공지가 대시보드 첫 화면에 나옵니다. 고객에게 보이는 공지(사이트관리 › 공지사항)와는 별개입니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/cms/message-templates">안내 문구 템플릿</Go></td><td>예약·입금·출발 안내처럼 자주 보내는 문구를 모아 두고 복사해 씁니다. 이 화면에서 문자를 보내지는 않습니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/logs/logins">로그인 이력</Go></td><td>누가 언제 어디서 로그인했는지, 실패한 시도는 무엇인지 봅니다.</td></tr>
             </tbody>

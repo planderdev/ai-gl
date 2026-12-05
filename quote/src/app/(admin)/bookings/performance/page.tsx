@@ -59,7 +59,7 @@ export default async function BookingPerformancePage({ searchParams }: PageProps
   return (
     <>
       <PageHead
-        crumb="예약관리"
+        crumb="상담/예약"
         title="실적 현황"
         desc={`${meta[2]}을 기준으로 ${year}년 실적을 월·지역·접수 경로·상품별로 묶었습니다. 판매금액·인원은 취소 건을 빼고 세며, 취소는 따로 칸을 두었습니다.`}
         stats={basis === "cancel"

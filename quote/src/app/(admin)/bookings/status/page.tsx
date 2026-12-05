@@ -30,9 +30,9 @@ export default async function BookingStatusPage({ searchParams }: PageProps<"/bo
   return (
     <>
       <PageHead
-        crumb="예약관리"
+        crumb="상담/예약"
         title="예약 현황"
-        desc="예약관리의 예약과 정산 등록으로 만든 행사를 한 표로 모았습니다. 정산이 붙은 예약은 판매금액·입금액을 정산의 값(입금 내역 합계)으로 보여 주고, 취소 건은 합계에서 뺍니다. 줄 끝의 ‘확정서 · 일정표’로 고객에게 보낼 문서를 엽니다."
+        desc="예약 목록의 예약과 정산 등록으로 만든 행사를 한 표로 모았습니다. 정산이 붙은 예약은 판매금액·입금액을 정산의 값(입금 내역 합계)으로 보여 주고, 취소 건은 합계에서 뺍니다. 줄 끝의 ‘확정서 · 일정표’로 고객에게 보낼 문서를 엽니다."
         stats={[
           { label: "예약(취소 제외)", value: `${g.count}건 · ${g.people}명` },
           { label: "판매금액", value: krw(g.sale) },

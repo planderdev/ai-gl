@@ -87,7 +87,7 @@ export default function PayableBoard({ items, today, voucherOf = {} }: { items: 
     const res = await fetch("/api/expenses/from-lines", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: rows.map((p) => ({ settlementId: p.settlementId, lineId: p.line.id })), date }) });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
-    setNote(res.ok ? `지출결의서 ${j.created}장을 만들었습니다(${j.lines}줄)${j.skipped ? ` · ${j.skipped}줄은 건너뜀` : ""}. 회계관리 › 지출결의서에서 결재·지급을 이어 가세요.` : `실패: ${j.error ?? res.statusText}`);
+    setNote(res.ok ? `지출결의서 ${j.created}장을 만들었습니다(${j.lines}줄)${j.skipped ? ` · ${j.skipped}줄은 건너뜀` : ""}. 회계 › 지출결의서에서 결재·지급을 이어 가세요.` : `실패: ${j.error ?? res.statusText}`);
     if (res.ok) { setPicked(new Set()); start(() => router.refresh()); }
   }
 

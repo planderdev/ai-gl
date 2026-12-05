@@ -23,7 +23,7 @@ export default async function VehiclesPage({ searchParams }: PageProps<"/vehicle
   const rate = settings.exchangeRate;
   return (
     <>
-      <PageHead crumb="차량 요금표" title="차량 요금표 (MK택시 공항 송영)" desc="MK택시 홈페이지의 공항⇔시내 정액 요금(1대 기준, 엔)을 그대로 수집합니다. 고속도로 통행료 별도, 22:00~05:00 심야 25% 할증. 1인 원가는 1대 요금 ÷ 탑승 인원 × 환율로 계산하세요."
+      <PageHead crumb="상품/행사" title="차량 요금표 (MK택시 공항 송영)" desc="MK택시 홈페이지의 공항⇔시내 정액 요금(1대 기준, 엔)을 그대로 수집합니다. 고속도로 통행료 별도, 22:00~05:00 심야 25% 할증. 1인 원가는 1대 요금 ÷ 탑승 인원 × 환율로 계산하세요."
         stats={[{ label: "수집 건수", value: items.length }, { label: "최근 수집", value: captured ? captured.slice(0, 10) : "-" }, { label: "환율", value: rate }, { label: "도시(수집됨)", value: `${providersWithData.size} / ${VEHICLE_PROVIDERS.length}` }]}
         actions={<VehicleCrawlButton providers={VEHICLE_PROVIDERS.map((p) => ({ id: p.id, label: p.label }))} current={provider} />} />
       <div className="flex flex-wrap gap-2">

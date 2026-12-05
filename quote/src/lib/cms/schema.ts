@@ -219,7 +219,7 @@ COLLECTIONS.push(
   },
   {
     id: "staff-notices", label: "사내 공지", singular: "사내 공지", titleField: "title", searchFields: ["title", "body", "author"], statusField: "status", statusOptions: [["published", "게시"], ["draft", "임시저장"], ["hidden", "내림"]],
-    desc: "직원끼리 보는 공지입니다. ‘게시’ 상태인 공지는 대시보드 첫 화면에 나옵니다. 고객 사이트에 보이는 공지는 콘텐츠관리 › 공지사항에서 관리합니다.",
+    desc: "직원끼리 보는 공지입니다. ‘게시’ 상태인 공지는 대시보드 첫 화면에 나옵니다. 고객 사이트에 보이는 공지는 사이트관리 › 공지사항에서 관리합니다.",
     columns: [{ key: "title", label: "제목" }, { key: "category", label: "분류" }, { key: "author", label: "작성자" }, { key: "pinned", label: "상단 고정", type: "boolean" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],
     defaults: { status: "published", category: "일반", pinned: false }, sortBy: { key: "updated_at", dir: "desc" },
     sections: [{ title: "공지", fields: [t("title", "제목", { full: true }), sel("category", "분류", [["일반", "일반"], ["업무", "업무"], ["상품", "상품"], ["정산", "정산"], ["긴급", "긴급"]]), t("author", "작성자"), status([["published", "게시"], ["draft", "임시저장"], ["hidden", "내림"]]), b("pinned", "상단 고정"), { name: "until", label: "게시 종료일", type: "date", help: "비우면 계속 게시" }, ta("body", "내용")] }],

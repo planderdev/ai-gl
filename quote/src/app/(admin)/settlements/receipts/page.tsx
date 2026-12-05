@@ -31,7 +31,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/settlem
   return (
     <>
       <PageHead
-        crumb="정산관리"
+        crumb="상담/예약"
         title="입금 현황"
         desc="고객에게 받은 돈을 입금 한 건씩 모았습니다. 입금은 정산 상세의 ‘판매·입금’ 탭이나 은행 입금 화면의 ‘연결’에서 넣고, 고객 사이트 결제분은 자동으로 들어옵니다."
         stats={[

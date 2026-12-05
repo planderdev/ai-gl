@@ -86,7 +86,7 @@ export default async function ProductsPage() {
   return (
     <>
       <PageHead
-        crumb="상품관리"
+        crumb="상품/행사"
         title="상품 구조 · 원가표"
         desc={<>국가 › 지역 › <b>상품군</b>(원가표 엑셀 파일 1개) › <b>원가표</b>(시트 1장) 순으로 묶여 있습니다. 원가표마다 숙박·골프·차량·기타 원가와 항공(포함 또는 현지착)을 조합해 출발일별 원가와 판매가를 계산합니다.</>}
         stats={[{ label: "지역", value: regions.length }, { label: "상품군", value: groups.length }, { label: "원가표", value: list.length }, { label: "운임 미수집", value: missing }]}

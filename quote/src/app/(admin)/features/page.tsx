@@ -30,7 +30,7 @@ export default async function FeaturesPage() {
       <style>{PAGE_CSS}</style>
       <div id="top" />
       <PageHead
-        crumb="기능소개서"
+        crumb="도움말"
         title="AIGL 기능소개서"
         desc="골프투어 여행사의 일 — 원가표·견적, 문의·예약, 수배, 정산·회계, 고객 사이트 — 을 한곳에서 처리하는 AIGL 관리 시스템이 지금 제공하는 기능을 업무 영역별로 정리했습니다."
         stats={[{ label: "업무 영역", value: FEATURE_MODULES.length }, { label: "기능", value: featureCount() }, { label: "엑셀 · 문서 출력", value: tagCount("excel") + tagCount("print") }, { label: "자동 처리", value: tagCount("auto") }]}

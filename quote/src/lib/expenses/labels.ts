@@ -16,7 +16,7 @@ export const voucherCodeByLine = (vouchers: Pick<ExpenseVoucher, "code" | "links
 export function linkedLockMessage(voucherCodes: string[], lines = 1) {
   const codes = [...new Set(voucherCodes)].sort();
   const names = codes.length ? `(${codes.slice(0, 3).join(", ")}${codes.length > 3 ? ` 외 ${codes.length - 3}장` : ""})` : "";
-  return `지출결의서${names}에 묶인 ${lines > 1 ? `${lines}줄` : "줄"}입니다. 지급 상태는 회계관리 › 지출결의서에서 바꾸세요(지급처리 · 지급취소 · 작성 단계의 결의서를 지우면 미지급).`;
+  return `지출결의서${names}에 묶인 ${lines > 1 ? `${lines}줄` : "줄"}입니다. 지급 상태는 회계 › 지출결의서에서 바꾸세요(지급처리 · 지급취소 · 작성 단계의 결의서를 지우면 미지급).`;
 }
 
 /** 결의서가 묶인 정산 가운데 마감된 것의 id. 마감된 정산은 줄을 바꿀 수 없으므로, 그 결의서는 지급처리·지급취소·삭제를 하지 않는다(서버가 막고 화면은 같은 계산으로 미리 잠근다) */
