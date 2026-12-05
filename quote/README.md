@@ -92,6 +92,8 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - **정산 상세의 저장**(`updateSettlement`)도 묶인 줄의 지급 상태·지급요청일·지급일자는 바꾸지 않는다. 보낸 값과 상관없이 지금 값을 지킨다(`keepLockedPay`, 정산중·정산확정 모두). 거절하지 않고 지키는 이유: 화면은 줄을 통째로 보내므로, 열어 둔 사이에 결의서가 지급처리되면 손대지 않은 저장도 예전 값을 싣고 오기 때문이다. 금액·거래처·직후불·비고는 전처럼 고친다. 화면(`/settlements/[id]`)은 같은 계산으로 그 세 칸을 잠그고 결의번호를 보여 준다.
 - **묶인 줄은 결의서가 있는 동안 없어지지 않는다**(결의서의 `links` 가 없는 줄을 가리키지 않게). 세 경로 모두 서버가 409 + 이유로 거절한다(`expenses/labels.ts` 의 `linkedRemoveMessage`): ① 정산 상세에서 묶인 줄을 빼고 저장(`updateSettlement`) ② 묶인 줄이 있는 정산의 삭제(`removeSettlement`) ③ ‘원가 가져오기’(`reloadCost`)에서 묶인 줄이 새 원가에 없을 때. 화면은 묶인 줄의 ‘이 줄 지우기’와 ‘정산 삭제’를 같은 계산으로 미리 잠그고, 원가 가져오기는 거절 이유를 그대로 보여 준다. 그 줄·정산을 지우려면 먼저 결의서를 작성 단계로 되돌려 지운다(아래 “지출결의서”).
 - **원가 가져오기** `reloadCost` 는 구분·거래처·내역이 같은 줄의 **줄 id** 와 지급 정보(상태·날짜·직후불·비고)를 이어받는다(id 가 바뀌면 결의서의 묶음이 끊기므로). 같은 줄이 여럿이면 결의서에 묶인 줄부터 순서대로 하나씩 짝짓는다. 직접 넣은 줄은 그대로 둔다.
+- **건별 총경비 · 수익은 관리자만 본다**(2026-12-06 사용자 결정, 권한 `profit.view`). 담당자에게는 정산 현황의 구분별 금액 · 총경비 · 수익 칸과 머리의 수익 통계, 정산 상세의 총경비 · 수익 · 수익률 · 구분별 합계 · 탭의 소계와 합계, 예약 현황 상세 탭의 총경비 · 합계 줄을 그리지 않는다. 화면만 숨기지 않고 서버가 값을 빼고 보낸다: 등록 미리 보기(`/api/settlements/preview`)는 `cost` · `costPerPerson` 을 빼고, 정산서 엑셀(`buildStatementWorkbook(s, { profit })`)은 구분 소계 · 총경비 · 기타수익 · 수익 · 수익률 · 1인당 수익을, 정산 현황 엑셀(`buildSettlementWorkbook(list, { profit })`)은 구분별 · 총경비 · 기타수익 · 수익 · 수익률 열과 ‘월별 수익’ 시트를 뺀다. **지급 줄 하나하나의 금액은 담당자도 본다** — 담당자가 줄을 넣고 고치기 때문에 감출 수 없다(줄을 더하면 총경비가 나온다는 뜻이다. 줄 금액까지 가리려면 지급 항목 입력을 관리자 일로 옮겨야 하고, 그것은 사용자 결정이 필요하다).
+- **지출거래처는 등록된 거래처에서 고른다**(2026-12-06 사용자 결정). 정산 상세의 거래처 칸 추천 목록은 부가정보 › 거래처의 ‘거래중’ 거래처뿐이다(호텔 · 골프장 · 차량 단가의 이름은 더 이상 추천하지 않는다). 거래처에 없는 이름이 적힌 줄에는 ‘미등록 거래처 · 등록’이, 거래중지 거래처에는 ‘거래중지 거래처’가 붙고, ‘등록’ · ‘모두 등록’이 그 이름으로 거래처를 만든다(`POST /api/cms/partners`, 구분은 줄의 경비 구분에서 정한다 — `SettlementEditor` 의 `PARTNER_KIND_OF`). 서버는 미등록 이름을 거절하지 않는다: 원가 가져오기가 원가표의 호텔 · 골프장 이름으로 줄을 만들고, 예전 정산에 미등록 이름이 남아 있기 때문이다.
 - 결제된 고객 사이트 예약(`cms-bookings` 의 결제완료·예약확정 중 `source: sgl-web` 이거나 원가표와 이어진 것)은 정산 목록을 읽을 때 `syncPaidBookings` 가 정산으로 만든다. 예약관리에 손으로 넣은 예약은 정산 등록에서 직접 만든다. 예약 결제 금액은 입금 내역의 `rc_bk_<예약번호>` 한 줄로 맞추고, 관리자가 넣은 입금 줄은 건드리지 않는다.
 - 화면: `/settlements`(정산 현황 — 조건·일괄 확정/마감·등록), `/settlements/[id]`(정산 상세 — 탭별 항목·입금·단계), `/settlements/payables`(지급 내역 — 거래처별·일괄 지급 처리), `/settlements/report`(수익 현황 — 출발 월·지역·상품별).
 - API (세션 또는 `x-api-key`)
@@ -99,12 +101,12 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET · POST | `/api/settlements` | 목록(합계 포함, 예약 동기화) / 등록 `{ productId?, departDate, people, customerName, saleAmount?, paidAmount?, paidDate?, manager?, memo? }` — `productId` 가 없으면 `productName · region · nights` |
-| GET | `/api/settlements/preview?productId=&date=&people=` | 등록 전 미리 보기: 1인 판매가 · 원가 합계 · 항공 운임 유무 |
+| GET | `/api/settlements/preview?productId=&date=&people=` | 등록 전 미리 보기: 1인 판매가 · 원가 합계 · 항공 운임 유무. 원가(`cost` · `costPerPerson`)는 관리자에게만 보낸다 |
 | GET · PATCH · DELETE | `/api/settlements/[id]` | 한 건. PATCH 는 보낸 칸만(`lines` · `receipts` 는 통째로), `confirmed` · `closed` 로 단계 변경. 지출결의서에 묶인 줄의 `payStatus` · `payRequestDate` · `payDate` 는 보낸 값을 쓰지 않고 그대로 두고, 묶인 줄을 뺀 `lines` 는 409. 관리자가 아닌 계정이 줄을 지급완료로 바꿔 보내거나 지급완료된 줄을 뺀 `lines` 를 보내면 403, 이미 지급완료인 줄의 지급 정보는 그대로 둔다. DELETE 는 마감된 정산·묶인 줄이 있는 정산이면 409, 관리자가 아닌 계정이 지급완료된 줄이 있는 정산을 지우면 403 |
 | POST | `/api/settlements/[id]/reload-cost` | 원가표에서 다시 가져오기(정산중만). 같은 줄은 줄 id·지급 정보를 그대로 두고, 지출결의서에 묶인 줄이 새 원가에 없으면 409, 관리자가 아닌 계정이면 지급완료된 줄이 새 원가에 없을 때 403 |
 | POST | `/api/settlements/stage` | `{ ids, action: confirm \| unconfirm \| close \| reopen }` 일괄 단계 변경 |
 | POST | `/api/settlements/pay` | `{ lines: [{ settlementId, lineId }], payStatus, date? }` 일괄 지급 처리 → `{ updated, skipped, linked, linkedCodes?, linkedReason?, denied?, deniedReason? }`. 마감된 정산의 줄(`skipped`)과 지출결의서에 묶인 줄(`linked`)은 건너뛰고, 묶인 줄뿐이라 바꾼 줄이 없으면 409. `payStatus: paid` 는 관리자만(아니면 403). 관리자가 아니면 이미 지급완료인 줄은 건너뛰고(`denied`), 그 때문에 바꾼 줄이 없으면 403 |
-| GET | `/api/settlements/[id]/export` · `/api/settlements/export[?month=YYYY-MM]` | 정산서(한 건) / 정산 현황 · 지급 내역 · 월별 수익 엑셀 |
+| GET | `/api/settlements/[id]/export` · `/api/settlements/export[?month=YYYY-MM]` | 정산서(한 건) / 정산 현황 · 지급 내역 · 월별 수익 엑셀. 관리자가 아니면 총경비 · 수익 칸과 월별 수익 시트를 뺀다 |
 
 ## 첫 화면 · 메뉴 구성 (2026-12-06)
 여행사 업무가 흘러가는 순서(상품 → 상담·예약 → 정산 → 고객 → 회계 → 인사 → 부가정보 → 사이트)로 첫 화면과 메뉴 묶음을 다시 짰다. 화면 주소와 저장 구조는 그대로다.
@@ -190,6 +192,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 
 ### 지출결의서 (`src/lib/expenses/`, `/expenses`)
 - `ExpenseVoucher`(컬렉션 `expense-vouchers`): 결의번호 `V-YYMMDD-NN` · 결의일 · 사용계정 · 거래처 · 적요 · 화폐 · 금액 · 지급 방법·계좌 · 진행 단계. 진행은 **작성 → 결재상신 → 결재완료 → 지급완료** 이고 `setVoucherStatus` 한 곳에서만 넘긴다(단계가 맞지 않는 결의서는 건너뜀). 되돌리는 순서는 **지급취소**(지급완료 → 결재완료) → **결재취소**(결재완료 → 결재상신, 결재자·결재일을 비운다. 정산 줄은 지급요청 그대로) → **반려**(결재상신 → 작성)다. 결재완료·결재취소·지급처리·지급취소는 관리자만 한다(아니면 403). 결재상신·반려는 누구나 한다.
+- **본인이 결재상신한 결의서는 본인이 결재완료할 수 없다**(2026-12-06 사용자 결정 — 관리자라도). 결재상신할 때 올린 계정을 `submittedById`(로그인 아이디) · `submittedBy`(표시 이름) · `submittedAt` 으로 남기고, `approve` 는 `submittedById` 가 지금 계정과 같은 결의서를 건너뛴다(`labels.ts` 의 `selfSubmitted`). 응답의 `self`(장수) · `selfCodes` · `selfReason` 으로 알려 주고, 그 때문에 한 장도 넘기지 못했으면 403 + 이유. 반려하면 상신 기록을 비우므로 다른 계정이 다시 상신하면 결재할 수 있다. 화면은 같은 계산으로 ‘결재완료’ 버튼을 잠그고 줄에 상신한 이름을 보여 준다. 적용하지 않는 경우: ① 관리자 지정 전(`actor.pending` — 계정을 가릴 수 없다) ② 이 규칙 전에 상신해 `submittedById` 가 없는 결의서. 관리자가 한 명뿐이면 그 관리자가 올린 결의서는 결재할 사람이 없다 — 담당자가 상신하거나 관리자를 한 명 더 둔다.
 - 금액·거래처는 작성 단계에서만 고친다. 그 뒤에는 지급 계좌·지급 예정일·메모만(위반은 409). 작성 단계의 결의서만 지울 수 있다(그 뒤 단계면 위 순서로 작성까지 되돌린 다음 지운다).
 - **지급 내역 → 결의서**: `createVouchersFromLines` 가 고른 정산 줄을 거래처·화폐별로 한 장씩 묶고(`links`), 그 줄을 지급요청으로 올린다. 이미 묶인 줄·지급완료 줄·마감된 정산의 줄은 건너뛴다. 지급 계좌는 부가정보 › 거래처에서 이름이 같은 거래처의 계좌를 가져온다.
 - 지급완료로 넘기면 묶인 정산 줄도 `payLines` 로 지급완료(그 지급일)가 되고, 지급취소하면 지급요청으로 돌아간다. 묶인 결의서를 지우면 줄은 미지급으로 돌아간다.
@@ -209,13 +212,13 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - `/partners/ledger`: 정산의 지급 항목을 거래처로 모은 지급 현황. `GET /api/partners/statement?name=&from=&to=&open=1` 은 거래처 지급 명세서 엑셀.
 - 직원 정보에는 주민등록번호·집 주소·급여를 두지 않는다. 안내 문구 템플릿은 문구를 모아 두기만 하고 문자를 보내지 않는다(문자 발송 업체 미정).
 - 로그인 이력(`src/lib/logs/`, 컬렉션 `login-logs`, `/logs/logins`): 로그인 성공·실패를 일시·아이디·접속 주소·브라우저로 남긴다. 최근 1,000건만 보관하고 비밀번호는 적지 않는다. 관리자만 본다.
-- 거래처·부서·직원은 누구나 보고, 등록·수정·삭제는 관리자만 한다(`CollectionDef.writePerm`, 아니면 403).
+- 거래처·부서·직원은 누구나 보고, 수정·삭제는 관리자만 한다(`CollectionDef.writePerm`, 아니면 403). 등록은 부서·직원은 관리자만, **거래처는 담당자도 한다**(2026-12-06 사용자 결정, `CollectionDef.createOpen` — POST 만 연다). 같은 이름의 거래처는 다시 등록할 수 없다(`uniqueField: "name"`, 앞뒤 공백 · 대소문자 무시, 422) — 정산 줄과 이름으로 잇기 때문이다.
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET · POST | `/api/expenses` | 결의서 목록 / 작성 `{ date, payee, summary, amountKrw, account?, currency?, foreignAmount?, payMethod?, bankInfo?, payDueDate?, memo? }` |
 | PATCH · DELETE | `/api/expenses/[id]` | 고치기(보낸 칸만) / 지우기(작성 단계만) |
-| POST | `/api/expenses/status` | `{ ids, action: submit \| approve \| unapprove \| reject \| pay \| unpay, date? }` 일괄 단계 변경 → `{ updated, skipped, lines, lineSkipped, locked, lockedCodes?, lockedReason? }`. `pay` · `unpay` 는 마감된 정산에 묶인 결의서를 건너뛰고, 넘긴 것이 없으면 409 |
+| POST | `/api/expenses/status` | `{ ids, action: submit \| approve \| unapprove \| reject \| pay \| unpay, date? }` 일괄 단계 변경 → `{ updated, skipped, lines, lineSkipped, locked, lockedCodes?, lockedReason?, self, selfCodes?, selfReason? }`. `pay` · `unpay` 는 마감된 정산에 묶인 결의서를 건너뛰고, 넘긴 것이 없으면 409. `approve` 는 본인이 상신한 결의서를 건너뛰고(`self`), 그 때문에 넘긴 것이 없으면 403 |
 | POST | `/api/expenses/from-lines` | `{ lines: [{ settlementId, lineId }], date? }` 정산 줄 → 거래처별 결의서 |
 | GET · POST | `/api/deposits` | 입금 목록 / 등록 `{ rows: [{ date, depositor, amount, bank?, memo?, kind? }] }` |
 | PATCH · DELETE | `/api/deposits/[id]` | 고치기 / 지우기(연결 없는 입금만) |
@@ -246,17 +249,18 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 
 | 역할 | 값 | 할 수 있는 일 |
 |---|---|---|
-| 담당자 | `staff` | 예약·문의·정산 작성, 입금 입력·은행 입금 연결, 정산 줄의 지급요청과 그 취소, 지출결의서 작성·결재상신·반려, 기준정보 조회 |
-| 관리자 | `admin` | + 결의서 결재완료·결재취소·지급처리·지급취소 / 정산 줄을 직접 지급완료로 바꾸기·지급완료 되돌리기(지급 내역 · 정산 상세)·지급완료된 줄 지우기(줄 삭제 · 원가 가져오기 · 정산 삭제) / 정산확정·확정취소·정산마감·마감취소·확정된 정산 삭제 / 수익 현황·수지계산서(정산 엑셀의 월별 수익 시트 포함) / 로그인 이력 / 기준정보(거래처·부서·직원) 등록·수정·삭제 |
+| 담당자 | `staff` | 예약·문의·정산 작성, 입금 입력·은행 입금 연결, 정산 줄의 지급요청과 그 취소, 지출결의서 작성·결재상신·반려, 기준정보 조회, 거래처 등록(수정·삭제는 관리자) |
+| 관리자 | `admin` | + 결의서 결재완료·결재취소·지급처리·지급취소 / 정산 줄을 직접 지급완료로 바꾸기·지급완료 되돌리기(지급 내역 · 정산 상세)·지급완료된 줄 지우기(줄 삭제 · 원가 가져오기 · 정산 삭제) / 정산확정·확정취소·정산마감·마감취소·확정된 정산 삭제 / 수익 현황·수지계산서와 정산 건별 총경비·수익(정산 현황 · 정산 상세 · 예약 현황 상세 탭 · 정산 엑셀) / 로그인 이력 / 부서·직원 등록·수정·삭제와 거래처 수정·삭제. 단, 본인이 결재상신한 결의서는 관리자도 결재완료할 수 없다 |
 
 - 관리자 아이디를 환경 변수 `LOGIN_ADMIN_IDS`(콤마 구분, `LOGIN_ALLOWED_IDS` 와 같은 형식, 예 `owner@example.com,acct`)에 적는다. 적지 않은 계정은 담당자다. 세션 쿠키에 넣지 않고 요청마다 읽으므로, 값을 바꾸고 재배포하면 다시 로그인하지 않아도 적용된다.
 - **관리자 지정 전**: 적용되는 관리자가 한 명도 없으면(값이 비었거나, 적은 계정이 아래 조건에 맞지 않으면) 역할을 넣기 전과 똑같이 동작한다. 모든 계정과 크롤러 키 요청이 관리자로 통과하고, 화면 위쪽과 계정 표시에 ‘관리자 지정 전’ 안내가 나온다. 그래서 값을 넣기 전에 배포해도 아무도 막히지 않는다.
 - 운영에서는 **주인만 로그인할 수 있는 계정**만 관리자로 적용한다: 개별 비밀번호(`LOGIN_ACCOUNTS`)가 있거나, 공용 비밀번호(`APP_PASSWORD`)를 쓰는 허용 계정이 그 계정 하나뿐일 때. 공용 비밀번호를 여럿이 쓰면 남의 아이디로 로그인할 수 있기 때문이다. 로컬 개발(`next dev`)은 적힌 대로 적용한다.
 - 인사 › 직원의 `login_id` 는 역할에 쓰지 않는다. 화면에서 바로 바꿀 수 있어 편하지만, 직원 정보를 고칠 수 있는 사람이 자기 역할을 올릴 수 있고 첫 관리자를 정할 방법이 따로 필요하며 요청마다 저장소를 읽어야 한다. 환경 변수는 바꿀 때 재배포가 필요한 대신 화면에서 바꿀 수 없다.
+- `currentActor()` 가 돌려주는 `Actor.pending` 은 ‘관리자 지정 전’이라는 표시다. 이때는 계정을 가릴 수 없으므로 사람을 가리는 규칙(본인이 상신한 결의서 결재 금지)을 적용하지 않는다.
 - 검사는 **서버**에서 한다. 권한은 `roles.ts` 의 `Permission` 에 정의하고, 서비스는 `assertCan(actor, 권한)`, API 라우트는 `currentActor()` · `requireActor()`, 페이지는 `requirePage()`(→ `forbidden()` → `src/app/(admin)/forbidden.tsx`)로 검사한다. 거절은 `ForbiddenError` → `handle` 이 **403 과 이유 문구**로 돌려준다. 화면은 같은 `can()` 으로 메뉴·버튼을 숨기거나 잠그기만 한다.
 - 단계 변경은 `setVoucherStatus` · `setStage` · `updateSettlement` · `removeSettlement` 가 지킨다. `updateSettlement` 는 단계가 실제로 바뀔 때와 줄이 지급완료로 바뀔 때만 역할을 보고, actor 없이 부르는 내부 호출(은행 입금 연결)은 단계를 바꿀 수 없다. 줄의 지급완료는 `payLines`(`opts.actor`)와 `updateSettlement` 가 `line.pay` 로 지키고, 지급완료된 줄이 없어지는 일은 `updateSettlement` · `reloadCost` · `removeSettlement` 가 같은 권한으로 지킨다(위 “정산관리”).
 - 크롤러 키(`x-api-key`) 요청: 운임 수집·문의 등록 같은 기존 호출은 역할과 상관없이 그대로다. 관리자를 지정한 뒤에는 세션 없이 키만으로 위 표의 관리자 일(결재완료·정산 단계·줄의 지급완료·지급완료된 줄 삭제·기준정보 수정 등)을 할 수 없다(403).
-- 막지 않은 것: 정산 현황·정산 상세의 건별 원가·수익(담당자가 정산을 작성하므로 그대로 보인다), 정산 줄의 지급요청과 그 취소(미지급 ↔ 지급요청), 정산중인 정산에서 지급완료되지 않은 줄과 그런 줄만 있는 정산을 지우는 일, 정산중인 정산에서 지급완료된 줄의 금액·거래처·구분을 고치는 일, 설정 화면. 2026-12-06 부터 줄을 지급완료로 바꾸거나 되돌리는 일과 지급완료된 줄을 지우는 일은 관리자만 한다(사용자 결정).
+- 막지 않은 것: 지급 줄 하나하나의 금액(담당자가 줄을 넣고 고친다 — 2026-12-06 부터 건별 총경비·수익 합계는 관리자만 본다), 정산 줄의 지급요청과 그 취소(미지급 ↔ 지급요청), 정산중인 정산에서 지급완료되지 않은 줄과 그런 줄만 있는 정산을 지우는 일, 정산중인 정산에서 지급완료된 줄의 금액·거래처·구분을 고치는 일, 설정 화면. 2026-12-06 부터 줄을 지급완료로 바꾸거나 되돌리는 일과 지급완료된 줄을 지우는 일은 관리자만 한다(사용자 결정).
 - 운영에 적용하려면 `LOGIN_ADMIN_IDS` 를 넣고 재배포한다(`vercel env add LOGIN_ADMIN_IDS --environment production --force`). 관리자 계정이 공용 비밀번호를 다른 계정과 같이 쓰면 그 계정의 `LOGIN_ACCOUNTS` 항목도 만든다. `forbidden()` 은 `next.config.ts` 의 `experimental.authInterrupts` 로 켠다.
 
 ## 크롤러 연동 API
