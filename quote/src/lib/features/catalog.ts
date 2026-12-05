@@ -77,6 +77,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "예약 목록 · 등록", desc: "예약을 한 건씩 등록하고 예약 상태·결제 상태를 고칩니다. 고객 사이트에서 들어온 예약도 여기에 쌓입니다.", href: "/cms/bookings" },
       { name: "예약 캘린더", desc: "날짜별 예약을 달력에서 보고, 예약을 누르면 상세로 갑니다.", href: "/cms/bookings/calendar" },
       { name: "예약 현황", desc: "출발일이나 예약일 기간으로 예약을 모아 인원·판매금액·입금·미수 합계를 봅니다.", href: "/bookings/status" },
+      { name: "예약 한 건 상세 탭", desc: "예약 현황에서 줄을 누르면 표 아래에 그 예약의 판매요금 · 예약 일행 · 입금/환불 · 지급 항목 · 라운딩/숙박 · 변경 이력이 탭으로 열립니다. 화면을 옮기지 않고 한 건의 돈과 일정을 함께 봅니다.", href: "/bookings/status" },
       { name: "라운딩 · 숙박 현황", desc: "원가표의 일정으로 날짜별 골프장 라운딩과 호텔 숙박을 뽑고, 티오프 시간과 메모를 적어 둡니다.", href: "/bookings/rounds", tags: ["auto"] },
       { name: "실적 현황", desc: "예약일·출발일·취소일 기준으로 월별·지역별·접수 경로별·상품별 건수와 금액을 봅니다.", href: "/bookings/performance" },
       { name: "예약 확정서 · 여행 일정표", desc: "예약 한 건을 고객에게 보낼 문서로 열어 인쇄하거나 PDF 로 저장합니다. 원가·마진·거래처 지급 금액은 싣지 않습니다.", href: "/bookings/status", tags: ["print"] },
