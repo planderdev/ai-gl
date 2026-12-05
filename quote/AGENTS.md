@@ -22,7 +22,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 지출결의서(`src/lib/expenses/`)의 단계(작성 → 결재상신 → 결재완료 → 지급완료)는 `setVoucherStatus` 한 곳에서만 넘긴다. 정산 줄의 지급 상태는 반드시 `payLines` 로 바꾼다. `payLines` 는 마감된 정산의 줄을 건너뛰므로, 줄을 함께 바꾸는 일(지급처리·지급취소·결의서 삭제)은 결의서를 저장하기 **전에** 마감 여부를 보고 막는다(`closedLinksOf` — 결의서만 바뀌고 정산 줄이 남으면 안 된다).
 - 은행 입금(`src/lib/deposits/`)은 정산의 입금 내역을 `updateSettlement` 로만 고친다(마감 잠금을 그대로 따른다). 입금 줄 id 는 `rc_dp_` 로 시작한다.
 - CMS 목록·엑셀·수정 화면은 선택 칸의 저장 코드(`bank` · `pending` …)를 그대로 보여 주지 않는다. 라벨은 `src/lib/cms/schema.ts` 의 `optionsOf` · `optionLabel` 로 찾고, 검색 칸 안내는 `searchHint` 로 만든다(필드 이름을 화면에 내지 않는다).
-- 고객에게 보이는 수배 범위 문구(항공·골프장·숙소)는 `arrangeScope(판매 유형)` 으로 만든다. 현지착은 항공을 고객이 직접 준비하므로 항공을 빼고, 판매 유형을 모르면 범위를 적지 않는다.
+- 고객에게 보이는 수배 범위 문구(항공·골프장·숙소)는 `arrangeScope(판매 유형)` 으로 만든다. 현지착은 항공을 고객이 직접 준비하므로 항공을 빼고, 판매 유형을 모르면 범위를 적지 않는다. 예약 폼의 동의 문구에도 들어가므로, 이 문구나 다른 동의 문구를 바꾸면 `SGL_CONSENT_VERSION` 을 올리고 상수 위 주석에 바뀐 내용을 적는다.
 - 화면(클라이언트 컴포넌트)에서 쓰는 라벨·계산은 `labels.ts` 에 둔다. `service.ts` 는 저장소를 읽으므로 클라이언트에서 가져오지 않는다.
 - 계정 역할(담당자 < 관리자)은 `src/lib/auth/roles.ts`(권한 정의, 화면·서버 공용)와 `src/lib/auth/access.ts`(`LOGIN_ADMIN_IDS` 읽기, 서버 전용)에 있다. 역할로 막는 일은 **서버**에서 검사한다: 서비스는 `assertCan(actor, 권한)`, API 라우트는 `currentActor()` · `requireActor()`, 페이지는 `requirePage()`. 거절은 `ForbiddenError` → 403 + 이유 문구(`handle` 이 바꾼다). 화면은 `can()` 으로 메뉴·버튼을 숨기거나 잠그기만 하고, 화면에서만 막는 일을 만들지 않는다.
 - 새로 막을 일은 `Permission` 에 더한다. 단계를 바꾸는 함수(`setVoucherStatus` · `setStage` · `updateSettlement` · `removeSettlement`)를 API 에서 부를 때는 요청한 사람(actor)을 넘긴다. actor 없이 부르면 단계를 바꿀 수 없다. 역할을 세션 쿠키나 저장소에 넣지 않는다. 적용되는 관리자가 없으면 ‘관리자 지정 전’으로 모든 계정이 관리자로 동작한다(`roleSetup()`) — 이 동작을 없애려면 사용자 확인.
