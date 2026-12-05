@@ -4,7 +4,7 @@ import { CATEGORY_LABEL, lineForeign, lineKrw } from "@/lib/settlements/calc";
 import { listSettlements, payLines } from "@/lib/settlements/service";
 import { listPartners } from "@/lib/partners/service";
 import { assertCan, type Actor, type Permission } from "@/lib/auth/roles";
-import { closedLinksOf, closedLockMessage, lineKey, voucherCodeByLine, VOUCHER_STATUS_LABEL } from "./labels";
+import { closedLinksOf, closedLockMessage, lineKey, voucherCodeByLine, VOUCHER_STATUS_LABEL, VOUCHER_UNDO_PATH } from "./labels";
 export * from "./labels";
 
 /**
@@ -61,7 +61,7 @@ export async function updateVoucher(id: string, patch: Partial<VoucherInput>): P
 export async function removeVoucher(id: string) {
   const cur = await store().get(id);
   if (!cur) return false;
-  if (cur.status !== "draft") throw new ExpenseError("작성 단계의 결의서만 지울 수 있습니다. 먼저 ‘작성’으로 되돌리세요.");
+  if (cur.status !== "draft") throw new ExpenseError(`작성 단계의 결의서만 지울 수 있습니다. 먼저 ‘작성’으로 되돌리세요(${VOUCHER_UNDO_PATH}).`);
   if (cur.links?.length) {
     // 지우면 묶인 줄을 미지급으로 되돌려야 하는데, 마감된 정산의 줄은 바꿀 수 없다
     const closed = await closedSettlements(), lock = closedLinksOf(cur, closed);
@@ -72,15 +72,16 @@ export async function removeVoucher(id: string) {
   return true;
 }
 
-export type VoucherAction = "submit" | "approve" | "reject" | "pay" | "unpay";
+export type VoucherAction = "submit" | "approve" | "unapprove" | "reject" | "pay" | "unpay";
 const FLOW: Record<VoucherAction, { from: VoucherStatus; to: VoucherStatus }> = {
   submit: { from: "draft", to: "submitted" }, approve: { from: "submitted", to: "approved" }, reject: { from: "submitted", to: "draft" },
+  unapprove: { from: "approved", to: "submitted" }, // 결재취소: 결재완료를 물려 결재상신으로(거기서 반려하면 작성 → 지울 수 있다). 정산 줄은 그대로 지급요청
   pay: { from: "approved", to: "paid" }, unpay: { from: "paid", to: "approved" },
 };
 /** 역할이 있어야 넘길 수 있는 단계. 결재상신·반려(작성으로 되돌리기)는 누구나 한다 */
-const ACTION_PERM: Partial<Record<VoucherAction, Permission>> = { approve: "voucher.approve", pay: "voucher.pay", unpay: "voucher.pay" };
+const ACTION_PERM: Partial<Record<VoucherAction, Permission>> = { approve: "voucher.approve", unapprove: "voucher.approve", pay: "voucher.pay", unpay: "voucher.pay" };
 /**
- * 여러 장을 한 번에 다음 단계로. 지금 단계가 맞지 않는 결의서는 건너뛴다. 결재완료·지급처리·지급취소는 권한이 없으면 ForbiddenError.
+ * 여러 장을 한 번에 다음(또는 이전) 단계로. 지금 단계가 맞지 않는 결의서는 건너뛴다. 결재완료·결재취소·지급처리·지급취소는 권한이 없으면 ForbiddenError.
  * 지급처리·지급취소는 묶인 정산 줄도 함께 바꾸므로, 마감된 정산에 묶인 결의서는 넘기지 않는다(`locked`, 이유는 `lockedReason`).
  * 그 때문에 한 장도 넘기지 못했으면 ExpenseError(409)로 이유를 돌려준다.
  */
@@ -103,6 +104,7 @@ export async function setVoucherStatus(ids: string[], action: VoucherAction, act
     const next: ExpenseVoucher = { ...v, status: flow.to, updatedAt: now };
     if (action === "submit") next.submittedAt = now;
     if (action === "approve") { next.approver = user; next.approvedAt = now; }
+    if (action === "unapprove") { next.approver = undefined; next.approvedAt = undefined; }
     if (action === "reject") { next.submittedAt = undefined; next.approver = undefined; next.approvedAt = undefined; }
     if (action === "pay") next.payDate = day;
     if (action === "unpay") next.payDate = undefined;

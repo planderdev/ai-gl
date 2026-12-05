@@ -6,7 +6,7 @@ import type { PayStatus, PayTiming, Settlement, SettlementCategory, SettlementLi
 import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, PAY_STATUSES, RECEIPT_METHOD_LABEL, STAGE_LABEL, TIMING_LABEL, lineForeign, lineKrw, newLineId, stageOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
 import { krw } from "@/lib/format";
 import { docHref } from "@/lib/trips/labels";
-import { lineKey, linkedLockMessage } from "@/lib/expenses/labels";
+import { lineKey, linkedLockMessage, linkedRemoveMessage } from "@/lib/expenses/labels";
 import { STAGE_CHIP } from "./SettlementBoard";
 import { whoCan } from "@/lib/auth/roles";
 
@@ -51,6 +51,7 @@ const Field = ({ label, children, wide, hint }: { label: string; children: React
 /**
  * canStage: 이 계정의 역할로 확정·마감(취소 포함)과 확정된 정산 삭제를 할 수 있는지(서버도 같은 검사를 한다).
  * voucherOf: 줄(`정산 id:줄 id`) → 묶인 지출결의서 번호. 묶인 줄의 지급 상태·요청일·지급일은 결의서로만 바뀌므로 그 세 칸을 잠근다(서버도 저장할 때 그 값을 지킨다).
+ * 묶인 줄은 지울 수 없고, 묶인 줄이 있는 정산도 지울 수 없다(서버가 같은 이유로 거절한다) → ‘이 줄 지우기’·‘정산 삭제’를 미리 잠근다.
  */
 export default function SettlementEditor({ initial, suppliers, managers = [], today, booking, hasProduct, canStage, voucherOf = {} }: { initial: Settlement; suppliers: string[]; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean; canStage: boolean; voucherOf?: Record<string, string> }) {
   const router = useRouter();
@@ -63,6 +64,8 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
   const stage = stageOf(s) as SettlementStage;
   const open = stage === "open", closed = stage === "closed";
   const dirty = JSON.stringify(s) !== base;
+  /** 이 정산의 줄이 묶인 지출결의서 번호(있으면 정산을 지울 수 없다) */
+  const linkedCodes = [...new Set(s.lines.flatMap((l) => voucherOf[lineKey({ settlementId: s.id, lineId: l.id })] ?? []))];
   const t = useMemo(() => totalsOf({ ...s, paidAmount: s.receipts.reduce((a, r) => a + r.amount, 0) }), [s]);
   const paidIn = s.receipts.reduce((a, r) => a + r.amount, 0);
 
@@ -153,7 +156,9 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
         <td className="td !text-left">{income ? null : <input type="date" aria-label="지급요청일" disabled={payLocked} value={l.payRequestDate ?? ""} onChange={(e) => setLine(l.id, { payRequestDate: e.target.value || undefined })} className="cell-input !w-[7.5rem] !text-left" />}</td>
         <td className="td !text-left">{income ? null : <input type="date" aria-label="지급일자" disabled={payLocked} value={l.payDate ?? ""} onChange={(e) => setLine(l.id, e.target.value ? { payDate: e.target.value, payStatus: "paid" } : { payDate: undefined })} className="cell-input !w-[7.5rem] !text-left" />}</td>
         <td className="td !text-left"><TextCell label="비고" disabled={closed} value={l.memo ?? ""} onChange={(v) => setLine(l.id, { memo: v || undefined })} className="!w-48" /></td>
-        <td className="td">{open && <button type="button" className="text-[var(--admin-text-soft)] hover:text-[var(--admin-danger)]" title="이 줄 지우기" aria-label="이 줄 지우기" onClick={() => delLine(l.id)}><i className="ri-delete-bin-line" /></button>}</td>
+        <td className="td" title={open && vcode ? linkedRemoveMessage([vcode]) : undefined}>{open && (vcode
+          ? <button type="button" disabled className="cursor-not-allowed text-[var(--admin-text-soft)] opacity-60" aria-label={`이 줄 지우기 — ${linkedRemoveMessage([vcode])}`}><i className="ri-lock-line" /></button>
+          : <button type="button" className="text-[var(--admin-text-soft)] hover:text-[var(--admin-danger)]" title="이 줄 지우기" aria-label="이 줄 지우기" onClick={() => delLine(l.id)}><i className="ri-delete-bin-line" /></button>)}</td>
       </tr>
     );
   };
@@ -183,7 +188,7 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
         {msg && <span className={`text-sm ${msg.ok ? "text-[var(--admin-success)]" : "text-red-600"}`}>{msg.text}</span>}
         {dirty && !msg && <span className="text-sm text-[var(--admin-warning)]">저장하지 않은 변경이 있습니다</span>}
         {!canStage && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("settlement.stage")}><i className="ri-lock-line" /> 확정·마감은 관리자가 합니다</span>}
-        {!closed && (open || canStage) && <button type="button" className="btn-ghost ml-auto" disabled={busy} onClick={remove}><i className="ri-delete-bin-line" /> 정산 삭제</button>}
+        {!closed && (open || canStage) && <span className="ml-auto" title={linkedCodes.length ? linkedRemoveMessage(linkedCodes, "settlement") : undefined}><button type="button" className="btn-ghost" disabled={busy || linkedCodes.length > 0} onClick={remove}><i className={linkedCodes.length ? "ri-lock-line" : "ri-delete-bin-line"} /> 정산 삭제</button></span>}
       </div>
       {booking && <p className={`rounded-xl px-3 py-2 text-sm ${booking.cancelled ? "bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]" : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"}`}><i className={booking.cancelled ? "ri-error-warning-line" : "ri-global-line"} /> 고객 사이트 예약 <Link href={`/cms/bookings/${booking.id}`} className="font-bold underline">{booking.id}</Link> {booking.cancelled ? "이 취소되었습니다. 환불·취소 수수료를 반영한 뒤 정산을 정리하세요." : "에서 만들어진 정산입니다. 예약의 결제 금액은 입금 내역에 자동으로 맞춰집니다."}</p>}
 
