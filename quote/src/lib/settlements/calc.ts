@@ -1,5 +1,6 @@
 import type { PayStatus, PayTiming, Product, QuoteRow, Settlement, SettlementCategory, SettlementLine } from "@/types";
 import { airlineName } from "@/lib/format";
+import { whoCan } from "@/lib/auth/roles";
 
 /**
  * 정산 계산(순수 함수) — 화면·엑셀·API 공용.
@@ -12,6 +13,8 @@ export const COST_CATEGORIES = CATEGORIES.filter((c) => c !== "income");
 export const TIMING_LABEL: Record<PayTiming, string> = { direct: "직불", deferred: "후불", prepaid: "선급" };
 export const PAY_LABEL: Record<PayStatus, string> = { unpaid: "미지급", requested: "지급요청", paid: "지급완료" };
 export const PAY_STATUSES: PayStatus[] = ["unpaid", "requested", "paid"];
+/** `line.pay` 권한이 없는 계정(담당자)에게 잠기는 지급완료 줄의 이유 문구(서버·화면 공용) */
+export const paidLockMessage = (lines = 1) => `지급완료된 ${lines > 1 ? `${lines}줄` : "줄"}입니다. ${whoCan("line.pay")}`;
 
 export const lineKrw = (l: SettlementLine) => Math.round(l.amountKrw ?? l.unitAmount * l.qty * (l.currency === "JPY" ? l.exchangeRate : 1));
 /** 외화(엔) 합계 — 엔화 줄만 */

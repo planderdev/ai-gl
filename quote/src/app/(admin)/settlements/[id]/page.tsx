@@ -40,7 +40,7 @@ export default async function SettlementPage({ params }: PageProps<"/settlements
         desc={<><Link href="/settlements" className="font-bold text-[var(--admin-primary)]"><i className="ri-arrow-left-line" /> 정산 현황</Link> · {s.productName || "상품명 없음"} · {s.customerName} · {s.departDate} ~ {s.returnDate}</>}
         actions={<SettlementTabs current="list" />}
       />
-      <SettlementEditor key={s.updatedAt} initial={s} suppliers={suppliers} managers={[...new Set([...staff, ...all.map((x) => x.manager ?? "").filter(Boolean)])]} today={todayKst()} booking={s.bookingId ? { id: s.bookingId, cancelled: booking?.status === "cancelled" } : null} hasProduct={!!product} canStage={can(actor?.role, "settlement.stage")} voucherOf={voucherOf} />
+      <SettlementEditor key={s.updatedAt} initial={s} suppliers={suppliers} managers={[...new Set([...staff, ...all.map((x) => x.manager ?? "").filter(Boolean)])]} today={todayKst()} booking={s.bookingId ? { id: s.bookingId, cancelled: booking?.status === "cancelled" } : null} hasProduct={!!product} canStage={can(actor?.role, "settlement.stage")} canPay={can(actor?.role, "line.pay")} voucherOf={voucherOf} />
     </>
   );
 }
