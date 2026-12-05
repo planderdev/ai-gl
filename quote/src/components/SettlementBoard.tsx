@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import type { Settlement } from "@/types";
 import { CATEGORY_LABEL, STAGE_LABEL, STAGES, stageOf, sumOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
 import { krw, pct } from "@/lib/format";
+import { whoCan } from "@/lib/auth/roles";
 
 /** 정산 현황: 예약(행사)별 판매·입금·지급 항목 합계와 수익. 조건으로 좁히고, 여러 건을 한 번에 확정·마감한다 */
 export type ProductOption = { id: string; name: string; region: string; group: string; dateFrom: string; dateTo: string; nights: number; land: boolean };
@@ -19,7 +20,8 @@ type Draft = { productId: string; productName: string; region: string; nights: s
 type Preview = { salePerPerson: number; cost: number; costPerPerson: number; lineCount: number; inRange: boolean; dateFrom: string; dateTo: string; returnDate: string; airMissing: boolean };
 const num = (v: string) => Number(v.replace(/[^\d.-]/g, "")) || 0;
 
-export default function SettlementBoard({ items, products, today, user, cancelled, managers = [] }: { items: Settlement[]; products: ProductOption[]; today: string; user: string; cancelled: string[]; managers?: string[] }) {
+/** canStage: 이 계정의 역할로 확정·마감(취소 포함)을 할 수 있는지(서버도 같은 검사를 한다) */
+export default function SettlementBoard({ items, products, today, user, cancelled, managers = [], canStage }: { items: Settlement[]; products: ProductOption[]; today: string; user: string; cancelled: string[]; managers?: string[]; canStage: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [f, setF] = useState<Filters>(NONE);
@@ -120,10 +122,12 @@ export default function SettlementBoard({ items, products, today, user, cancelle
         {pickedShown.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-[var(--admin-border)] bg-[var(--admin-primary-soft)] px-3 py-2 text-sm">
             <b>{pickedShown.length}건 선택</b>
-            <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => stage("confirm", "정산확정")}><i className="ri-check-line" /> 정산확정</button>
-            <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => stage("unconfirm", "확정취소")}>확정취소</button>
-            <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => stage("close", "정산마감")}><i className="ri-lock-line" /> 정산마감</button>
-            <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => stage("reopen", "마감취소")}>마감취소</button>
+            {canStage ? <>
+              <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => stage("confirm", "정산확정")}><i className="ri-check-line" /> 정산확정</button>
+              <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => stage("unconfirm", "확정취소")}>확정취소</button>
+              <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => stage("close", "정산마감")}><i className="ri-lock-line" /> 정산마감</button>
+              <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => stage("reopen", "마감취소")}>마감취소</button>
+            </> : <span className="text-xs text-[var(--admin-text-muted)]"><i className="ri-lock-line" /> {whoCan("settlement.stage")}</span>}
             <button type="button" className="btn-ghost ml-auto" onClick={() => setPicked(new Set())}>선택 풀기</button>
           </div>
         )}

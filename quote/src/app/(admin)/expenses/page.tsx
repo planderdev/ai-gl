@@ -7,12 +7,14 @@ import { listPartners } from "@/lib/partners/service";
 import { listSettlements } from "@/lib/settlements/service";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
+import { currentActor } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
 /** 회계관리 › 지출결의서: 거래처에 보낼 돈을 결의서로 올려 결재 → 지급까지 따라간다 */
 export default async function ExpensesPage() {
-  const [items, partners, settlements] = await Promise.all([listVouchers(), listPartners(), listSettlements()]);
+  const [items, partners, settlements, actor] = await Promise.all([listVouchers(), listPartners(), listSettlements(), currentActor()]);
   const sum = (st: string) => items.filter((v) => v.status === st).reduce((a, v) => a + v.amountKrw, 0);
   const count = (st: string) => items.filter((v) => v.status === st).length;
   // 거래처 자동완성: 등록한 거래처 + 정산에 적힌 지출거래처
@@ -33,7 +35,7 @@ export default async function ExpensesPage() {
         ]}
         actions={<AccountingTabs current="expenses" />}
       />
-      <ExpenseBoard items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
+      <ExpenseBoard canApprove={can(actor?.role, "voucher.approve")} canPay={can(actor?.role, "voucher.pay")} items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
     </>
   );
 }

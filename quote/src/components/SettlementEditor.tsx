@@ -7,6 +7,7 @@ import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, PAY_STATUSES, RECEIPT_METHOD_LAB
 import { krw } from "@/lib/format";
 import { docHref } from "@/lib/trips/labels";
 import { STAGE_CHIP } from "./SettlementBoard";
+import { whoCan } from "@/lib/auth/roles";
 
 /**
  * 정산 상세(예약 한 건): 요약 → 기본 정보 → 탭(정산 전체 · 판매·입금 · 구분별 지급 항목).
@@ -46,7 +47,8 @@ const Tile = ({ label, value, sub, tone, big }: { label: string; value: string; 
 );
 const Field = ({ label, children, wide, hint }: { label: string; children: React.ReactNode; wide?: boolean; hint?: string }) => (<label className={`block text-sm ${wide ? "md:col-span-2" : ""}`}><span className="admin-label mb-1 block">{label}{hint && <span className="admin-help ml-1.5">{hint}</span>}</span>{children}</label>);
 
-export default function SettlementEditor({ initial, suppliers, managers = [], today, booking, hasProduct }: { initial: Settlement; suppliers: string[]; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean }) {
+/** canStage: 이 계정의 역할로 확정·마감(취소 포함)과 확정된 정산 삭제를 할 수 있는지(서버도 같은 검사를 한다) */
+export default function SettlementEditor({ initial, suppliers, managers = [], today, booking, hasProduct, canStage }: { initial: Settlement; suppliers: string[]; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean; canStage: boolean }) {
   const router = useRouter();
   const [s, setS] = useState<Settlement>(initial);
   const [base, setBase] = useState(() => JSON.stringify(initial));
@@ -167,15 +169,16 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
         <span className={STAGE_CHIP[stage]}>{STAGE_LABEL[stage]}</span>
         {!closed && <button type="button" className="admin-btn admin-btn--primary" disabled={busy || !dirty} onClick={() => save()}><i className="ri-save-line" /> {busy ? "처리 중…" : dirty ? "저장" : "저장됨"}</button>}
         {open && hasProduct && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={reload} title="원가표의 그 출발일 원가로 지급 항목을 다시 만든다"><i className="ri-refresh-line" /> 원가 가져오기</button>}
-        {open && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={confirmStage}><i className="ri-check-double-line" /> 정산확정</button>}
-        {stage === "confirmed" && <><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("확정을 취소하고 다시 고칠 수 있게 할까요?") && save({ confirmed: false }, "확정을 취소했습니다")}>확정취소</button><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={closeStage}><i className="ri-lock-line" /> 정산마감</button></>}
-        {closed && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("마감을 취소할까요? 정산확정 단계로 돌아갑니다.") && save({ closed: false }, "마감을 취소했습니다")}><i className="ri-lock-unlock-line" /> 마감취소</button>}
+        {canStage && open && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={confirmStage}><i className="ri-check-double-line" /> 정산확정</button>}
+        {canStage && stage === "confirmed" && <><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("확정을 취소하고 다시 고칠 수 있게 할까요?") && save({ confirmed: false }, "확정을 취소했습니다")}>확정취소</button><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={closeStage}><i className="ri-lock-line" /> 정산마감</button></>}
+        {canStage && closed && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("마감을 취소할까요? 정산확정 단계로 돌아갑니다.") && save({ closed: false }, "마감을 취소했습니다")}><i className="ri-lock-unlock-line" /> 마감취소</button>}
         <a href={`/api/settlements/${s.id}/export`} download className="admin-btn admin-btn--light" title={dirty ? "저장한 내용 기준으로 만들어집니다" : undefined}><i className="ri-file-excel-2-line" /> 정산서</a>
         <Link href={docHref(s.id)} target="_blank" className="admin-btn admin-btn--light" title="고객에게 보낼 예약 확정서를 새 탭에서 엽니다(인쇄 · PDF). 저장한 내용 기준"><i className="ri-file-list-3-line" /> 확정서</Link>
         <Link href={docHref(s.id, "itinerary")} target="_blank" className="admin-btn admin-btn--light" title="고객에게 보낼 여행 일정표를 새 탭에서 엽니다(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link>
         {msg && <span className={`text-sm ${msg.ok ? "text-[var(--admin-success)]" : "text-red-600"}`}>{msg.text}</span>}
         {dirty && !msg && <span className="text-sm text-[var(--admin-warning)]">저장하지 않은 변경이 있습니다</span>}
-        {!closed && <button type="button" className="btn-ghost ml-auto" disabled={busy} onClick={remove}><i className="ri-delete-bin-line" /> 정산 삭제</button>}
+        {!canStage && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("settlement.stage")}><i className="ri-lock-line" /> 확정·마감은 관리자가 합니다</span>}
+        {!closed && (open || canStage) && <button type="button" className="btn-ghost ml-auto" disabled={busy} onClick={remove}><i className="ri-delete-bin-line" /> 정산 삭제</button>}
       </div>
       {booking && <p className={`rounded-xl px-3 py-2 text-sm ${booking.cancelled ? "bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]" : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"}`}><i className={booking.cancelled ? "ri-error-warning-line" : "ri-global-line"} /> 고객 사이트 예약 <Link href={`/cms/bookings/${booking.id}`} className="font-bold underline">{booking.id}</Link> {booking.cancelled ? "이 취소되었습니다. 환불·취소 수수료를 반영한 뒤 정산을 정리하세요." : "에서 만들어진 정산입니다. 예약의 결제 금액은 입금 내역에 자동으로 맞춰집니다."}</p>}
 

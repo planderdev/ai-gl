@@ -3,6 +3,7 @@
  * 필드·섹션·옵션은 admin/pages 의 각 form.php 와 admin/data 의 json 구조를 따른다.
  */
 import { VIP_ANNOUNCED_BENEFITS } from "@/lib/sgl-vip/config";
+import type { Permission } from "@/lib/auth/roles";
 
 export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password";
 export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; help?: string; full?: boolean; readonly?: boolean }
@@ -27,6 +28,7 @@ export interface CollectionDef {
   perRecord?: boolean;   // 공개 폼이 동시에 쓰는 데이터 → 건별 저장(recordCollection)
   exportable?: boolean;  // 목록에 엑셀 다운로드 표시
   legacySingle?: boolean; // perRecord 로 바꾸기 전 단일 파일(Blob)에 남은 항목도 함께 읽는다
+  writePerm?: Permission; // 관리자 화면·API 에서 등록·수정·삭제에 필요한 권한(조회는 누구나)
 }
 
 const status = (opts: [string, string][]): FieldDef => ({ name: "status", label: "상태", type: "select", options: opts });
@@ -185,7 +187,7 @@ export const PARTNER_KINDS: [string, string][] = [["hotel", "호텔"], ["golf", 
 const USE: [string, string][] = [["active", "사용"], ["inactive", "미사용"]];
 COLLECTIONS.push(
   {
-    id: "partners", label: "거래처", singular: "거래처", titleField: "name", searchFields: ["name", "code", "biz_no", "manager", "phone", "region"], statusField: "status", statusOptions: [["active", "거래중"], ["inactive", "거래중지"]],
+    id: "partners", writePerm: "masters.write", label: "거래처", singular: "거래처", titleField: "name", searchFields: ["name", "code", "biz_no", "manager", "phone", "region"], statusField: "status", statusOptions: [["active", "거래중"], ["inactive", "거래중지"]],
     desc: "돈을 주고받는 곳(호텔·골프장·랜드사·차량·항공 등)을 적어 둡니다. 거래처명을 정산의 지출거래처와 같게 적으면 거래처별 지급 현황에 연락처·지급 계좌가 함께 나오고, 지출결의서를 만들 때 지급 계좌가 자동으로 들어갑니다.",
     exportable: true,
     columns: [{ key: "name", label: "거래처명" }, { key: "kind", label: "유형" }, { key: "region", label: "지역" }, { key: "manager", label: "담당자" }, { key: "phone", label: "전화" }, { key: "pay_terms", label: "결제 조건" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],
@@ -198,14 +200,14 @@ COLLECTIONS.push(
     ],
   },
   {
-    id: "departments", label: "부서", singular: "부서", titleField: "name", searchFields: ["name", "code", "leader"], statusField: "status", statusOptions: USE,
+    id: "departments", writePerm: "masters.write", label: "부서", singular: "부서", titleField: "name", searchFields: ["name", "code", "leader"], statusField: "status", statusOptions: USE,
     desc: "부서 이름과 부서장을 적어 둡니다. 직원 정보에서 부서를 고를 때 이 목록을 씁니다.",
     columns: [{ key: "name", label: "부서명" }, { key: "code", label: "코드" }, { key: "parent", label: "상위 부서" }, { key: "leader", label: "부서장" }, { key: "sort_order", label: "정렬", type: "number" }, { key: "status", label: "상태", type: "status" }],
     defaults: { status: "active", sort_order: 1 }, sortBy: { key: "sort_order", dir: "asc" },
     sections: [{ title: "부서 정보", fields: [t("name", "부서명"), t("code", "부서 코드"), t("parent", "상위 부서"), t("leader", "부서장"), n("sort_order", "정렬 순서"), status(USE), ta("memo", "메모")] }],
   },
   {
-    id: "staff", label: "직원", singular: "직원", titleField: "name", searchFields: ["name", "emp_no", "department", "position", "phone", "email"], statusField: "status", statusOptions: [["active", "재직"], ["leave", "휴직"], ["retired", "퇴사"]],
+    id: "staff", writePerm: "masters.write", label: "직원", singular: "직원", titleField: "name", searchFields: ["name", "emp_no", "department", "position", "phone", "email"], statusField: "status", statusOptions: [["active", "재직"], ["leave", "휴직"], ["retired", "퇴사"]],
     desc: "담당자로 고를 직원을 적어 둡니다. 이름을 정산의 담당자와 같게 적으면 담당자별 수익 현황과 맞습니다. 주민등록번호·집 주소·급여는 여기에 적지 않습니다.",
     columns: [{ key: "name", label: "이름" }, { key: "emp_no", label: "사번" }, { key: "department", label: "부서" }, { key: "position", label: "직위" }, { key: "phone", label: "연락처" }, { key: "joined_at", label: "입사일", type: "date" }, { key: "status", label: "상태", type: "status" }],
     defaults: { status: "active" }, sortBy: { key: "emp_no", dir: "asc" },

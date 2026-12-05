@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { can, type Permission, type Role } from "@/lib/auth/roles";
 
 /** 캐디스 Admin(admin/includes/menu-data.php)의 메뉴 + 원가표 기준 상품관리 */
-type Child = { label: string; href: string; external?: boolean; newTab?: boolean };
+type Child = { label: string; href: string; external?: boolean; newTab?: boolean; perm?: Permission }; // perm 이 있으면 그 권한이 있는 역할에게만 보인다(화면도 서버에서 막는다)
 type Group = { key: string; label: string; icon: string; href?: string; children?: Child[] };
 const MENU: Group[] = [
   { key: "dashboard", label: "대시보드", icon: "ri-dashboard-line", href: "/" },
@@ -30,18 +31,18 @@ const MENU: Group[] = [
   // 예약(행사)별 판매·입금과 호텔·골프장·차량·식비·항공 지급을 맞추는 정산
   { key: "settlement", label: "정산관리", icon: "ri-calculator-line", children: [
     { label: "정산 현황", href: "/settlements" }, { label: "지급 내역", href: "/settlements/payables" }, { label: "입금 현황", href: "/settlements/receipts" }, { label: "미수 현황", href: "/settlements/receivables" }, { label: "환불 현황", href: "/settlements/refunds" },
-    { label: "수지계산서", href: "/settlements/statement" }, { label: "수익 현황", href: "/settlements/report" },
+    { label: "수지계산서", href: "/settlements/statement", perm: "profit.view" }, { label: "수익 현황", href: "/settlements/report", perm: "profit.view" },
   ] },
   // 거래처에 보낼 돈(결의 → 결재 → 지급)과 통장에 들어온 돈
   { key: "accounting", label: "회계관리", icon: "ri-bank-line", children: [{ label: "지출결의서", href: "/expenses" }, { label: "은행 입금", href: "/deposits" }, { label: "거래처별 지급 현황", href: "/partners/ledger" }] },
   { key: "customer", label: "고객관리", icon: "ri-user-3-line", children: [{ label: "고객 목록", href: "/cms/customers" }, { label: "고객 분석", href: "/customers/analysis" }, { label: "고객 등록", href: "/cms/customers/new" }] },
   { key: "content", label: "콘텐츠관리", icon: "ri-file-list-3-line", children: [{ label: "공지사항", href: "/cms/notices" }, { label: "FAQ", href: "/cms/faqs" }, { label: "배너관리", href: "/cms/banners" }] },
   // 정산·결의서·대시보드가 읽어 쓰는 기준 자료
-  { key: "base", label: "기준정보", icon: "ri-database-2-line", children: [{ label: "거래처", href: "/cms/partners" }, { label: "부서", href: "/cms/departments" }, { label: "직원", href: "/cms/staff" }, { label: "사내 공지", href: "/cms/staff-notices" }, { label: "안내 문구 템플릿", href: "/cms/message-templates" }, { label: "로그인 이력", href: "/logs/logins" }] },
+  { key: "base", label: "기준정보", icon: "ri-database-2-line", children: [{ label: "거래처", href: "/cms/partners" }, { label: "부서", href: "/cms/departments" }, { label: "직원", href: "/cms/staff" }, { label: "사내 공지", href: "/cms/staff-notices" }, { label: "안내 문구 템플릿", href: "/cms/message-templates" }, { label: "로그인 이력", href: "/logs/logins", perm: "logs.view" }] },
   { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/cms/settings/general" }, { label: "결제 설정", href: "/cms/settings/payment" }, { label: "취소/환불 설정", href: "/cms/settings/cancellation" }, { label: "고객 사이트", href: "/cms/settings/sgl" }, { label: "API 설정", href: "/cms/settings/api" }] },
 ];
 
-export default function AdminNav() {
+export default function AdminNav({ role }: { role: Role }) {
   const path = usePathname();
   const isCur = (href: string) => {
     const p = href.split(/[?#]/)[0];
@@ -71,7 +72,7 @@ export default function AdminNav() {
               <i className="ri-arrow-down-s-line admin-nav__arrow" aria-hidden />
             </button>
             <div className="admin-nav__children">
-              {m.children.map((c) => c.external
+              {m.children.filter((c) => !c.perm || can(role, c.perm)).map((c) => c.external
                 ? <a key={c.href} href={c.href} target={c.newTab ? "_blank" : undefined} className="admin-nav__child">{c.label} <i className={`${c.newTab ? "ri-external-link-line" : "ri-download-2-line"} ml-auto text-sm opacity-60`} /></a>
                 : <Link key={c.href} href={c.href} className={`admin-nav__child ${c.href === cur ? "is-current" : ""}`}>{c.label}</Link>)}
             </div>

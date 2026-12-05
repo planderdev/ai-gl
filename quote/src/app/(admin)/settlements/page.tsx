@@ -5,7 +5,8 @@ import { listSettlements, syncPaidBookings } from "@/lib/settlements/service";
 import { sumOf } from "@/lib/settlements/calc";
 import { productGroups, products } from "@/lib/products/service";
 import { staffNames } from "@/lib/partners/service";
-import { currentUser, displayName } from "@/lib/auth/session";
+import { currentActor } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
 
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 /** 정산관리 › 정산 현황: 예약(행사)별 판매·입금·지급·수익 */
 export default async function SettlementsPage() {
   const sync = await syncPaidBookings();
-  const [items, list, groups, user, staff] = await Promise.all([listSettlements(), products().list(), productGroups().list(), currentUser(), staffNames()]);
+  const [items, list, groups, user, staff] = await Promise.all([listSettlements(), products().list(), productGroups().list(), currentActor(), staffNames()]);
   const groupName = new Map(groups.map((g) => [g.id, g.name]));
   const options: ProductOption[] = list
     .map((p) => ({ id: p.id, name: p.name, region: p.region, group: groupName.get(p.groupId ?? "") ?? "미분류", dateFrom: p.dateFrom, dateTo: p.dateTo, nights: p.nights, land: p.saleType === "land" }))
@@ -36,7 +37,7 @@ export default async function SettlementsPage() {
         actions={<SettlementTabs current="list" />}
       />
       {sync.created > 0 && <p className="rounded-xl bg-[var(--admin-success-soft)] px-3 py-2 text-sm text-[var(--admin-success)]"><i className="ri-check-line" /> 결제된 고객 사이트 예약 {sync.created}건을 정산으로 만들었습니다.</p>}
-      <SettlementBoard items={items} products={options} today={todayKst()} user={displayName(user?.name ?? "")} cancelled={sync.cancelled} managers={staff} />
+      <SettlementBoard items={items} products={options} today={todayKst()} user={user?.name ?? ""} canStage={can(user?.role, "settlement.stage")} cancelled={sync.cancelled} managers={staff} />
     </>
   );
 }

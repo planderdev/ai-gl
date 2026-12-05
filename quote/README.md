@@ -86,7 +86,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 지급 항목 줄: 구분(항공비 · 호텔비 · 골프비 · 차량·이동비 · 식비 · 보험료 · 기타경비 · 기타수익) · 직/후불(직불 · 후불 · 선급) · 지출거래처 · 지출항목 · 화폐(KRW/JPY) · 단가 · 수량(인원) · 환율 · 지급상태(미지급 → 지급요청 → 지급완료) · 지급요청일 · 지급일자. 원화합계 = 단가 × 수량 × 환율, `amountKrw` 가 있으면 그 값(실제 송금액).
 - **원가 가져오기** `linesFromCost`(`calc.ts`, 순수 함수): `computeRow` 결과에서 호텔은 이어 묵는 호텔별, 골프는 라운드별, 차량·기타 원가는 항목별, 항공은 인디비 운임으로 줄을 만든다(1인 단가 × 인원). 줄 합계 ÷ 인원 = 원가표의 그 날짜 원가합. 원가표에서 합계를 직접 고친 날은 한 줄로 묶는다. 운임이 미정·마감이면 항공비 0원 + 비고.
 - 수익 = 판매금액 + 기타수익 − 총경비. 미수금 = 판매금액 − 입금 합계.
-- 단계: 정산중(전부 수정) → **정산확정**(금액·거래처 잠금, 입금·지급 정보·담당자·메모만) → **정산마감**(전부 잠금, 마감취소만). 규칙 위반은 409.
+- 단계: 정산중(전부 수정) → **정산확정**(금액·거래처 잠금, 입금·지급 정보·담당자·메모만) → **정산마감**(전부 잠금, 마감취소만). 규칙 위반은 409. 확정·확정취소·마감·마감취소와 확정된 정산의 삭제는 관리자만 한다(아니면 403, 아래 “계정 역할 · 권한”).
 - 결제된 고객 사이트 예약(`cms-bookings` 의 결제완료·예약확정 중 `source: sgl-web` 이거나 원가표와 이어진 것)은 정산 목록을 읽을 때 `syncPaidBookings` 가 정산으로 만든다. 예약관리에 손으로 넣은 예약은 정산 등록에서 직접 만든다. 예약 결제 금액은 입금 내역의 `rc_bk_<예약번호>` 한 줄로 맞추고, 관리자가 넣은 입금 줄은 건드리지 않는다.
 - 화면: `/settlements`(정산 현황 — 조건·일괄 확정/마감·등록), `/settlements/[id]`(정산 상세 — 탭별 항목·입금·단계), `/settlements/payables`(지급 내역 — 거래처별·일괄 지급 처리), `/settlements/report`(수익 현황 — 출발 월·지역·상품별).
 - API (세션 또는 `x-api-key`)
@@ -144,7 +144,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | 브랜드 · 상호 · 대표자 · 사업자등록번호 · 관광사업 등록번호 · 주소 · 고객센터 | 설정 › 고객 사이트 › 브랜드 · 상담 채널, 사업자 정보 | 고객 사이트와 같은 기본값(`src/lib/sgl/config.ts` 의 `SGL_DEFAULTS`)이 나간다. 문서를 보내기 전에 맞는지 확인한다 |
 
 ### 지출결의서 (`src/lib/expenses/`, `/expenses`)
-- `ExpenseVoucher`(컬렉션 `expense-vouchers`): 결의번호 `V-YYMMDD-NN` · 결의일 · 사용계정 · 거래처 · 적요 · 화폐 · 금액 · 지급 방법·계좌 · 진행 단계. 진행은 **작성 → 결재상신 → 결재완료 → 지급완료** 이고 `setVoucherStatus` 한 곳에서만 넘긴다(단계가 맞지 않는 결의서는 건너뜀).
+- `ExpenseVoucher`(컬렉션 `expense-vouchers`): 결의번호 `V-YYMMDD-NN` · 결의일 · 사용계정 · 거래처 · 적요 · 화폐 · 금액 · 지급 방법·계좌 · 진행 단계. 진행은 **작성 → 결재상신 → 결재완료 → 지급완료** 이고 `setVoucherStatus` 한 곳에서만 넘긴다(단계가 맞지 않는 결의서는 건너뜀). 결재완료·지급처리·지급취소는 관리자만 한다(아니면 403). 결재상신·반려는 누구나 한다.
 - 금액·거래처는 작성 단계에서만 고친다. 그 뒤에는 지급 계좌·지급 예정일·메모만(위반은 409). 작성 단계의 결의서만 지울 수 있다.
 - **지급 내역 → 결의서**: `createVouchersFromLines` 가 고른 정산 줄을 거래처·화폐별로 한 장씩 묶고(`links`), 그 줄을 지급요청으로 올린다. 이미 묶인 줄·지급완료 줄·마감된 정산의 줄은 건너뛴다. 지급 계좌는 기준정보 › 거래처에서 이름이 같은 거래처의 계좌를 가져온다.
 - 지급완료로 넘기면 묶인 정산 줄도 `payLines` 로 지급완료(그 지급일)가 되고, 지급취소하면 지급요청으로 돌아간다. 묶인 결의서를 지우면 줄은 미지급으로 돌아간다.
@@ -159,7 +159,8 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - CMS 컬렉션으로 정의했다(`src/lib/cms/schema.ts`). 거래처는 정산 줄의 지출거래처와 **이름**으로 잇는다(`src/lib/partners/service.ts`).
 - `/partners/ledger`: 정산의 지급 항목을 거래처로 모은 지급 현황. `GET /api/partners/statement?name=&from=&to=&open=1` 은 거래처 지급 명세서 엑셀.
 - 직원 정보에는 주민등록번호·집 주소·급여를 두지 않는다. 안내 문구 템플릿은 문구를 모아 두기만 하고 문자를 보내지 않는다(문자 발송 업체 미정).
-- 로그인 이력(`src/lib/logs/`, 컬렉션 `login-logs`, `/logs/logins`): 로그인 성공·실패를 일시·아이디·접속 주소·브라우저로 남긴다. 최근 1,000건만 보관하고 비밀번호는 적지 않는다.
+- 로그인 이력(`src/lib/logs/`, 컬렉션 `login-logs`, `/logs/logins`): 로그인 성공·실패를 일시·아이디·접속 주소·브라우저로 남긴다. 최근 1,000건만 보관하고 비밀번호는 적지 않는다. 관리자만 본다.
+- 거래처·부서·직원은 누구나 보고, 등록·수정·삭제는 관리자만 한다(`CollectionDef.writePerm`, 아니면 403).
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
@@ -173,6 +174,24 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | PUT | `/api/rounds/notes` | `{ id, teeOff?, memo? }` 라운딩 티오프·메모(둘 다 비우면 삭제) |
 | POST | `/api/customers/sync` | 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약 갱신(연락처 기준) |
 | GET | `/api/partners/statement` | 거래처 지급 명세서 엑셀 |
+
+## 계정 역할 · 권한 (`src/lib/auth/roles.ts`, `src/lib/auth/access.ts`)
+로그인한 계정을 관리자·담당자 두 단계로 나눈다(2026-12-05). 관리자는 담당자의 일을 모두 한다.
+
+| 역할 | 값 | 할 수 있는 일 |
+|---|---|---|
+| 담당자 | `staff` | 예약·문의·정산 작성, 입금 입력·은행 입금 연결, 지출결의서 작성·결재상신·반려, 기준정보 조회 |
+| 관리자 | `admin` | + 결의서 결재완료·지급처리·지급취소 / 정산확정·확정취소·정산마감·마감취소·확정된 정산 삭제 / 수익 현황·수지계산서(정산 엑셀의 월별 수익 시트 포함) / 로그인 이력 / 기준정보(거래처·부서·직원) 등록·수정·삭제 |
+
+- 관리자 아이디를 환경 변수 `LOGIN_ADMIN_IDS`(콤마 구분, `LOGIN_ALLOWED_IDS` 와 같은 형식, 예 `owner@example.com,acct`)에 적는다. 적지 않은 계정은 담당자다. 세션 쿠키에 넣지 않고 요청마다 읽으므로, 값을 바꾸고 재배포하면 다시 로그인하지 않아도 적용된다.
+- **관리자 지정 전**: 적용되는 관리자가 한 명도 없으면(값이 비었거나, 적은 계정이 아래 조건에 맞지 않으면) 역할을 넣기 전과 똑같이 동작한다. 모든 계정과 크롤러 키 요청이 관리자로 통과하고, 화면 위쪽과 계정 표시에 ‘관리자 지정 전’ 안내가 나온다. 그래서 값을 넣기 전에 배포해도 아무도 막히지 않는다.
+- 운영에서는 **주인만 로그인할 수 있는 계정**만 관리자로 적용한다: 개별 비밀번호(`LOGIN_ACCOUNTS`)가 있거나, 공용 비밀번호(`APP_PASSWORD`)를 쓰는 허용 계정이 그 계정 하나뿐일 때. 공용 비밀번호를 여럿이 쓰면 남의 아이디로 로그인할 수 있기 때문이다. 로컬 개발(`next dev`)은 적힌 대로 적용한다.
+- 기준정보 › 직원의 `login_id` 는 역할에 쓰지 않는다. 화면에서 바로 바꿀 수 있어 편하지만, 직원 정보를 고칠 수 있는 사람이 자기 역할을 올릴 수 있고 첫 관리자를 정할 방법이 따로 필요하며 요청마다 저장소를 읽어야 한다. 환경 변수는 바꿀 때 재배포가 필요한 대신 화면에서 바꿀 수 없다.
+- 검사는 **서버**에서 한다. 권한은 `roles.ts` 의 `Permission` 에 정의하고, 서비스는 `assertCan(actor, 권한)`, API 라우트는 `currentActor()` · `requireActor()`, 페이지는 `requirePage()`(→ `forbidden()` → `src/app/(admin)/forbidden.tsx`)로 검사한다. 거절은 `ForbiddenError` → `handle` 이 **403 과 이유 문구**로 돌려준다. 화면은 같은 `can()` 으로 메뉴·버튼을 숨기거나 잠그기만 한다.
+- 단계 변경은 `setVoucherStatus` · `setStage` · `updateSettlement` · `removeSettlement` 가 지킨다. `updateSettlement` 는 단계가 실제로 바뀔 때만 역할을 보고, actor 없이 부르는 내부 호출(은행 입금 연결)은 단계를 바꿀 수 없다.
+- 크롤러 키(`x-api-key`) 요청: 운임 수집·문의 등록 같은 기존 호출은 역할과 상관없이 그대로다. 관리자를 지정한 뒤에는 세션 없이 키만으로 위 표의 관리자 일(결재완료·정산 단계·기준정보 수정 등)을 할 수 없다(403).
+- 막지 않은 것: 정산 현황·정산 상세의 건별 원가·수익(담당자가 정산을 작성하므로 그대로 보인다), 정산 줄의 지급 상태(지급 내역 화면의 지급요청·지급완료), 설정 화면.
+- 운영에 적용하려면 `LOGIN_ADMIN_IDS` 를 넣고 재배포한다(`vercel env add LOGIN_ADMIN_IDS --environment production --force`). 관리자 계정이 공용 비밀번호를 다른 계정과 같이 쓰면 그 계정의 `LOGIN_ACCOUNTS` 항목도 만든다. `forbidden()` 은 `next.config.ts` 의 `experimental.authInterrupts` 로 켠다.
 
 ## 크롤러 연동 API
 인증: `x-api-key: <CRAWLER_API_KEY>` (로컬에서 미설정이면 생략 가능, 운영은 필수)
@@ -277,7 +296,7 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 ## 배포 (Vercel)
 - 프로젝트: `planderdevs-projects/ai-gl` → https://ai-gl.vercel.app
 - 저장소: Vercel Blob(비공개 스토어 `ai-gl-data`) — `BLOB_READ_WRITE_TOKEN` 이 있으면 `src/lib/store/blob-collection.ts` 가 `.data` 대신 사용. 최초 데이터는 `npm run seed:blob`(로컬 `.data` 업로드, `--force` 로 덮어쓰기).
-- 접근 보호: `/login` 에서 이름을 입력하면 서명 쿠키 세션(30일)이 발급된다(`src/lib/auth/session.ts`, `src/proxy.ts`). `LOGIN_ALLOWED_IDS`(콤마 구분 이메일)에 있는 계정만 로그인되며, `APP_PASSWORD` 를 설정하면 공용 비밀번호도 요구. 자기 비밀번호를 쓰는 계정은 `LOGIN_ACCOUNTS`(`아이디:해시` 콤마 구분)에 넣는다 — 해시는 `npm run -s hash-password -- <아이디>` 로 만들고(평문은 넣지 않음) `vercel env add LOGIN_ACCOUNTS --environment production --sensitive --force` 후 재배포. 서명 키는 `AUTH_SECRET`. 크롤러는 `CRAWLER_API_KEY` 헤더로 통과.
+- 접근 보호: `/login` 에서 이름을 입력하면 서명 쿠키 세션(30일)이 발급된다(`src/lib/auth/session.ts`, `src/proxy.ts`). `LOGIN_ALLOWED_IDS`(콤마 구분 이메일)에 있는 계정만 로그인되며, `APP_PASSWORD` 를 설정하면 공용 비밀번호도 요구. 자기 비밀번호를 쓰는 계정은 `LOGIN_ACCOUNTS`(`아이디:해시` 콤마 구분)에 넣는다 — 해시는 `npm run -s hash-password -- <아이디>` 로 만들고(평문은 넣지 않음) `vercel env add LOGIN_ACCOUNTS --environment production --sensitive --force` 후 재배포. 서명 키는 `AUTH_SECRET`. 크롤러는 `CRAWLER_API_KEY` 헤더로 통과. 계정별 관리자 계정은 `LOGIN_ADMIN_IDS`(위 “계정 역할 · 권한”).
 - 크롤러는 배포 서버에서 실행되지 않는다(Chrome 없음). 로컬에서 `npm run crawl -- --all --server https://ai-gl.vercel.app --api-key <CRAWLER_API_KEY>`.
 - 재배포: `vercel deploy --prod --yes`. 환경변수 확인: `vercel env ls`.
 

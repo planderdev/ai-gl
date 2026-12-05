@@ -5,7 +5,7 @@ import { CATEGORIES, CATEGORY_LABEL, COST_CATEGORIES, PAY_LABEL, RECEIPT_METHOD_
 /**
  * 정산 엑셀.
  * - 정산서(한 건): 머리(정산번호·상품·예약자·일정) + 지급 항목(구분별 소계) + 입금 내역 + 수익 요약
- * - 정산 현황(전체): 정산 현황 · 지급 내역 · 월별 수익 세 시트
+ * - 정산 현황(전체): 정산 현황 · 지급 내역 · 월별 수익 세 시트(월별 수익은 opt.profit 일 때만)
  */
 export const FONT = { name: "맑은 고딕", size: 10 } as const;
 const thin = { style: "thin" as const, color: { argb: "FFBFBFBF" } };
@@ -107,7 +107,7 @@ const PAY_COLS: Col[] = [
   { h: "지급상태", w: 10 }, { h: "출발일", w: 12 }, { h: "정산번호", w: 14 }, { h: "상품", w: 32, align: "left" }, { h: "예약자", w: 12 }, { h: "직/후불", w: 8 }, { h: "지출거래처", w: 24, align: "left" }, { h: "구분", w: 12 }, { h: "지출항목", w: 32, align: "left" },
   { h: "인원(수량)", w: 10 }, { h: "화폐", w: 7 }, { h: "환율", w: 8, fmt: "0.00" }, { h: "외화합계", w: 13, fmt: YEN }, { h: "원화합계", w: 14, fmt: WON }, { h: "지급요청일", w: 12 }, { h: "지급일자", w: 12 }, { h: "비고", w: 28, align: "left" },
 ];
-export async function buildSettlementWorkbook(list: Settlement[]): Promise<Buffer> {
+export async function buildSettlementWorkbook(list: Settlement[], opt: { profit?: boolean } = {}): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "ai-gl 견적 시스템";
   const sorted = [...list].sort((a, b) => a.departDate.localeCompare(b.departDate) || a.code.localeCompare(b.code));
@@ -131,6 +131,7 @@ export async function buildSettlementWorkbook(list: Settlement[]): Promise<Buffe
   wp.views = [{ state: "frozen", ySplit: 1 }];
   wp.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: PAY_COLS.length } };
 
+  if (!opt.profit) return Buffer.from(await wb.xlsx.writeBuffer()); // 월별 수익 시트는 수익 현황 권한이 있을 때만
   const wm = wb.addWorksheet("월별 수익");
   const mc = SUM_COLS("출발 월");
   head(wm, 1, mc);
