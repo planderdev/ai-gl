@@ -101,6 +101,56 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | POST | `/api/settlements/pay` | `{ lines: [{ settlementId, lineId }], payStatus, date? }` 일괄 지급 처리 |
 | GET | `/api/settlements/[id]/export` · `/api/settlements/export[?month=YYYY-MM]` | 정산서(한 건) / 정산 현황 · 지급 내역 · 월별 수익 엑셀 |
 
+## 업무 조회 · 회계 · 기준정보 (2026-12-05)
+여행사 ERP 의 업무 흐름(예약 현황 → 수배 → 입금·미수 → 결의·지급 → 실적·고객 분석)을 ai-gl 의 예약·정산 데이터 위에 다시 만든 화면들이다. 화면·코드는 ai-gl 관리자 디자인 시스템으로 따로 구현했다.
+
+### 행사(Trip) — 조회 화면 공용 목록 (`src/lib/trips/`)
+- `listTrips()`(`service.ts`): 예약관리(`cms-bookings`)와 정산(`settlements`)을 예약 한 건 = 한 줄로 합친 **읽기 전용** 목록. 예약에 정산이 붙어 있으면 판매금액·입금액은 정산 값을 쓰고, 정산 등록으로 직접 만든 건(예약 없음)도 한 줄로 들어온다. 저장하지 않는다.
+- `arrangementsOf()`(`rounds.ts`): 원가표에 이어진 행사의 출발일을 `computeRow` 에 넣어 날짜별 골프 라운드·호텔 숙박을 뽑는다. 티오프 시간·메모만 `round-notes` 컬렉션에 따로 저장한다(id = `행사|날짜|골프장`).
+- 기간·조건은 주소(`from` · `to` · `basis` …)로 받는다. 공용 도우미는 `src/lib/period.ts`.
+
+| 화면 | 경로 | 내용 |
+|---|---|---|
+| 예약 현황 | `/bookings/status` | 출발일·예약일 기간의 예약, 인원·판매·입금·미수 합계 |
+| 라운딩·숙박 현황 | `/bookings/rounds[?view=stays]` | 날짜별 골프장 라운딩(티오프·메모 입력)과 호텔 숙박 |
+| 실적 현황 | `/bookings/performance` | 예약일·출발일·취소일 기준 월별·지역별·접수 경로별·상품별 |
+| 입금 현황 | `/settlements/receipts` | 정산의 입금 내역(입금일·출발일 기준) |
+| 미수 현황 | `/settlements/receivables` | 미수·완납·과납, 담당자·지역·출발 월로 묶기 |
+| 환불 현황 | `/settlements/refunds` | 취소 예약의 환불 요청·완료 |
+| 수지계산서 | `/settlements/statement` | 정산 한 건 = 한 줄, 경비 구분을 칸으로 |
+| 고객 분석 | `/customers/analysis` | 여행 횟수별·지역 상품별·연령대별·여행 기록(`src/lib/customers/analysis.ts`) |
+
+### 지출결의서 (`src/lib/expenses/`, `/expenses`)
+- `ExpenseVoucher`(컬렉션 `expense-vouchers`): 결의번호 `V-YYMMDD-NN` · 결의일 · 사용계정 · 거래처 · 적요 · 화폐 · 금액 · 지급 방법·계좌 · 진행 단계. 진행은 **작성 → 결재상신 → 결재완료 → 지급완료** 이고 `setVoucherStatus` 한 곳에서만 넘긴다(단계가 맞지 않는 결의서는 건너뜀).
+- 금액·거래처는 작성 단계에서만 고친다. 그 뒤에는 지급 계좌·지급 예정일·메모만(위반은 409). 작성 단계의 결의서만 지울 수 있다.
+- **지급 내역 → 결의서**: `createVouchersFromLines` 가 고른 정산 줄을 거래처·화폐별로 한 장씩 묶고(`links`), 그 줄을 지급요청으로 올린다. 이미 묶인 줄·지급완료 줄·마감된 정산의 줄은 건너뛴다. 지급 계좌는 기준정보 › 거래처에서 이름이 같은 거래처의 계좌를 가져온다.
+- 지급완료로 넘기면 묶인 정산 줄도 `payLines` 로 지급완료(그 지급일)가 되고, 지급취소하면 지급요청으로 돌아간다. 묶인 결의서를 지우면 줄은 미지급으로 돌아간다.
+
+### 은행 입금 (`src/lib/deposits/`, `/deposits`)
+- `BankDeposit`(컬렉션 `bank-deposits`): 입금일 · 은행 · 입금자 · 금액 · 구분(예약 입금 / 기타 입금) · `matches`(연결한 정산).
+- **정산 연결** `matchDeposit`: 정산의 입금 내역에 `rc_dp_<입금 id>_<순번>` 줄을 넣는다(`updateSettlement` 를 거치므로 마감된 정산은 409). 한 입금을 여러 정산에 나눌 수 있고 합계가 입금액을 넘으면 409. `unmatchDeposit` 은 그 줄을 지운다.
+- 연결된 입금은 금액·날짜를 고치거나 지울 수 없다. 정산 상세에서 그 입금 줄을 직접 지우면 은행 입금 화면에 ‘정산에서 빠짐’으로 표시되고, 연결을 풀어 정리한다.
+- 여러 건 붙여넣기는 화면에서 줄을 읽어(탭 · 두 칸 이상 띄움 · 한 칸 띄움 순) 날짜·금액·입금자·은행을 찾는다. 날짜와 금액이 없는 줄은 등록하지 않는다.
+
+### 기준정보 (`/cms/partners` · `departments` · `staff` · `staff-notices` · `message-templates`)
+- CMS 컬렉션으로 정의했다(`src/lib/cms/schema.ts`). 거래처는 정산 줄의 지출거래처와 **이름**으로 잇는다(`src/lib/partners/service.ts`).
+- `/partners/ledger`: 정산의 지급 항목을 거래처로 모은 지급 현황. `GET /api/partners/statement?name=&from=&to=&open=1` 은 거래처 지급 명세서 엑셀.
+- 직원 정보에는 주민등록번호·집 주소·급여를 두지 않는다. 안내 문구 템플릿은 문구를 모아 두기만 하고 문자를 보내지 않는다(문자 발송 업체 미정).
+- 로그인 이력(`src/lib/logs/`, 컬렉션 `login-logs`, `/logs/logins`): 로그인 성공·실패를 일시·아이디·접속 주소·브라우저로 남긴다. 최근 1,000건만 보관하고 비밀번호는 적지 않는다.
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET · POST | `/api/expenses` | 결의서 목록 / 작성 `{ date, payee, summary, amountKrw, account?, currency?, foreignAmount?, payMethod?, bankInfo?, payDueDate?, memo? }` |
+| PATCH · DELETE | `/api/expenses/[id]` | 고치기(보낸 칸만) / 지우기(작성 단계만) |
+| POST | `/api/expenses/status` | `{ ids, action: submit \| approve \| reject \| pay \| unpay, date? }` 일괄 단계 변경 |
+| POST | `/api/expenses/from-lines` | `{ lines: [{ settlementId, lineId }], date? }` 정산 줄 → 거래처별 결의서 |
+| GET · POST | `/api/deposits` | 입금 목록 / 등록 `{ rows: [{ date, depositor, amount, bank?, memo?, kind? }] }` |
+| PATCH · DELETE | `/api/deposits/[id]` | 고치기 / 지우기(연결 없는 입금만) |
+| POST · DELETE | `/api/deposits/[id]/match` | 정산 연결 `{ matches: [{ settlementId, amount }] }` / 연결 풀기(`?receipt=` 로 한 건만) |
+| PUT | `/api/rounds/notes` | `{ id, teeOff?, memo? }` 라운딩 티오프·메모(둘 다 비우면 삭제) |
+| POST | `/api/customers/sync` | 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약 갱신(연락처 기준) |
+| GET | `/api/partners/statement` | 거래처 지급 명세서 엑셀 |
+
 ## 크롤러 연동 API
 인증: `x-api-key: <CRAWLER_API_KEY>` (로컬에서 미설정이면 생략 가능, 운영은 필수)
 

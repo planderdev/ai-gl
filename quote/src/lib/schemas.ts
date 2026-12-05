@@ -252,3 +252,39 @@ export const settlementPaySchema = z.object({
   date: date.optional(),
 });
 export const settlementStageSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500), action: z.enum(["confirm", "unconfirm", "close", "reopen"]) });
+
+/** 라운딩 현황의 티오프·메모 */
+export const roundNoteSchema = z.object({ id: z.string().min(3).max(300), teeOff: z.union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM"), z.literal("")]).optional(), memo: z.string().max(300).optional() });
+
+/** 지출결의서. 수정(PATCH)에 기본값이 끼어들지 않도록 .default() 를 두지 않는다 */
+const voucherBase = z.object({
+  date,
+  account: z.string().trim().max(40),
+  payee: z.string().trim().min(1, "거래처를 입력하세요").max(100),
+  summary: z.string().trim().min(1, "적요를 입력하세요").max(200),
+  currency: z.enum(["KRW", "JPY"]),
+  foreignAmount: z.number().min(0).max(1e11).nullable(),
+  amountKrw: z.number().min(0, "금액은 0 이상이어야 합니다").max(1e11),
+  payMethod: z.enum(["transfer", "card", "cash"]),
+  bankInfo: z.string().trim().max(120),
+  payDueDate: z.union([date, z.literal("")]),
+  memo: z.string().max(1000),
+});
+export const voucherCreateSchema = voucherBase.partial().extend({ date, payee: voucherBase.shape.payee, summary: voucherBase.shape.summary, amountKrw: voucherBase.shape.amountKrw });
+export const voucherPatchSchema = voucherBase.partial();
+export const voucherStatusSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500), action: z.enum(["submit", "approve", "reject", "pay", "unpay"]), date: date.optional() });
+export const voucherFromLinesSchema = z.object({ lines: z.array(z.object({ settlementId: z.string().min(1), lineId: z.string().min(1) })).min(1).max(2000), date: date.optional() });
+
+/** 은행 입금 */
+const depositBase = z.object({
+  date,
+  bank: z.string().trim().max(40),
+  depositor: z.string().trim().max(60),
+  amount: z.number().int("금액은 원 단위 정수로 적어 주세요").min(1, "금액은 1원 이상이어야 합니다").max(1e11),
+  kind: z.enum(["booking", "etc"]),
+  memo: z.string().max(300),
+});
+const depositRow = depositBase.partial().extend({ date, depositor: depositBase.shape.depositor, amount: depositBase.shape.amount });
+export const depositCreateSchema = z.object({ rows: z.array(depositRow).min(1).max(500) });
+export const depositPatchSchema = depositBase.partial();
+export const depositMatchSchema = z.object({ matches: z.array(z.object({ settlementId: z.string().min(1), amount: z.number().int().min(1).max(1e11) })).min(1).max(20) });

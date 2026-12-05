@@ -55,7 +55,7 @@ export default async function SettlementReportPage({ searchParams }: PageProps<"
       <PageHead
         crumb="정산관리"
         title="수익 현황"
-        desc="정산을 출발 월·지역·상품으로 묶은 수지입니다. 수익 = 판매금액 + 기타수익 − 총경비. 정산중인 건은 금액이 바뀔 수 있으니, 확정된 숫자만 보려면 ‘확정 이상’이나 ‘마감만’을 고르세요."
+        desc="정산을 출발 월·지역·담당자·상품으로 묶은 수지입니다. 수익 = 판매금액 + 기타수익 − 총경비. 정산중인 건은 금액이 바뀔 수 있으니, 확정된 숫자만 보려면 ‘확정 이상’이나 ‘마감만’을 고르세요."
         stats={[
           { label: "정산", value: `${total.count}건 · ${total.people}명` },
           { label: "판매금액", value: krw(total.sale) },
@@ -76,6 +76,7 @@ export default async function SettlementReportPage({ searchParams }: PageProps<"
       </div>
       <SummaryTable title="출발 월별" hint="출발일이 속한 달 기준" first="출발 월" rows={summarize(list, (s) => s.departDate.slice(0, 7))} total={total} label={(k) => `${k.slice(2, 4)}년 ${Number(k.slice(5, 7))}월`} />
       <SummaryTable title="지역별" hint="원가표의 지역" first="지역" rows={summarize(list, (s) => s.region || "미지정")} total={total} />
+      <SummaryTable title="담당자별" hint="정산에 적은 담당자" first="담당자" rows={summarize(list, (s) => s.manager || "미지정")} total={total} />
       <SummaryTable title="상품별" hint="원가표(상품) 기준" first="상품" rows={summarize(list, (s) => s.productName || "상품명 없음").sort((a, b) => b.profit - a.profit)} total={total} />
     </>
   );

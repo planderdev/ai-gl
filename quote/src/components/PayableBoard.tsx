@@ -15,7 +15,7 @@ const keyOf = (p: PayableRow) => `${p.settlementId}:${p.line.id}`;
 const NO_SUPPLIER = "(거래처 미지정)";
 const PAGE = 200;
 
-export default function PayableBoard({ items, today }: { items: Settlement[]; today: string }) {
+export default function PayableBoard({ items, today, voucherOf = {} }: { items: Settlement[]; today: string; voucherOf?: Record<string, string> }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [f, setF] = useState<Filters>({ ...NONE, status: "open" });
@@ -66,6 +66,20 @@ export default function PayableBoard({ items, today }: { items: Settlement[]; to
     if (res.ok) { setPicked(new Set()); start(() => router.refresh()); }
   }
 
+  /** 고른 줄을 거래처별 지출결의서로 올린다(줄은 지급요청이 된다) */
+  async function makeVouchers() {
+    const rows = pickedRows.filter((p) => p.stage !== "closed" && p.line.payStatus !== "paid" && !voucherOf[keyOf(p)]);
+    if (!rows.length) { setNote("결의서로 올릴 줄이 없습니다. 지급완료·마감된 줄과 이미 결의서에 묶인 줄은 빠집니다."); return; }
+    const suppliers = new Set(rows.map((p) => `${p.line.supplier || NO_SUPPLIER}|${p.line.currency}`)).size;
+    if (!confirm(`고른 ${rows.length}줄 · ${krw(rows.reduce((a, p) => a + p.krw, 0))}원으로 지출결의서 ${suppliers}장(거래처별)을 만들까요?\n결의일 ${date} · 줄은 지급요청으로 바뀝니다.`)) return;
+    setBusy(true); setNote("");
+    const res = await fetch("/api/expenses/from-lines", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: rows.map((p) => ({ settlementId: p.settlementId, lineId: p.line.id })), date }) });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    setNote(res.ok ? `지출결의서 ${j.created}장을 만들었습니다(${j.lines}줄)${j.skipped ? ` · ${j.skipped}줄은 건너뜀` : ""}. 회계관리 › 지출결의서에서 결재·지급을 이어 가세요.` : `실패: ${j.error ?? res.statusText}`);
+    if (res.ok) { setPicked(new Set()); start(() => router.refresh()); }
+  }
+
   return (
     <div className="grid gap-4 xl:grid-cols-[250px_minmax(0,1fr)]">
       <section className="admin-card self-start">
@@ -99,6 +113,8 @@ export default function PayableBoard({ items, today }: { items: Settlement[]; to
           <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("requested")}><i className="ri-send-plane-line" /> 지급요청</button>
           <button type="button" className="admin-btn admin-btn--primary admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("paid")}><i className="ri-check-line" /> 지급완료</button>
           <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("unpaid")}>미지급으로</button>
+          <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={makeVouchers} title="고른 줄을 거래처별 지출결의서로 올립니다"><i className="ri-file-paper-2-line" /> 결의서 만들기</button>
+          <Link href="/expenses" className="text-xs text-[var(--admin-primary)] hover:underline">지출결의서 보기</Link>
           {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
         </div>
         <div className="max-h-[68vh] overflow-auto">
@@ -111,7 +127,7 @@ export default function PayableBoard({ items, today }: { items: Settlement[]; to
               {shown.slice(0, limit).map((p) => { const l = p.line, k = keyOf(p); return (
                 <tr key={k}>
                   <td><input type="checkbox" checked={picked.has(k)} onChange={() => toggle(k)} disabled={p.stage === "closed"} aria-label={`${l.supplier} ${l.item} 고르기`} /></td>
-                  <td className="whitespace-nowrap"><span className={PAY_CHIP[l.payStatus]}>{PAY_LABEL[l.payStatus]}</span><span className="ml-1.5 text-xs text-[var(--admin-text-muted)]">{TIMING_LABEL[l.timing]}</span></td>
+                  <td className="whitespace-nowrap"><span className={PAY_CHIP[l.payStatus]}>{PAY_LABEL[l.payStatus]}</span><span className="ml-1.5 text-xs text-[var(--admin-text-muted)]">{TIMING_LABEL[l.timing]}</span>{voucherOf[k] && <Link href="/expenses" className="block text-xs text-[var(--admin-primary)] hover:underline" title="이 줄이 묶인 지출결의서">{voucherOf[k]}</Link>}</td>
                   <td className="whitespace-nowrap tabular-nums">{p.departDate.slice(2)}</td>
                   <td className="min-w-44 max-w-64"><Link href={`/settlements/${p.settlementId}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{p.code}</Link><span className="ml-1.5 text-xs text-[var(--admin-text-muted)]">{p.customerName}{p.stage !== "open" ? ` · ${STAGE_LABEL[p.stage]}` : ""}</span><span className="block truncate text-xs text-[var(--admin-text-soft)]" title={p.productName}>{p.productName}</span></td>
                   <td className="min-w-32 max-w-52 font-semibold text-[var(--admin-text-strong)]">{l.supplier || <span className="font-normal text-[var(--admin-text-soft)]">미지정</span>}</td>

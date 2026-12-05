@@ -19,7 +19,7 @@ type Draft = { productId: string; productName: string; region: string; nights: s
 type Preview = { salePerPerson: number; cost: number; costPerPerson: number; lineCount: number; inRange: boolean; dateFrom: string; dateTo: string; returnDate: string; airMissing: boolean };
 const num = (v: string) => Number(v.replace(/[^\d.-]/g, "")) || 0;
 
-export default function SettlementBoard({ items, products, today, user, cancelled }: { items: Settlement[]; products: ProductOption[]; today: string; user: string; cancelled: string[] }) {
+export default function SettlementBoard({ items, products, today, user, cancelled, managers = [] }: { items: Settlement[]; products: ProductOption[]; today: string; user: string; cancelled: string[]; managers?: string[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [f, setF] = useState<Filters>(NONE);
@@ -195,7 +195,7 @@ export default function SettlementBoard({ items, products, today, user, cancelle
               <Field label="출발일" hint={product ? `원가표 기간 ${product.dateFrom.slice(2)} ~ ${product.dateTo.slice(2)}` : undefined}><input type="date" required value={draft.departDate} onChange={D("departDate")} className="w-full" /></Field>
               <Field label="인원"><input type="number" required min={1} max={999} value={draft.people} onChange={D("people")} className="w-full" /></Field>
               <Field label="예약자"><input required value={draft.customerName} onChange={D("customerName")} className="w-full" placeholder="대표 예약자 이름" /></Field>
-              <Field label="담당자"><input value={draft.manager} onChange={D("manager")} className="w-full" /></Field>
+              <Field label="담당자"><input list="stl-new-managers" value={draft.manager} onChange={D("manager")} className="w-full" /><datalist id="stl-new-managers">{managers.map((x) => <option key={x} value={x} />)}</datalist></Field>
               <Field label="판매금액(총액)" hint={preview ? `비우면 ${krw(preview.salePerPerson)} × ${Math.max(1, Math.round(num(draft.people)))}명` : "원"}><input inputMode="numeric" value={draft.saleAmount} onChange={D("saleAmount")} className="w-full" placeholder={preview ? krw(preview.salePerPerson * Math.max(1, Math.round(num(draft.people)))) : "3,396,000"} /></Field>
               <Field label="받은 금액" hint="계약금 등, 선택"><div className="flex gap-2"><input inputMode="numeric" value={draft.paidAmount} onChange={D("paidAmount")} className="w-full" placeholder="0" /><input type="date" value={draft.paidDate} onChange={D("paidDate")} aria-label="입금일" /></div></Field>
               <Field label="메모" wide><textarea rows={2} value={draft.memo} onChange={D("memo")} className="w-full" /></Field>

@@ -1,0 +1,69 @@
+import Link from "next/link";
+import PageHead from "@/components/PageHead";
+import { browserOf, listLoginLogs } from "@/lib/logs/service";
+import { displayName } from "@/lib/auth/session";
+import { todayKst } from "@/lib/crawler/airseoul";
+import { hrefOf, isDay, oneOf, shiftDays, str } from "@/lib/period";
+
+export const dynamic = "force-dynamic";
+
+/** UTC ISO → 한국시간 "26-12-05 14:03:22" */
+const kst = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600_000).toISOString().slice(2, 19).replace("T", " ");
+const kstDay = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+
+/** 기준정보 › 로그인 이력: 누가 언제 어디서 로그인했는지, 실패한 시도는 무엇인지 */
+export default async function LoginLogsPage({ searchParams }: PageProps<"/logs/logins">) {
+  const sp = await searchParams;
+  const today = todayKst();
+  const from = isDay(sp.from) ? sp.from : shiftDays(today, -30), to = isDay(sp.to) ? sp.to : today;
+  const result = oneOf(sp.result, ["", "ok", "fail"] as const, ""), q = str(sp.q).toLowerCase();
+  const all = await listLoginLogs();
+  const rows = all.filter((l) => { const d = kstDay(l.at); return d >= from && d <= to && (!result || (result === "ok" ? l.ok : !l.ok)) && (!q || [l.name, l.ip ?? "", l.reason ?? ""].some((x) => x.toLowerCase().includes(q))); });
+  const week = shiftDays(today, -6);
+  const recent = all.filter((l) => kstDay(l.at) >= week);
+  return (
+    <>
+      <PageHead
+        crumb="기준정보"
+        title="로그인 이력"
+        desc="이 관리자 화면에 로그인한 기록입니다. 성공과 실패를 모두 남기고, 비밀번호는 적지 않습니다. 최근 1,000건까지 보관합니다. 모르는 접속 주소나 반복되는 실패가 보이면 비밀번호를 바꾸세요."
+        stats={[
+          { label: "오늘 로그인", value: `${all.filter((l) => l.ok && kstDay(l.at) === today).length}회` },
+          { label: "최근 7일 로그인", value: `${recent.filter((l) => l.ok).length}회` },
+          { label: "최근 7일 실패", value: `${recent.filter((l) => !l.ok).length}회` },
+          { label: "최근 7일 로그인한 계정", value: `${new Set(recent.filter((l) => l.ok).map((l) => l.name.toLowerCase())).size}개` },
+          { label: "보관 중", value: `${all.length}건` },
+        ]}
+      />
+      <section className="admin-card">
+        <form className="flex flex-wrap items-center gap-2 border-b border-[var(--admin-border)] p-3 text-sm">
+          <label className="flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">기간 <input type="date" name="from" defaultValue={from} /> ~ <input type="date" name="to" defaultValue={to} /></label>
+          <select name="result" defaultValue={result} aria-label="결과"><option value="">결과 전체</option><option value="ok">성공</option><option value="fail">실패</option></select>
+          <input name="q" defaultValue={str(sp.q)} placeholder="아이디 · 접속 주소" className="w-48" aria-label="검색" />
+          <button className="admin-btn admin-btn--light admin-btn--xs">조회</button>
+          <Link href={hrefOf("/logs/logins", { result: "fail" })} className="btn-ghost">실패만</Link>
+          {(sp.from || sp.to || result || q) && <Link href="/logs/logins" className="text-xs text-[var(--admin-text-muted)] underline">초기화</Link>}
+          <span className="ml-auto text-[var(--admin-text-muted)]"><b className="text-[var(--admin-text-strong)]">{rows.length}</b>건</span>
+        </form>
+        <div className="max-h-[70vh] overflow-auto">
+          <table className="admin-table">
+            <thead className="sticky top-0 z-10"><tr><th>일시(한국시간)</th><th>아이디</th><th>결과</th><th>사유</th><th>접속 주소(IP)</th><th>브라우저</th></tr></thead>
+            <tbody>
+              {rows.slice(0, 500).map((l) => (
+                <tr key={l.id}>
+                  <td className="whitespace-nowrap tabular-nums">{kst(l.at)}</td>
+                  <td className="font-bold text-[var(--admin-text-strong)]">{displayName(l.name)}{l.name.includes("@") && <span className="ml-1.5 text-xs font-normal text-[var(--admin-text-soft)]">{l.name}</span>}</td>
+                  <td>{l.ok ? <span className="admin-chip admin-chip--success">성공</span> : <span className="admin-chip admin-chip--danger">실패</span>}</td>
+                  <td className="text-[var(--admin-text-muted)]">{l.reason ?? "-"}</td>
+                  <td className="tabular-nums text-[var(--admin-text-muted)]">{l.ip ?? "-"}</td>
+                  <td className="text-[var(--admin-text-muted)]" title={l.ua}>{browserOf(l.ua) || "-"}</td>
+                </tr>
+              ))}
+              {!rows.length && <tr><td colSpan={6} className="py-10 text-center text-[var(--admin-text-muted)]">{all.length ? "조건에 맞는 기록이 없습니다." : "아직 기록이 없습니다. 이 기능을 넣은 뒤의 로그인부터 쌓입니다."}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}

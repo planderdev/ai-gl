@@ -113,8 +113,8 @@ export const COLLECTIONS: CollectionDef[] = [
     columns: [{ key: "name", label: "고객" }, { key: "grade", label: "등급" }, { key: "segment", label: "세그먼트" }, { key: "region", label: "지역" }, { key: "booking_count", label: "예약 수", type: "number" }, { key: "total_amount", label: "누적 결제", type: "money" }, { key: "last_booking_date", label: "최근 예약", type: "date" }, { key: "marketing", label: "마케팅", type: "boolean" }, { key: "status", label: "상태", type: "status" }],
     defaults: { status: "active", grade: "normal", segment: "new", marketing: false, booking_count: 0, cancel_count: 0, total_amount: 0, avg_amount: 0, tags: [], preferred_destinations: [], recent_bookings: [] }, sortBy: { key: "last_booking_date", dir: "desc" }, source: "admin/data/customers.json",
     sections: [
-      { title: "기본 정보", fields: [t("name", "고객명"), t("phone", "연락처"), t("email", "이메일"), t("region", "지역"), { name: "joined_at", label: "가입일", type: "date" }] },
-      { title: "CRM 정보", fields: [sel("grade", "등급", [["vip", "VIP"], ["gold", "골드"], ["silver", "실버"], ["normal", "일반"]]), sel("status", "고객 상태", [["active", "활성"], ["inactive", "휴면"], ["lead", "리드"]]), sel("segment", "세그먼트", [["high_value", "고가치"], ["loyal", "충성 고객"], ["new", "신규"], ["risk", "이탈 위험"]]), b("marketing", "마케팅 수신 동의"), list("tags", "태그"), list("preferred_destinations", "선호 목적지")] },
+      { title: "기본 정보", fields: [t("name", "고객명"), t("name_en", "영문명", { help: "여권과 같은 철자" }), t("phone", "연락처"), t("email", "이메일"), { name: "birth_date", label: "생년월일", type: "date" }, sel("gender", "성별", [["M", "남"], ["F", "여"]]), t("region", "지역"), t("company", "소속(회사·모임)"), { name: "joined_at", label: "가입일", type: "date" }] },
+      { title: "CRM 정보", fields: [sel("grade", "등급", [["vip", "VIP"], ["gold", "골드"], ["silver", "실버"], ["normal", "일반"]]), sel("status", "고객 상태", [["active", "활성"], ["inactive", "휴면"], ["lead", "리드"]]), sel("segment", "세그먼트", [["high_value", "고가치"], ["loyal", "충성 고객"], ["new", "신규"], ["risk", "이탈 위험"]]), b("marketing", "마케팅 수신 동의"), b("sms_consent", "문자 수신 동의"), list("tags", "태그"), list("preferred_destinations", "선호 목적지")] },
       { title: "실적", fields: [n("booking_count", "예약 수"), n("cancel_count", "취소 수"), n("total_amount", "누적 결제액"), n("avg_amount", "평균 결제액"), { name: "last_booking_date", label: "최근 예약일", type: "date" }, t("last_product", "최근 예약 상품"), js("recent_bookings", "최근 예약 내역")] },
       { title: "메모", fields: [ta("memo", "운영 메모")] },
     ],
@@ -177,6 +177,57 @@ COLLECTIONS.push(
       { title: "공개 설정", fields: [status(PUBLISH), { name: "reveal_at", label: "공개 일시(한국시간)", type: "datetime" }, n("sort_order", "순서")] },
       { title: "내용", fields: [t("title", "혜택명", { full: true }), t("highlight", "핵심 문구", { full: true }), list("items", "혜택 항목", "한 줄에 하나 · 카드에 체크 목록으로 표시"), t("before_text", "기존 조건", { help: "비우면 비교표를 표시하지 않습니다" }), t("after_text", "VIP 조건"), ta("note", "보조 설명"), t("image", "이미지 URL", { help: "/sgl-vip/… 또는 https://…" }), t("image_alt", "이미지 설명(대체 텍스트)")] },
     ],
+  },
+);
+
+/** 기준정보: 거래처·부서·직원·사내 공지·안내 문구. 정산·지출결의서·대시보드가 읽어 쓴다 */
+export const PARTNER_KINDS: [string, string][] = [["hotel", "호텔"], ["golf", "골프장"], ["land", "랜드사"], ["airline", "항공"], ["vehicle", "차량"], ["restaurant", "식당"], ["insurance", "보험"], ["agency", "여행사·판매처"], ["etc", "기타"]];
+const USE: [string, string][] = [["active", "사용"], ["inactive", "미사용"]];
+COLLECTIONS.push(
+  {
+    id: "partners", label: "거래처", singular: "거래처", titleField: "name", searchFields: ["name", "code", "biz_no", "manager", "phone", "region"], statusField: "status", statusOptions: [["active", "거래중"], ["inactive", "거래중지"]],
+    desc: "돈을 주고받는 곳(호텔·골프장·랜드사·차량·항공 등)을 적어 둡니다. 거래처명을 정산의 지출거래처와 같게 적으면 거래처별 지급 현황에 연락처·지급 계좌가 함께 나오고, 지출결의서를 만들 때 지급 계좌가 자동으로 들어갑니다.",
+    exportable: true,
+    columns: [{ key: "name", label: "거래처명" }, { key: "kind", label: "유형" }, { key: "region", label: "지역" }, { key: "manager", label: "담당자" }, { key: "phone", label: "전화" }, { key: "pay_terms", label: "결제 조건" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],
+    defaults: { status: "active", kind: "hotel", currency: "JPY" }, sortBy: { key: "name", dir: "asc" },
+    sections: [
+      { title: "기본 정보", fields: [t("name", "거래처명", { help: "정산의 지출거래처와 같은 이름으로" }), t("code", "거래처 코드"), sel("kind", "유형", PARTNER_KINDS), status([["active", "거래중"], ["inactive", "거래중지"]]), t("region", "지역"), t("biz_no", "사업자번호"), t("ceo", "대표자명"), t("address", "주소", { full: true })] },
+      { title: "담당자 · 연락처", fields: [t("manager", "담당자"), t("phone", "전화"), t("fax", "팩스"), t("email", "이메일"), t("manager_note", "담당자 메모", { full: true, help: "직함·연락 가능 시간 등" })] },
+      { title: "지급 · 수수료", fields: [sel("currency", "결제 화폐", [["JPY", "엔화(JPY)"], ["KRW", "원화(KRW)"]]), sel("pay_terms", "결제 조건", [["deferred", "후불"], ["prepaid", "선급"], ["direct", "직불(현지 결제)"]]), t("pay_day", "지급일", { help: "예: 매월 말일, 이용 후 7일" }), n("commission_rate", "수수료율(%)"), t("bank_name", "은행"), t("bank_account", "계좌번호"), t("bank_holder", "예금주")] },
+      { title: "메모", fields: [ta("memo", "메모")] },
+    ],
+  },
+  {
+    id: "departments", label: "부서", singular: "부서", titleField: "name", searchFields: ["name", "code", "leader"], statusField: "status", statusOptions: USE,
+    desc: "부서 이름과 부서장을 적어 둡니다. 직원 정보에서 부서를 고를 때 이 목록을 씁니다.",
+    columns: [{ key: "name", label: "부서명" }, { key: "code", label: "코드" }, { key: "parent", label: "상위 부서" }, { key: "leader", label: "부서장" }, { key: "sort_order", label: "정렬", type: "number" }, { key: "status", label: "상태", type: "status" }],
+    defaults: { status: "active", sort_order: 1 }, sortBy: { key: "sort_order", dir: "asc" },
+    sections: [{ title: "부서 정보", fields: [t("name", "부서명"), t("code", "부서 코드"), t("parent", "상위 부서"), t("leader", "부서장"), n("sort_order", "정렬 순서"), status(USE), ta("memo", "메모")] }],
+  },
+  {
+    id: "staff", label: "직원", singular: "직원", titleField: "name", searchFields: ["name", "emp_no", "department", "position", "phone", "email"], statusField: "status", statusOptions: [["active", "재직"], ["leave", "휴직"], ["retired", "퇴사"]],
+    desc: "담당자로 고를 직원을 적어 둡니다. 이름을 정산의 담당자와 같게 적으면 담당자별 수익 현황과 맞습니다. 주민등록번호·집 주소·급여는 여기에 적지 않습니다.",
+    columns: [{ key: "name", label: "이름" }, { key: "emp_no", label: "사번" }, { key: "department", label: "부서" }, { key: "position", label: "직위" }, { key: "phone", label: "연락처" }, { key: "joined_at", label: "입사일", type: "date" }, { key: "status", label: "상태", type: "status" }],
+    defaults: { status: "active" }, sortBy: { key: "emp_no", dir: "asc" },
+    sections: [
+      { title: "기본 정보", fields: [t("name", "이름"), t("emp_no", "사번"), t("department", "부서"), t("position", "직위"), t("duty", "담당 업무", { full: true }), status([["active", "재직"], ["leave", "휴직"], ["retired", "퇴사"]])] },
+      { title: "연락처", fields: [t("phone", "업무 연락처"), t("email", "업무 이메일"), t("login_id", "로그인 아이디", { help: "이 시스템에 로그인하는 아이디(있을 때만)" })] },
+      { title: "근무", fields: [{ name: "joined_at", label: "입사일", type: "date" }, { name: "left_at", label: "퇴사일", type: "date" }, ta("memo", "메모")] },
+    ],
+  },
+  {
+    id: "staff-notices", label: "사내 공지", singular: "사내 공지", titleField: "title", searchFields: ["title", "body", "author"], statusField: "status", statusOptions: [["published", "게시"], ["draft", "임시저장"], ["hidden", "내림"]],
+    desc: "직원끼리 보는 공지입니다. ‘게시’ 상태인 공지는 대시보드 첫 화면에 나옵니다. 고객 사이트에 보이는 공지는 콘텐츠관리 › 공지사항에서 관리합니다.",
+    columns: [{ key: "title", label: "제목" }, { key: "category", label: "분류" }, { key: "author", label: "작성자" }, { key: "pinned", label: "상단 고정", type: "boolean" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],
+    defaults: { status: "published", category: "일반", pinned: false }, sortBy: { key: "updated_at", dir: "desc" },
+    sections: [{ title: "공지", fields: [t("title", "제목", { full: true }), sel("category", "분류", [["일반", "일반"], ["업무", "업무"], ["상품", "상품"], ["정산", "정산"], ["긴급", "긴급"]]), t("author", "작성자"), status([["published", "게시"], ["draft", "임시저장"], ["hidden", "내림"]]), b("pinned", "상단 고정"), { name: "until", label: "게시 종료일", type: "date", help: "비우면 계속 게시" }, ta("body", "내용")] }],
+  },
+  {
+    id: "message-templates", label: "안내 문구 템플릿", singular: "안내 문구", titleField: "title", searchFields: ["title", "body", "category"], statusField: "status", statusOptions: USE,
+    desc: "고객에게 보내는 문자·카카오톡 안내 문구를 모아 둡니다. 문구를 복사해 쓰는 용도이고, 이 화면에서 문자를 보내지는 않습니다. {고객명}·{출발일}·{상품명}·{잔금}·{입금계좌} 처럼 바꿔 넣을 자리를 표시해 두세요.",
+    columns: [{ key: "title", label: "제목" }, { key: "category", label: "분류" }, { key: "channel", label: "보내는 곳" }, { key: "body", label: "문구" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],
+    defaults: { status: "active", category: "예약", channel: "sms" }, sortBy: { key: "category", dir: "asc" },
+    sections: [{ title: "문구", fields: [t("title", "제목", { full: true }), sel("category", "분류", [["상담", "상담"], ["예약", "예약"], ["입금", "입금"], ["출발", "출발 안내"], ["취소", "취소·환불"], ["사후", "여행 후"], ["기타", "기타"]]), sel("channel", "보내는 곳", [["sms", "문자"], ["kakao", "카카오톡"], ["email", "이메일"]]), status(USE), ta("body", "문구", { help: "{고객명} {출발일} {상품명} {인원} {잔금} {입금계좌} 를 바꿔 넣을 자리로 씁니다" }), ta("memo", "쓰는 때 · 메모")] }],
   },
 );
 

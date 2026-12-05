@@ -7,20 +7,20 @@ import { CATEGORIES, CATEGORY_LABEL, COST_CATEGORIES, PAY_LABEL, RECEIPT_METHOD_
  * - 정산서(한 건): 머리(정산번호·상품·예약자·일정) + 지급 항목(구분별 소계) + 입금 내역 + 수익 요약
  * - 정산 현황(전체): 정산 현황 · 지급 내역 · 월별 수익 세 시트
  */
-const FONT = { name: "맑은 고딕", size: 10 } as const;
+export const FONT = { name: "맑은 고딕", size: 10 } as const;
 const thin = { style: "thin" as const, color: { argb: "FFBFBFBF" } };
-const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
-const fill = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
-const WON = "#,##0";
+export const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
+export const fill = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+export const WON = "#,##0";
 const YEN = "#,##0";
 const PCT = "0.0%";
-type Col = { h: string; w: number; fmt?: string; align?: "left" | "center" | "right" };
+export type Col = { h: string; w: number; fmt?: string; align?: "left" | "center" | "right" };
 
-function head(ws: ExcelJS.Worksheet, r: number, cols: Col[]) {
+export function head(ws: ExcelJS.Worksheet, r: number, cols: Col[]) {
   cols.forEach((c, i) => { const cell = ws.getCell(r, i + 1); cell.value = c.h; cell.font = { ...FONT, bold: true }; cell.fill = fill("FFF2F2F2"); cell.border = BORDER; cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; ws.getColumn(i + 1).width = Math.max(ws.getColumn(i + 1).width ?? 0, c.w); });
   ws.getRow(r).height = 22;
 }
-function body(ws: ExcelJS.Worksheet, r: number, cols: Col[], values: (ExcelJS.CellValue | undefined)[], opt: { bold?: boolean; bg?: string } = {}) {
+export function body(ws: ExcelJS.Worksheet, r: number, cols: Col[], values: (ExcelJS.CellValue | undefined)[], opt: { bold?: boolean; bg?: string } = {}) {
   cols.forEach((c, i) => {
     const cell = ws.getCell(r, i + 1); const v = values[i];
     cell.value = v === undefined || v === "" ? null : v;

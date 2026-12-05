@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** 상품관리(원가표) 사용 가이드. 내용은 고정 문서이고, 숫자와 예시 링크만 현재 데이터에서 가져온다 */
 const SECTIONS = [
   ["structure", "구조 한눈에 보기"], ["menu", "메뉴 안내"], ["types", "원가표 유형 두 가지"], ["input", "입력표로 만들기"], ["import", "기존 원가표 가져오기"], ["sheet", "원가표 보기·고치기"], ["settings", "원가표 설정"],
-  ["rates", "단가 고치기"], ["export", "엑셀 받기"], ["groups", "상품군 관리"], ["fares", "항공 운임"], ["rules", "계산 규칙"], ["inquiries", "문의관리"], ["settlements", "정산관리"], ["faq", "자주 묻는 질문"],
+  ["rates", "단가 고치기"], ["export", "엑셀 받기"], ["groups", "상품군 관리"], ["fares", "항공 운임"], ["rules", "계산 규칙"], ["inquiries", "문의관리"], ["bookings", "예약 현황·라운딩·실적"], ["settlements", "정산관리"], ["accounting", "회계관리"], ["customers", "고객 분석"], ["base", "기준정보"], ["faq", "자주 묻는 질문"],
 ] as const;
 
 function Section({ id, icon, title, children }: { id: string; icon: string; title: string; children: ReactNode }) {
@@ -271,6 +271,21 @@ export default async function GuidePage() {
         </ul>
       </Section>
 
+      <Section id="bookings" icon="ri-calendar-check-line" title="예약 현황·라운딩·실적">
+        <p><b>예약관리</b>에는 예약을 한 건씩 고치는 <Go href="/cms/bookings">예약 목록</Go> 외에, 예약과 정산을 한 줄로 합쳐 보는 조회 화면이 세 개 있습니다. 조회 화면에서는 고치지 않고, 번호를 누르면 예약이나 정산 상세로 갑니다.</p>
+        <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
+          <table className="admin-table">
+            <thead><tr><th>화면</th><th>보는 것</th></tr></thead>
+            <tbody>
+              <tr><td className="whitespace-nowrap"><Go href="/bookings/status">예약 현황</Go></td><td>출발일이나 예약일 기간으로 예약을 모아 인원·판매금액·입금·미수를 봅니다. 출발이 가까운 순으로 나오고, 맨 아래에 합계가 붙습니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/bookings/rounds">라운딩 · 숙박 현황</Go></td><td>원가표의 일정으로 날짜별 골프장(홀 수·플레이 방식)과 호텔(체크인~체크아웃)을 뽑습니다. 티오프 시간과 메모는 칸에 바로 적으면 저장됩니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/bookings/performance">실적 현황</Go></td><td>예약일·출발일·취소일 기준으로 월별·지역별·접수 경로별·상품별 건수와 금액을 봅니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <Tip>라운딩·숙박은 예약이 <b>원가표에 연결된 상품</b>일 때만 뽑힙니다. 원가표 없이 직접 등록한 예약은 화면 위에 ‘일정을 알 수 없는 예약’으로 따로 알려 줍니다.</Tip>
+      </Section>
+
       <Section id="settlements" icon="ri-calculator-line" title="정산관리">
         <p><Go href="/settlements">정산관리</Go>는 예약 한 건마다 <b>고객에게 받은 돈</b>(판매·입금)과 <b>호텔·골프장·차량·식비·항공으로 나갈 돈</b>(지급 항목)을 맞춰 수익을 보는 곳입니다. 예약 한 건이 정산 한 건입니다.</p>
         <Steps items={[
@@ -284,9 +299,53 @@ export default async function GuidePage() {
           <li><b>수익</b> = 판매금액 + 기타수익 − 총경비. 수익률은 수익 ÷ 판매금액입니다.</li>
           <li><b>직/후불</b> — 직불(현지에서 바로 냄) · 후불(다녀온 뒤 정산) · 선급(미리 보냄)을 줄마다 적어 둡니다.</li>
           <li><Go href="/settlements/report">수익 현황</Go>은 출발 월·지역·상품별 수지입니다. 확정된 숫자만 보려면 범위에서 ‘확정 이상’이나 ‘마감만’을 고릅니다.</li>
+          <li><Go href="/settlements/receipts">입금 현황</Go>은 입금일(또는 출발일) 기간의 입금 내역을, <Go href="/settlements/receivables">미수 현황</Go>은 출발일별 미수·완납·과납을 담당자·지역·출발 월로 묶어 봅니다. <Go href="/settlements/refunds">환불 현황</Go>은 취소된 예약의 환불 요청·완료를 봅니다.</li>
+          <li><Go href="/settlements/statement">수지계산서</Go>는 정산 한 건을 한 줄로 놓고 항공·호텔·골프·차량·식비·보험·기타 경비를 칸으로 펼친 표입니다.</li>
           <li><b>엑셀</b> — 정산 상세의 <b>정산서</b>는 한 건을, 정산 현황의 <b>엑셀 내려받기</b>는 정산 현황 · 지급 내역 · 월별 수익 세 시트를 받습니다.</li>
           <li>항공 운임이 아직 없는 날짜는 항공비가 0원으로 들어오고 비고에 표시됩니다. 발권한 금액을 넣어 주세요.</li>
         </ul>
+      </Section>
+
+      <Section id="accounting" icon="ri-bank-line" title="회계관리">
+        <p><b>회계관리</b>는 거래처에 <b>보낼 돈</b>(지출결의서)과 통장에 <b>들어온 돈</b>(은행 입금)을 다룹니다. 둘 다 정산과 이어져 있어, 여기서 처리하면 정산의 지급 상태와 입금 내역이 함께 바뀝니다.</p>
+        <Steps items={[
+          <><b>결의서 만들기</b> — <Go href="/settlements/payables">지급 내역</Go>에서 보낼 줄을 고르고 <b>결의서 만들기</b>를 누르면 거래처·화폐별로 한 장씩 만들어지고 그 줄은 ‘지급요청’이 됩니다. 임차료처럼 행사와 무관한 지출은 <Go href="/expenses">지출결의서</Go>에서 <b>결의서 작성</b>으로 직접 적습니다.</>,
+          <><b>결재 → 지급</b> — 결의서를 골라 <b>결재상신 → 결재완료 → 지급처리</b> 순서로 넘깁니다. 지급처리하면 묶인 정산 줄도 그 날짜로 ‘지급완료’가 됩니다. 잘못 넘겼으면 반려·지급취소로 한 단계씩 되돌립니다.</>,
+          <><b>입금 적기</b> — <Go href="/deposits">은행 입금</Go>에서 통장에 들어온 돈을 한 건씩 적거나, 인터넷뱅킹 화면·엑셀에서 여러 줄을 복사해 <b>여러 건 붙여넣기</b>로 올립니다.</>,
+          <><b>정산 연결</b> — 입금 줄의 <b>정산 연결</b>을 누르면 미수가 있는 정산이 나옵니다(입금자와 예약자 이름이 같으면 맨 위). 금액을 적고 연결하면 그 정산의 입금 내역에 한 줄이 생깁니다. 한 입금을 여러 정산에 나눌 수 있습니다.</>,
+        ]} />
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>결의서의 금액·거래처는 <b>작성</b> 단계에서만 고칩니다. 정산 줄로 만든 결의서는 금액이 정산에서 정해지므로, 금액이 바뀌면 결의서를 지우고 다시 만듭니다.</li>
+          <li>마감된 정산에는 입금을 넣거나 뺄 수 없고, 그 줄은 지급 처리에서도 건너뜁니다. 먼저 마감을 취소하세요.</li>
+          <li><Go href="/partners/ledger">거래처별 지급 현황</Go>에서 거래처마다 줄 돈·준 돈을 보고 <b>지급 명세서</b>(엑셀)를 받습니다.</li>
+        </ul>
+        <Tip>이자·환급처럼 예약과 무관한 입금은 <b>기타 입금</b>으로 표시해 두면 ‘연결할 입금’에서 빠집니다.</Tip>
+      </Section>
+
+      <Section id="customers" icon="ri-user-3-line" title="고객 분석">
+        <p><Go href="/customers/analysis">고객 분석</Go>은 예약과 정산을 고객별로 묶어 <b>여행 횟수별 · 지역 상품별 · 연령대별</b> 고객 수와 판매금액을 보고, 고객별 <b>여행 기록</b>을 찾는 화면입니다.</p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>같은 고객은 <b>연락처</b>로 구분합니다. 연락처가 없는 예약자는 이름으로 묶습니다.</li>
+          <li>취소한 예약은 여행 횟수와 금액에서 빼고 취소 횟수로만 셉니다.</li>
+          <li>연령대·성별은 <Go href="/cms/customers">고객 목록</Go>에 생년월일·성별을 적은 고객만 나뉘고, 나머지는 ‘미입력’으로 모입니다.</li>
+          <li><b>예약에서 고객 불러오기</b>를 누르면 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약을 맞춥니다. 이미 있는 고객의 이름·등급·메모는 바꾸지 않습니다.</li>
+        </ul>
+      </Section>
+
+      <Section id="base" icon="ri-database-2-line" title="기준정보">
+        <p><b>기준정보</b>는 다른 화면이 읽어 쓰는 자료입니다. 한 번 적어 두면 정산·결의서·대시보드에서 따라옵니다.</p>
+        <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
+          <table className="admin-table">
+            <thead><tr><th>메뉴</th><th>쓰이는 곳</th></tr></thead>
+            <tbody>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/partners">거래처</Go></td><td>정산의 지출거래처 자동완성, 지출결의서의 지급 계좌, 거래처별 지급 현황의 연락처·결제 조건. <b>거래처명을 정산에 적은 이름과 같게</b> 적어야 이어집니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/departments">부서</Go> · <Go href="/cms/staff">직원</Go></td><td>정산 담당자 자동완성. 직원 이름을 정산의 담당자와 같게 적으면 담당자별 수익 현황과 맞습니다. 주민등록번호·집 주소·급여는 적지 않습니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/staff-notices">사내 공지</Go></td><td>‘게시’ 상태인 공지가 대시보드 첫 화면에 나옵니다. 고객에게 보이는 공지(콘텐츠관리 › 공지사항)와는 별개입니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/message-templates">안내 문구 템플릿</Go></td><td>예약·입금·출발 안내처럼 자주 보내는 문구를 모아 두고 복사해 씁니다. 이 화면에서 문자를 보내지는 않습니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/logs/logins">로그인 이력</Go></td><td>누가 언제 어디서 로그인했는지, 실패한 시도는 무엇인지 봅니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </Section>
 
       <Section id="faq" icon="ri-question-line" title="자주 묻는 질문">

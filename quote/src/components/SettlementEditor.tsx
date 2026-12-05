@@ -45,7 +45,7 @@ const Tile = ({ label, value, sub, tone, big }: { label: string; value: string; 
 );
 const Field = ({ label, children, wide, hint }: { label: string; children: React.ReactNode; wide?: boolean; hint?: string }) => (<label className={`block text-sm ${wide ? "md:col-span-2" : ""}`}><span className="admin-label mb-1 block">{label}{hint && <span className="admin-help ml-1.5">{hint}</span>}</span>{children}</label>);
 
-export default function SettlementEditor({ initial, suppliers, today, booking, hasProduct }: { initial: Settlement; suppliers: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean }) {
+export default function SettlementEditor({ initial, suppliers, managers = [], today, booking, hasProduct }: { initial: Settlement; suppliers: string[]; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean }) {
   const router = useRouter();
   const [s, setS] = useState<Settlement>(initial);
   const [base, setBase] = useState(() => JSON.stringify(initial));
@@ -161,6 +161,7 @@ export default function SettlementEditor({ initial, suppliers, today, booking, h
   return (
     <>
       <datalist id="stl-suppliers">{suppliers.map((x) => <option key={x} value={x} />)}</datalist>
+      <datalist id="stl-managers">{managers.map((x) => <option key={x} value={x} />)}</datalist>
       <div className="flex flex-wrap items-center gap-2">
         <span className={STAGE_CHIP[stage]}>{STAGE_LABEL[stage]}</span>
         {!closed && <button type="button" className="admin-btn admin-btn--primary" disabled={busy || !dirty} onClick={() => save()}><i className="ri-save-line" /> {busy ? "처리 중…" : dirty ? "저장" : "저장됨"}</button>}
@@ -199,7 +200,7 @@ export default function SettlementEditor({ initial, suppliers, today, booking, h
           <Field label="박수"><input type="number" min={0} max={60} disabled={!open || !!s.productId} value={s.nights} onChange={(e) => head("nights", Math.max(0, Math.round(Number(e.target.value) || 0)))} className="w-full" /></Field>
           <Field label="인원"><input type="number" min={1} max={999} disabled={!open} value={s.people} onChange={(e) => setPeople(Math.max(1, Math.round(Number(e.target.value) || 1)))} className="w-full" /></Field>
           <Field label="기준 환율" hint="엔 → 원"><input type="number" step="0.01" min={0.01} disabled={!open} value={s.exchangeRate} onChange={(e) => Number(e.target.value) > 0 && setRate(Number(e.target.value))} className="w-full" /></Field>
-          <Field label="담당자"><input disabled={closed} value={s.manager ?? ""} onChange={(e) => head("manager", e.target.value || undefined)} className="w-full" /></Field>
+          <Field label="담당자"><input list="stl-managers" disabled={closed} value={s.manager ?? ""} onChange={(e) => head("manager", e.target.value || undefined)} className="w-full" /></Field>
           <Field label="메모" wide><input disabled={closed} value={s.memo ?? ""} onChange={(e) => head("memo", e.target.value || undefined)} className="w-full" placeholder="특이 사항, 변경 이력 등" /></Field>
           {open && s.productId && s.departDate !== initial.departDate && <p className="text-sm text-[var(--admin-warning)] md:col-span-4"><i className="ri-error-warning-line" /> 출발일을 바꿨습니다. 저장한 뒤 ‘원가 가져오기’를 눌러야 그 날짜의 요금으로 다시 계산됩니다.</p>}
         </div>

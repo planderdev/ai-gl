@@ -378,3 +378,70 @@ export interface Settlement {
   updatedAt: string;
 }
 
+
+/** 지출결의서 진행: 작성 → 결재상신 → 결재완료 → 지급완료 */
+export type VoucherStatus = "draft" | "submitted" | "approved" | "paid";
+/**
+ * 지출결의서 한 장 = 거래처 한 곳에 한 번 보내는 돈. 지급 내역에서 고른 줄로 만들거나(행사 경비), 임차료처럼 행사와 무관한 지출을 직접 적는다.
+ * 지급완료로 넘기면 묶인 정산 줄도 지급완료가 된다.
+ */
+export interface ExpenseVoucher {
+  id: string;
+  code: string; // 결의번호(V-261205-01)
+  date: string; // 결의일자
+  status: VoucherStatus;
+  account: string; // 사용계정(행사경비·임차료 …)
+  payee: string; // 거래처
+  summary: string; // 적요
+  currency: "KRW" | "JPY";
+  foreignAmount?: number; // 엔화 금액(엔화로 보내는 경우)
+  amountKrw: number; // 원화 금액
+  payMethod: "transfer" | "card" | "cash";
+  bankInfo?: string; // 지급 계좌(은행 · 계좌번호 · 예금주)
+  payDueDate?: string; // 지급 예정일
+  payDate?: string; // 지급일자
+  links?: { settlementId: string; lineId: string }[]; // 묶인 정산 지급 항목
+  settlementCodes?: string[]; // 묶인 정산번호(표시용)
+  writer: string; // 작성자
+  submittedAt?: string;
+  approver?: string; // 결재자
+  approvedAt?: string;
+  memo?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 통장에 들어온 돈 한 건. 정산의 입금 내역과 이어 주면(연결) 그 정산에 입금 줄이 생긴다 */
+export interface BankDeposit {
+  id: string;
+  date: string; // 입금일
+  bank?: string; // 은행·계좌 별칭
+  depositor: string; // 입금자명
+  amount: number;
+  kind: "booking" | "etc"; // 예약 입금 / 기타 입금(예약과 무관)
+  matches: { settlementId: string; code: string; amount: number; receiptId: string }[];
+  memo?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 라운딩 한 건(예약 × 날짜 × 골프장)에 담당자가 적어 두는 티오프·메모 */
+export interface RoundNote {
+  id: string; // `${tripKey}|${date}|${courseId}`
+  teeOff?: string; // 08:12
+  memo?: string;
+  updatedBy?: string;
+  updatedAt: string;
+}
+
+/** 로그인 기록 한 줄 */
+export interface LoginLog {
+  id: string;
+  at: string; // ISO
+  name: string; // 입력한 계정
+  ok: boolean;
+  reason?: string; // 실패 사유
+  ip?: string;
+  ua?: string;
+}
