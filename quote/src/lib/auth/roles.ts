@@ -9,10 +9,11 @@ export const ROLE_LABEL: Record<Role, string> = { staff: "담당자", admin: "�
 const RANK: Record<Role, number> = { staff: 0, admin: 1 };
 
 /** 역할로 막는 일. 새로 막을 일이 생기면 여기에 더하고, 서버(서비스·API·페이지)에서 `assertCan` 으로 검사한다 */
-export type Permission = "voucher.approve" | "voucher.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write";
+export type Permission = "voucher.approve" | "voucher.pay" | "line.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write";
 const RULES: Record<Permission, { min: Role; what: string }> = {
   "voucher.approve": { min: "admin", what: "지출결의서 결재완료·결재취소는" },
   "voucher.pay": { min: "admin", what: "지출결의서 지급처리·지급취소는" },
+  "line.pay": { min: "admin", what: "정산 줄을 지급완료로 바꾸거나 지급완료를 되돌리는 일은" }, // 지급 내역 · 정산 상세에서 줄을 직접 처리할 때(결의서에 묶인 줄은 voucher.pay)
   "settlement.stage": { min: "admin", what: "정산확정·정산마감(취소 포함)과 확정된 정산의 삭제는" },
   "profit.view": { min: "admin", what: "수익 현황·수지계산서는" },
   "logs.view": { min: "admin", what: "로그인 이력은" },

@@ -10,7 +10,9 @@ export const GET = guard(async (_req: Request, ctx: Ctx) => {
   const item = await getSettlement(decodeId((await ctx.params).id));
   return item ? json({ ...item, totals: totalsOf(item) }) : fail("not_found", 404);
 });
-/** 보낸 칸만 고친다. 확정된 정산은 입금·지급 정보만, 마감된 정산은 마감취소만 받는다. 단계를 바꾸는 요청은 관리자만 한다(아니면 403). 지출결의서에 묶인 줄을 빼고 보내면 409 */
+/**
+ * 보낸 칸만 고친다. 확정된 정산은 입금·지급 정보만, 마감된 정산은 마감취소만 받는다. 단계를 바꾸는 요청은 관리자만 한다(아니면 403). 지출결의서에 묶인 줄을 빼고 보내면 409.
+ * 줄을 지급완료로 바꾸는 저장도 관리자만(403) — 관리자가 아닌 계정의 저장은 이미 지급완료인 줄의 지급 상태·요청일·지급일을 바꾸지 않는다 */
 export const PATCH = guard(async (req: Request, ctx: Ctx) => {
   const r = await parseBody(req, settlementPatchSchema);
   if ("error" in r) return r.error;

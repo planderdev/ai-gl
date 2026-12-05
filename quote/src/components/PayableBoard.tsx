@@ -3,13 +3,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import type { PayStatus, Settlement } from "@/types";
-import { CATEGORY_LABEL, COST_CATEGORIES, PAY_LABEL, PAY_STATUSES, STAGE_LABEL, TIMING_LABEL, payablesOf, type PayableRow } from "@/lib/settlements/calc";
+import { CATEGORY_LABEL, COST_CATEGORIES, PAY_LABEL, PAY_STATUSES, STAGE_LABEL, TIMING_LABEL, paidLockMessage, payablesOf, type PayableRow } from "@/lib/settlements/calc";
 import { linkedLockMessage } from "@/lib/expenses/labels";
 import { krw } from "@/lib/format";
+import { whoCan } from "@/lib/auth/roles";
 
 /**
  * 지급 내역: 모든 정산의 지급 항목을 거래처·상태로 모아 보고, 고른 줄을 한 번에 지급요청·지급완료 처리한다.
  * voucherOf: 줄(`정산 id:줄 id`) → 묶인 지출결의서 번호. 묶인 줄은 결의서로만 지급 상태를 바꾸므로 여기서는 고를 수 없다(서버의 payLines 도 같은 계산으로 건너뛴다).
+ * canPay: 이 계정의 역할로 줄을 지급완료로 바꾸거나 지급완료를 되돌릴 수 있는지(`line.pay`, 서버도 같은 검사를 한다). 없으면 ‘지급완료’ 버튼과 지급완료된 줄을 잠근다.
  */
 type Filters = { q: string; status: string; category: string; supplier: string; month: string; timing: string };
 const NONE: Filters = { q: "", status: "", category: "", supplier: "", month: "", timing: "" };
@@ -20,7 +22,7 @@ const NO_SUPPLIER = "(거래처 미지정)";
 const PAGE = 200;
 const CLOSED_NOTE = "마감된 정산의 줄은 바꿀 수 없습니다.";
 
-export default function PayableBoard({ items, today, voucherOf = {} }: { items: Settlement[]; today: string; voucherOf?: Record<string, string> }) {
+export default function PayableBoard({ items, today, voucherOf = {}, canPay }: { items: Settlement[]; today: string; voucherOf?: Record<string, string>; canPay: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [f, setF] = useState<Filters>({ ...NONE, status: "open" });
@@ -52,8 +54,8 @@ export default function PayableBoard({ items, today, voucherOf = {} }: { items: 
   const sum = shown.reduce((a, p) => ({ krw: a.krw + p.krw, jpy: a.jpy + p.foreign }), { krw: 0, jpy: 0 });
   /** 이 줄이 묶인 지출결의서 번호(없으면 빈 값) */
   const voucherCode = (p: PayableRow) => voucherOf[keyOf(p)] ?? "";
-  /** 고를 수 없는 이유: 마감된 정산의 줄, 지출결의서에 묶인 줄 */
-  const lockNote = (p: PayableRow) => (p.stage === "closed" ? CLOSED_NOTE : voucherCode(p) ? linkedLockMessage([voucherCode(p)]) : "");
+  /** 고를 수 없는 이유: 마감된 정산의 줄, 지출결의서에 묶인 줄, (관리자가 아니면) 지급완료된 줄 */
+  const lockNote = (p: PayableRow) => (p.stage === "closed" ? CLOSED_NOTE : voucherCode(p) ? linkedLockMessage([voucherCode(p)]) : !canPay && p.line.payStatus === "paid" ? paidLockMessage() : "");
   const shownKeys = shown.filter((p) => !lockNote(p)).map(keyOf);
   const linkedShown = shown.filter((p) => voucherCode(p)).length;
   const pickedRows = shown.filter((p) => picked.has(keyOf(p)) && !lockNote(p));
@@ -64,7 +66,7 @@ export default function PayableBoard({ items, today, voucherOf = {} }: { items: 
   const toggle = (k: string) => setPicked((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   async function pay(payStatus: PayStatus) {
-    const rows = pickedRows; // 마감된 정산의 줄과 결의서에 묶인 줄은 고를 수 없어 여기 들어오지 않는다
+    const rows = pickedRows; // 마감된 정산의 줄, 결의서에 묶인 줄, (관리자가 아니면) 지급완료된 줄은 고를 수 없어 여기 들어오지 않는다
     if (!rows.length) return;
     const label = payStatus === "unpaid" ? "미지급으로 되돌리기" : `${PAY_LABEL[payStatus]}(${date})`;
     if (!confirm(`고른 ${rows.length}줄 · ${krw(rows.reduce((a, p) => a + p.krw, 0))}원을 ${label} 처리할까요?`)) return;
@@ -72,9 +74,9 @@ export default function PayableBoard({ items, today, voucherOf = {} }: { items: 
     const res = await fetch("/api/settlements/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: rows.map((p) => ({ settlementId: p.settlementId, lineId: p.line.id })), payStatus, ...(payStatus === "unpaid" ? {} : { date }) }) });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
-    setNote(res.ok ? `${label}: ${j.updated}줄 처리${j.skipped ? ` · 마감된 정산 ${j.skipped}줄은 건너뜀` : ""}${j.linked ? ` · ${j.linked}줄은 건너뜀 — ${j.linkedReason}` : ""}` : `실패: ${j.error ?? res.statusText}`);
-    // 409: 화면을 연 뒤에 줄이 결의서에 묶였다 → 새로 읽어 잠금을 보여 준다
-    if (res.ok || res.status === 409) { setPicked(new Set()); start(() => router.refresh()); }
+    setNote(res.ok ? `${label}: ${j.updated}줄 처리${j.skipped ? ` · 마감된 정산 ${j.skipped}줄은 건너뜀` : ""}${j.linked ? ` · ${j.linked}줄은 건너뜀 — ${j.linkedReason}` : ""}${j.denied ? ` · ${j.denied}줄은 건너뜀 — ${j.deniedReason}` : ""}` : `실패: ${j.error ?? res.statusText}`);
+    // 409 · 403: 화면을 연 뒤에 줄이 결의서에 묶였거나 지급완료가 됐다(또는 역할이 바뀌었다) → 새로 읽어 잠금을 보여 준다
+    if (res.ok || res.status === 409 || res.status === 403) { setPicked(new Set()); start(() => router.refresh()); }
   }
 
   /** 고른 줄을 거래처별 지출결의서로 올린다(줄은 지급요청이 된다) */
@@ -122,11 +124,12 @@ export default function PayableBoard({ items, today, voucherOf = {} }: { items: 
           <b>{pickedRows.length}줄 선택</b>{pickedRows.length > 0 && <span className="tabular-nums text-[var(--admin-text-muted)]">{krw(pickedSum.krw)}원{pickedSum.jpy ? ` · ¥${krw(pickedSum.jpy)}` : ""}</span>}
           <label className="ml-2 flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">처리일 <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!h-8" /></label>
           <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("requested")}><i className="ri-send-plane-line" /> 지급요청</button>
-          <button type="button" className="admin-btn admin-btn--primary admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("paid")}><i className="ri-check-line" /> 지급완료</button>
+          <button type="button" className={`admin-btn admin-btn--xs ${canPay ? "admin-btn--primary" : "admin-btn--light"}`} disabled={busy || !pickedRows.length || !canPay} onClick={() => pay("paid")} title={canPay ? undefined : whoCan("line.pay")}><i className={canPay ? "ri-check-line" : "ri-lock-line"} /> 지급완료</button>
           <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("unpaid")}>미지급으로</button>
           <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={makeVouchers} title="고른 줄을 거래처별 지출결의서로 올립니다"><i className="ri-file-paper-2-line" /> 결의서 만들기</button>
           <Link href="/expenses" className="text-xs text-[var(--admin-primary)] hover:underline">지출결의서 보기</Link>
           {linkedShown > 0 && <span className="text-xs text-[var(--admin-text-muted)]"><i className="ri-lock-line" /> 결의서에 묶인 {linkedShown}줄은 지출결의서에서 지급처리·지급취소합니다</span>}
+          {!canPay && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("line.pay")}><i className="ri-lock-line" /> 지급완료 처리와 되돌리기는 관리자가 합니다</span>}
           {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
         </div>
         <div className="max-h-[68vh] overflow-auto">
