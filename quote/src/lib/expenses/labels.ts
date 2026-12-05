@@ -5,8 +5,32 @@ export const VOUCHER_STATUS_LABEL: Record<VoucherStatus, string> = { draft: "작
 export const VOUCHER_STATUSES: VoucherStatus[] = ["draft", "submitted", "approved", "paid"];
 export const VOUCHER_CHIP: Record<VoucherStatus, string> = { draft: "admin-chip admin-chip--gray", submitted: "admin-chip admin-chip--warning", approved: "admin-chip", paid: "admin-chip admin-chip--success" };
 export const PAY_METHOD_LABEL: Record<ExpenseVoucher["payMethod"], string> = { transfer: "계좌이체", card: "카드", cash: "현금" };
-/** 사용계정 기본 목록(직접 적어도 된다) */
+/** 사용계정 기본 목록. 설정 › 회계 설정의 ‘계정과목 목록’이 비어 있을 때만 쓴다(회사 계정과목 표를 넣으면 그 표가 대신한다) */
 export const ACCOUNTS = ["행사경비", "임차료", "복리후생비", "광고선전비", "통신비", "소모품비", "지급수수료", "여비교통비", "접대비", "세금과공과", "기타"];
+/** 운영 설정(`cms-settings`)의 키: 계정과목 목록(여러 줄) · 정산 지급 결의서의 계정(한 줄). 설정 화면 정의는 `cms/schema.ts` 의 회계 설정 탭 */
+export const ACCOUNTS_SETTING = "expense_accounts";
+export const SETTLEMENT_ACCOUNT_SETTING = "expense_settlement_account";
+/** 계정과목 한 줄의 길이 한도(결의서 사용계정 칸의 한도와 같다) */
+export const ACCOUNT_MAX = 40;
+/**
+ * 설정의 ‘계정과목 목록’ → 사용계정 목록. 한 줄이 계정과목 하나다(‘코드 이름’으로 적어도 그 한 줄을 그대로 쓴다).
+ * 앞뒤 공백 · 빈 줄 · 겹치는 줄은 빼고, 한 줄도 없으면 기본 목록(`ACCOUNTS`)을 쓴다.
+ */
+export function accountList(raw: unknown): string[] {
+  const lines = (Array.isArray(raw) ? raw.map(String) : typeof raw === "string" ? raw.split(/\r?\n/) : []).map((x) => x.trim().slice(0, ACCOUNT_MAX).trim()).filter(Boolean);
+  return lines.length ? [...new Set(lines)] : [...ACCOUNTS];
+}
+/** 직접 적는 결의서에서 계정을 고르지 않았을 때: 목록의 ‘기타’, 없으면 첫 줄 */
+export const defaultAccount = (list: string[]) => (list.includes("기타") ? "기타" : list[0]);
+/** 정산 줄로 만드는 결의서의 계정: 설정의 ‘정산 지급 결의서의 계정’(목록에 있을 때) → 목록의 ‘행사경비’ → 목록의 첫 줄 */
+export function settlementAccount(list: string[], preferred: unknown): string {
+  const p = typeof preferred === "string" ? preferred.trim() : "";
+  return p && list.includes(p) ? p : list.includes("행사경비") ? "행사경비" : list[0];
+}
+/** 목록에 없는 사용계정으로 만들거나 바꾸려 할 때의 이유 문구(서버가 400 으로 돌려준다) */
+export const accountNotListedMessage = (account: string) => (account
+  ? `사용계정 ‘${account}’ 은(는) 계정과목 목록에 없습니다. 목록에 있는 계정을 고르거나, 설정 › 회계 설정의 계정과목 목록에 먼저 더하세요.`
+  : "사용계정을 고르세요. 계정과목 목록은 설정 › 회계 설정에서 고칩니다.");
 
 /** 문구에 넣는 번호 묶음: `(A, B, C 외 2장)`. 번호가 없으면 빈 글자 */
 const codeNames = (list: string[], unit: string) => { const codes = [...new Set(list)].sort(); return codes.length ? `(${codes.slice(0, 3).join(", ")}${codes.length > 3 ? ` 외 ${codes.length - 3}${unit}` : ""})` : ""; };

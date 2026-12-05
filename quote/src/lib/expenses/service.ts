@@ -4,7 +4,8 @@ import { CATEGORY_LABEL, lineForeign, lineKrw } from "@/lib/settlements/calc";
 import { listSettlements, payLines } from "@/lib/settlements/service";
 import { listPartners } from "@/lib/partners/service";
 import { assertCan, type Actor, type Permission } from "@/lib/auth/roles";
-import { closedLinksOf, closedLockMessage, lineKey, voucherCodeByLine, VOUCHER_STATUS_LABEL, VOUCHER_UNDO_PATH } from "./labels";
+import { getSiteSettings } from "@/lib/cms/service";
+import { accountList, accountNotListedMessage, ACCOUNTS_SETTING, closedLinksOf, closedLockMessage, defaultAccount, lineKey, settlementAccount, SETTLEMENT_ACCOUNT_SETTING, voucherCodeByLine, VOUCHER_STATUS_LABEL, VOUCHER_UNDO_PATH } from "./labels";
 export * from "./labels";
 
 /**
@@ -17,6 +18,16 @@ export * from "./labels";
  */
 const store = () => collection<ExpenseVoucher>("expense-vouchers");
 export class ExpenseError extends Error {}
+/** 보낸 값이 틀린 요청(목록에 없는 사용계정). API 는 400 + 이유 문구로 돌려준다(`guard`) */
+export class ExpenseInputError extends Error {}
+/**
+ * 사용계정 목록 = 설정 › 회계 설정의 ‘계정과목 목록’(비어 있으면 기본 목록). settlement: 정산 줄로 만드는 결의서의 계정.
+ * 결의서를 새로 만들거나 계정을 바꿀 때는 이 목록에 있는 값만 받는다. 이미 저장된 결의서의 계정은 목록에서 빠져도 그대로 둔다.
+ */
+export async function loadAccounts() {
+  const s = await getSiteSettings(), list = accountList(s[ACCOUNTS_SETTING]);
+  return { list, settlement: settlementAccount(list, s[SETTLEMENT_ACCOUNT_SETTING]) };
+}
 /** 결의서 쪽에서 묶인 정산 줄을 바꾸는 호출임을 `payLines` 에 알린다 */
 const FROM_VOUCHER = { fromVoucher: true } as const;
 
@@ -41,9 +52,10 @@ function tidy(v: ExpenseVoucher): ExpenseVoucher {
 
 export type VoucherInput = Pick<ExpenseVoucher, "date" | "payee" | "summary" | "amountKrw"> & Partial<Pick<ExpenseVoucher, "account" | "currency" | "foreignAmount" | "payMethod" | "bankInfo" | "payDueDate" | "memo">>;
 export async function createVoucher(input: VoucherInput, writer: string): Promise<ExpenseVoucher> {
-  const now = nowIso();
+  const now = nowIso(), accounts = (await loadAccounts()).list;
+  if (input.account && !accounts.includes(input.account)) throw new ExpenseInputError(accountNotListedMessage(input.account));
   return store().upsert(tidy({
-    id: newId("vch"), code: nextCode(await store().list(), input.date), date: input.date, status: "draft", account: input.account || "기타", payee: input.payee, summary: input.summary,
+    id: newId("vch"), code: nextCode(await store().list(), input.date), date: input.date, status: "draft", account: input.account || defaultAccount(accounts), payee: input.payee, summary: input.summary,
     currency: input.currency ?? "KRW", foreignAmount: input.foreignAmount, amountKrw: input.amountKrw, payMethod: input.payMethod ?? "transfer", bankInfo: input.bankInfo, payDueDate: input.payDueDate,
     writer, memo: input.memo, createdAt: now, updatedAt: now,
   }));
@@ -56,6 +68,8 @@ export async function updateVoucher(id: string, patch: Partial<VoucherInput>): P
   const locked = cur.status !== "draft";
   if (locked && Object.keys(clean).some((k) => !["memo", "payDueDate", "bankInfo"].includes(k))) throw new ExpenseError(`${VOUCHER_STATUS_LABEL[cur.status]} 단계에서는 메모·지급 예정일·지급 계좌만 고칠 수 있습니다. 금액을 고치려면 먼저 ‘작성’으로 되돌리세요.`);
   if (cur.links?.length && (clean.amountKrw !== undefined || clean.payee !== undefined || clean.foreignAmount !== undefined || clean.currency !== undefined)) throw new ExpenseError("정산 지급 항목과 묶인 결의서는 금액·거래처를 여기서 고칠 수 없습니다. 정산에서 고친 뒤 결의서를 다시 만드세요.");
+  // 사용계정을 바꿀 때는 계정과목 목록에 있는 값만 받는다(목록에서 빠진 예전 계정을 그대로 두는 것은 된다)
+  if (clean.account !== undefined && clean.account !== cur.account && !(await loadAccounts()).list.includes(clean.account)) throw new ExpenseInputError(accountNotListedMessage(clean.account));
   return store().upsert(tidy({ ...cur, ...clean, id, code: cur.code, updatedAt: nowIso() }));
 }
 export async function removeVoucher(id: string) {
@@ -128,9 +142,10 @@ const bankInfoByPartner = async () => new Map((await listPartners()).filter((p) 
 /**
  * 지급 내역에서 고른 줄 → 결의서. 거래처와 화폐가 같은 줄끼리 한 장으로 묶고, 그 줄들을 ‘지급요청’으로 올린다.
  * 이미 다른 결의서에 묶인 줄, 지급완료된 줄, 마감된 정산의 줄은 건너뛴다.
+ * 사용계정은 설정의 ‘정산 지급 결의서의 계정’ → 계정과목 목록의 ‘행사경비’ → 목록의 첫 줄 순으로 정한다(`settlementAccount`).
  */
 export async function createVouchersFromLines(refs: { settlementId: string; lineId: string }[], writer: string, date: string) {
-  const [all, settlements, banks] = await Promise.all([store().list(), listSettlements(), bankInfoByPartner()]);
+  const [all, settlements, banks, accounts] = await Promise.all([store().list(), listSettlements(), bankInfoByPartner(), loadAccounts()]);
   const linked = voucherCodeByLine(all);
   const byId = new Map(settlements.map((s) => [s.id, s] as [string, Settlement]));
   const groups = new Map<string, { payee: string; currency: "KRW" | "JPY"; krw: number; foreign: number; links: { settlementId: string; lineId: string }[]; codes: Set<string>; cats: Set<string> }>();
@@ -148,7 +163,7 @@ export async function createVouchersFromLines(refs: { settlementId: string; line
     const code = nextCode(all, date, taken); taken.add(code);
     const codes = [...g.codes].sort();
     return tidy({
-      id: newId("vch"), code, date, status: "draft", account: "행사경비", payee: g.payee, summary: `${[...g.cats].join("·")} ${g.links.length}건 (${codes.slice(0, 3).join(", ")}${codes.length > 3 ? ` 외 ${codes.length - 3}` : ""})`,
+      id: newId("vch"), code, date, status: "draft", account: accounts.settlement, payee: g.payee, summary: `${[...g.cats].join("·")} ${g.links.length}건 (${codes.slice(0, 3).join(", ")}${codes.length > 3 ? ` 외 ${codes.length - 3}` : ""})`,
       currency: g.currency, foreignAmount: g.currency === "JPY" ? g.foreign : undefined, amountKrw: g.krw, payMethod: "transfer", bankInfo: banks.get(g.payee), links: g.links, settlementCodes: codes,
       writer, createdAt: now, updatedAt: now,
     } as ExpenseVoucher);

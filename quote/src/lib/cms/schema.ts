@@ -5,6 +5,7 @@
 import { VIP_ANNOUNCED_BENEFITS } from "@/lib/sgl-vip/config";
 import type { Permission } from "@/lib/auth/roles";
 import { AIRLINES } from "@/lib/format";
+import { ACCOUNTS, ACCOUNTS_SETTING, ACCOUNT_MAX, SETTLEMENT_ACCOUNT_SETTING } from "@/lib/expenses/labels";
 
 export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password";
 export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; help?: string; full?: boolean; readonly?: boolean }
@@ -300,6 +301,13 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
   { id: "cancellation", label: "취소/환불 설정", sections: [
     { title: "기본 취소 정책", fields: [sel("cancel_policy_type", "취소 정책 유형", [["flexible", "유연"], ["standard", "일반"], ["strict", "엄격"], ["non_refundable", "환불불가"]]), n("cancel_free_days", "무료 취소 가능 일수"), n("cancel_fee_percent", "기본 취소 수수료율(%)"), ta("refund_notice", "환불 기본 안내 문구")] },
     { title: "예외 규정", fields: [ta("noshow_policy", "노쇼 규정"), ta("weather_policy", "우천 / 기상 규정"), ta("cancellation_extra_notice", "추가 안내 문구")] },
+  ] },
+  // 회계 › 지출결의서의 사용계정. 읽는 곳은 `expenses/service.ts` 의 `loadAccounts`(목록 정리는 `expenses/labels.ts` 의 `accountList` · `settlementAccount`)
+  { id: "accounting", label: "회계 설정", sections: [
+    { title: "지출결의서 사용계정", fields: [
+      list(ACCOUNTS_SETTING, "계정과목 목록", `회사가 쓰는 계정과목 표를 한 줄에 하나씩 적습니다(한 줄 ${ACCOUNT_MAX}자까지). 코드를 함께 쓰면 ‘코드 이름’처럼 한 줄에 적으세요 — 그 한 줄이 그대로 계정과목 하나입니다. 지출결의서의 사용계정은 이 목록에서만 고릅니다. 비워 두면 기본 ${ACCOUNTS.length}개(${ACCOUNTS.join(" · ")})를 씁니다. 목록에서 뺀 계정으로 이미 저장된 결의서는 그대로 남습니다.`),
+      t(SETTLEMENT_ACCOUNT_SETTING, "정산 지급 결의서의 계정", { full: true, help: "지급 내역에서 ‘결의서 만들기’로 만드는 결의서에 넣을 계정입니다. 위 목록에 있는 줄을 그대로 적으세요. 비우거나 목록에 없는 값이면 목록의 ‘행사경비’, 그것도 없으면 목록의 첫 줄을 씁니다." }),
+    ] },
   ] },
   { id: "sgl", label: "고객 사이트", sections: [
     { title: "공개 상태", fields: [b("sgl_site_open", "고객 사이트(/sgl) 공개", { full: true, help: "꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 결제 설정의 입금 계좌와 상품·사진을 확인한 뒤 켜세요." })] },

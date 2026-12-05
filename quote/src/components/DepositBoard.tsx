@@ -3,13 +3,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import type { BankDeposit } from "@/types";
-import { DEPOSIT_STATE_CHIP, DEPOSIT_STATE_LABEL, depositState, matchedOf } from "@/lib/deposits/labels";
+import { DEPOSIT_STATE_CHIP, DEPOSIT_STATE_LABEL, depositKey, depositState, duplicateMessage, isDuplicate, markDuplicates, matchedOf, sameDepositCount } from "@/lib/deposits/labels";
 import { krw } from "@/lib/format";
 
 /** 은행 입금: 통장에 들어온 돈을 적어 두고 정산과 연결한다. 연결하면 그 정산의 입금 내역에 한 줄이 생긴다 */
 export type Candidate = { id: string; code: string; customerName: string; productName: string; departDate: string; saleAmount: number; paidAmount: number; closed: boolean };
 type Row = { date: string; depositor: string; amount: number; bank: string; memo: string; ok: boolean; raw: string };
+/** 고치는 중인 입금. linked: 정산과 연결된 입금(입금일 · 입금액 잠금) */
+type Edit = { id: string; linked: boolean; date: string; depositor: string; amount: string; bank: string; memo: string };
 const num = (v: string) => Number(v.replace(/[^\d.-]/g, "")) || 0;
+/** 입금액을 읽지 못했을 때의 안내 */
+const AMOUNT_HINT = "입금액을 1원 이상의 숫자로 적어 주세요.";
 const monthLabel = (ym: string) => `${ym.slice(2, 4)}년 ${Number(ym.slice(5, 7))}월`;
 const BANKS = /(은행|뱅크|금고|농협|수협|신협|우체국|증권)$|^(국민|신한|우리|하나|기업|SC|씨티|부산|대구|경남|광주|전북|제주|KB|NH|IBK)$/;
 
@@ -46,6 +50,8 @@ export default function DepositBoard({ items, candidates, today, missing = [] }:
   const [adding, setAdding] = useState<null | "one" | "paste">(null);
   const [one, setOne] = useState({ date: today, depositor: "", amount: "", bank: "", memo: "" });
   const [paste, setPaste] = useState("");
+  const [include, setInclude] = useState<Set<number>>(new Set()); // 붙여넣기에서 중복이지만 넣기로 고른 줄(읽은 줄의 순번)
+  const [edit, setEdit] = useState<Edit | null>(null);
   const [target, setTarget] = useState<BankDeposit | null>(null);
   const [cq, setCq] = useState("");
   const [alloc, setAlloc] = useState<Record<string, string>>({});
@@ -58,6 +64,14 @@ export default function DepositBoard({ items, candidates, today, missing = [] }:
   }, [items, q, state, month]);
   const total = shown.reduce((a, d) => ({ amount: a.amount + d.amount, matched: a.matched + matchedOf(d) }), { amount: 0, matched: 0 });
   const parsed = useMemo(() => parseRows(paste, today.slice(0, 4)), [paste, today]);
+  /** 붙여넣은 줄의 중복 표시(서버와 같은 계산): 이미 등록된 입금과 같거나 앞줄과 같은 줄. 중복은 기본으로 빼고, ‘포함’을 고른 줄만 보낸다 */
+  const pasted = useMemo(() => {
+    const ok = parsed.filter((r) => r.ok), marks = markDuplicates(items, ok), markOf = new Map(ok.map((r, i) => [r, marks[i]]));
+    return parsed.map((row, i) => { const mark = markOf.get(row), dup = !!mark && isDuplicate(mark); return { row, i, mark, dup, send: row.ok && (!dup || include.has(i)) }; });
+  }, [parsed, items, include]);
+  const sending = pasted.filter((x) => x.send), dupOut = pasted.filter((x) => x.dup && !x.send).length;
+  /** 한 건 등록 칸에 적은 값과 같은 입금의 건수(미리 알려 주기만 한다. 막는 일은 서버가 한다) */
+  const oneSame = one.date && num(one.amount) >= 1 ? sameDepositCount(items, { date: one.date, depositor: one.depositor, amount: Math.round(num(one.amount)) }) : 0;
   const refresh = () => start(() => router.refresh());
   const call = async (url: string, method: string, body?: unknown) => {
     setBusy(true); setErr("");
@@ -69,16 +83,42 @@ export default function DepositBoard({ items, candidates, today, missing = [] }:
 
   async function addOne(e: FormEvent) {
     e.preventDefault();
-    const r = await call("/api/deposits", "POST", { rows: [{ date: one.date, depositor: one.depositor, amount: Math.round(num(one.amount)), bank: one.bank, memo: one.memo }] });
+    const row = { date: one.date, depositor: one.depositor, amount: Math.round(num(one.amount)), bank: one.bank, memo: one.memo };
+    if (row.amount < 1) { setErr(AMOUNT_HINT); return; }
+    let r = await call("/api/deposits", "POST", { rows: [row] });
+    // 같은 입금이 이미 있으면 서버가 409 + duplicate 로 알려 준다 → 담당자가 고르면 allowDuplicate 로 다시 보낸다
+    if (!r.ok && r.j.duplicate) {
+      if (!confirm(`${r.error}\n그래도 등록할까요?`)) { setErr(r.error); refresh(); return; }
+      r = await call("/api/deposits", "POST", { rows: [row], allowDuplicate: true });
+    }
     if (!r.ok) { setErr(r.error); return; }
     setAdding(null); setOne({ date: today, depositor: "", amount: "", bank: "", memo: "" }); setNote("입금 1건을 등록했습니다."); refresh();
   }
   async function addPasted() {
-    const rows = parsed.filter((r) => r.ok).map(({ date, depositor, amount, bank, memo }) => ({ date, depositor, amount, bank, memo }));
+    const rows = sending.map(({ row: { date, depositor, amount, bank, memo }, dup }) => ({ date, depositor, amount, bank, memo, ...(dup ? { allowDuplicate: true } : {}) }));
     if (!rows.length) return;
     const r = await call("/api/deposits", "POST", { rows });
-    if (!r.ok) { setErr(r.error); return; }
-    setAdding(null); setPaste(""); setNote(`입금 ${r.j.created}건을 등록했습니다.`); refresh();
+    if (!r.ok) { setErr(r.error); if (r.j.duplicate) refresh(); return; } // 그사이 같은 입금이 등록됐으면 목록을 새로 읽어 미리 보기에 중복으로 표시한다
+    setAdding(null); setPaste(""); setInclude(new Set()); setNote(`입금 ${r.j.created}건을 등록했습니다.${r.j.skipped ? ` ${r.j.skippedReason}` : ""}`); refresh();
+  }
+  const openEdit = (d: BankDeposit) => { setErr(""); setEdit({ id: d.id, linked: d.matches.length > 0, date: d.date, depositor: d.depositor, amount: String(d.amount), bank: d.bank ?? "", memo: d.memo ?? "" }); };
+  /** 고친 뒤의 입금일 · 입금자 · 금액(연결된 입금은 입금일 · 입금액이 그대로)과, 그렇게 고치면 같아지는 다른 입금의 건수 */
+  const editOrigin = edit ? items.find((d) => d.id === edit.id) : undefined;
+  const editNext = edit && editOrigin ? { date: edit.linked ? editOrigin.date : edit.date, depositor: edit.depositor, amount: edit.linked ? editOrigin.amount : Math.round(num(edit.amount)) } : null;
+  const editSame = editNext && editOrigin && depositKey(editNext) !== depositKey(editOrigin) ? sameDepositCount(items, editNext, editOrigin.id) : 0;
+  async function saveEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!edit) return;
+    const amount = Math.round(num(edit.amount));
+    if (!edit.linked && amount < 1) { setErr(AMOUNT_HINT); return; }
+    const body = { depositor: edit.depositor, bank: edit.bank, memo: edit.memo, ...(edit.linked ? {} : { date: edit.date, amount }) };
+    let r = await call(`/api/deposits/${edit.id}`, "PATCH", body);
+    if (!r.ok && r.j.duplicate) {
+      if (!confirm(`${r.error}\n그래도 고칠까요?`)) { setErr(r.error); refresh(); return; }
+      r = await call(`/api/deposits/${edit.id}`, "PATCH", { ...body, allowDuplicate: true });
+    }
+    if (!r.ok) { setErr(r.error); refresh(); return; }
+    setEdit(null); setNote("입금을 고쳤습니다."); refresh();
   }
   async function setKind(d: BankDeposit, kind: "booking" | "etc") {
     const r = await call(`/api/deposits/${d.id}`, "PATCH", { kind });
@@ -155,6 +195,7 @@ export default function DepositBoard({ items, candidates, today, missing = [] }:
                     {!d.matches.length && (d.kind === "etc"
                       ? <button type="button" className="btn-ghost ml-1" disabled={busy} onClick={() => setKind(d, "booking")}>예약 입금으로</button>
                       : <button type="button" className="btn-ghost ml-1" disabled={busy} onClick={() => setKind(d, "etc")} title="예약과 무관한 입금(이자·환급 등)">기타 입금</button>)}
+                    <button type="button" className="btn-ghost ml-1" disabled={busy} onClick={() => openEdit(d)} title={d.matches.length ? "정산과 연결된 입금은 입금자 · 은행 · 메모만 고칩니다" : "입금일 · 입금자 · 입금액 · 은행 · 메모 고치기"}>수정</button>
                     {!d.matches.length && <button type="button" className="btn-ghost ml-1" disabled={busy} onClick={() => remove(d)} aria-label="지우기"><i className="ri-delete-bin-line" /></button>}
                   </td>
                 </tr>
@@ -177,8 +218,28 @@ export default function DepositBoard({ items, candidates, today, missing = [] }:
               <label className="block text-sm"><span className="admin-label mb-1 block">은행</span><input value={one.bank} onChange={(e) => setOne({ ...one, bank: e.target.value })} className="w-full" placeholder="받은 통장" /></label>
               <label className="block text-sm md:col-span-2"><span className="admin-label mb-1 block">메모</span><input value={one.memo} onChange={(e) => setOne({ ...one, memo: e.target.value })} className="w-full" /></label>
             </div>
+            {oneSame > 0 && <p className="rounded-lg bg-[var(--admin-warning-soft)] p-2.5 text-xs text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> {duplicateMessage(oneSame)} 두 번 적는 것이 아닌지 확인하세요. 등록을 누르면 한 번 더 묻습니다.</p>}
             {err && <p className="text-sm text-red-600">{err}</p>}
             <button className="btn" disabled={busy}>{busy ? "등록 중…" : "등록"}</button>
+          </form>
+        </div>
+      )}
+
+      {edit && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-4" onClick={() => setEdit(null)}>
+          <form onSubmit={saveEdit} className="card my-6 w-full max-w-lg space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between"><h3 className="text-base font-bold">입금 고치기</h3><button type="button" className="btn-ghost" onClick={() => setEdit(null)}>닫기</button></div>
+            {edit.linked && <p className="rounded-lg bg-[var(--admin-surface-muted)] p-2.5 text-xs text-[var(--admin-text-muted)]"><i className="ri-lock-line" /> 정산과 연결된 입금이라 입금일 · 입금액은 고칠 수 없습니다. 고치려면 먼저 연결을 푸세요. 입금자를 고치면 연결된 정산의 입금 줄 메모도 새 이름으로 바뀝니다(마감된 정산은 그대로).</p>}
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="block text-sm"><span className="admin-label mb-1 block">입금일</span><input type="date" required value={edit.date} onChange={(e) => setEdit({ ...edit, date: e.target.value })} disabled={edit.linked} className="w-full" /></label>
+              <label className="block text-sm"><span className="admin-label mb-1 block">입금액 <span className="text-xs font-normal text-[var(--admin-text-muted)]">원</span></span><input inputMode="numeric" required value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} disabled={edit.linked} className="w-full" /></label>
+              <label className="block text-sm"><span className="admin-label mb-1 block">입금자</span><input value={edit.depositor} onChange={(e) => setEdit({ ...edit, depositor: e.target.value })} className="w-full" placeholder="통장에 찍힌 이름" /></label>
+              <label className="block text-sm"><span className="admin-label mb-1 block">은행</span><input value={edit.bank} onChange={(e) => setEdit({ ...edit, bank: e.target.value })} className="w-full" placeholder="받은 통장" /></label>
+              <label className="block text-sm md:col-span-2"><span className="admin-label mb-1 block">메모</span><input value={edit.memo} onChange={(e) => setEdit({ ...edit, memo: e.target.value })} className="w-full" /></label>
+            </div>
+            {editSame > 0 && <p className="rounded-lg bg-[var(--admin-warning-soft)] p-2.5 text-xs text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 이렇게 고치면 다른 입금과 같아집니다. {duplicateMessage(editSame)} 저장을 누르면 한 번 더 묻습니다.</p>}
+            {err && <p className="text-sm text-red-600">{err}</p>}
+            <button className="btn" disabled={busy}>{busy ? "저장 중…" : "저장"}</button>
           </form>
         </div>
       )}
@@ -187,20 +248,29 @@ export default function DepositBoard({ items, candidates, today, missing = [] }:
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-4" onClick={() => setAdding(null)}>
           <div className="card my-6 w-full max-w-3xl space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between"><h3 className="text-base font-bold">여러 건 붙여넣기</h3><button type="button" className="btn-ghost" onClick={() => setAdding(null)}>닫기</button></div>
-            <p className="text-xs text-[var(--admin-text-muted)]">인터넷뱅킹 거래 내역이나 엑셀에서 줄을 복사해 붙여넣으세요. 한 줄이 입금 한 건이고, 줄마다 <b>날짜</b>와 <b>금액</b>이 있어야 합니다. 입금자·은행은 있으면 함께 읽습니다. 예: <code>2026-12-05 홍길동 1,500,000 국민은행</code></p>
-            <textarea rows={7} value={paste} onChange={(e) => setPaste(e.target.value)} className="w-full font-mono text-xs" placeholder={"2026-12-05\t홍길동\t1,500,000\t국민은행\n12/06 김영희 800,000"} aria-label="붙여넣을 내용" />
+            <p className="text-xs text-[var(--admin-text-muted)]">인터넷뱅킹 거래 내역이나 엑셀에서 줄을 복사해 붙여넣으세요. 한 줄이 입금 한 건이고, 줄마다 <b>날짜</b>와 <b>금액</b>이 있어야 합니다. 입금자·은행은 있으면 함께 읽습니다. 예: <code>2026-12-05 홍길동 1,500,000 국민은행</code><br />입금일 · 입금자 · 금액이 같은 입금이 이미 있거나 붙여넣은 줄끼리 같으면 <b>중복</b>으로 표시하고 빼 둡니다. 따로 들어온 돈이 맞으면 그 줄의 ‘포함’을 고르세요.</p>
+            <textarea rows={7} value={paste} onChange={(e) => { setPaste(e.target.value); setInclude(new Set()); }} className="w-full font-mono text-xs" placeholder={"2026-12-05\t홍길동\t1,500,000\t국민은행\n12/06 김영희 800,000"} aria-label="붙여넣을 내용" />
             {parsed.length > 0 && (
               <div className="max-h-64 overflow-auto rounded-xl border border-[var(--admin-border)]">
                 <table className="admin-table">
                   <thead><tr><th>읽은 결과</th><th>입금일</th><th>입금자</th><th className="num">입금액</th><th>은행</th><th>메모</th></tr></thead>
-                  <tbody>{parsed.map((r, i) => (
-                    <tr key={i}><td>{r.ok ? <span className="admin-chip admin-chip--success">등록</span> : <span className="admin-chip admin-chip--danger" title={r.raw}>날짜·금액 없음</span>}</td><td className="tabular-nums">{r.date || "-"}</td><td>{r.depositor || "-"}</td><td className="num">{r.amount ? krw(r.amount) : "-"}</td><td>{r.bank || "-"}</td><td className="max-w-48 truncate text-xs text-[var(--admin-text-muted)]">{r.memo}</td></tr>
+                  <tbody>{pasted.map(({ row: r, i, mark, dup, send }) => (
+                    <tr key={i}>
+                      <td className="whitespace-nowrap">{!r.ok ? <span className="admin-chip admin-chip--danger" title={r.raw}>날짜·금액 없음</span> : !dup ? <span className="admin-chip admin-chip--success">등록</span> : (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className={send ? "admin-chip admin-chip--success" : "admin-chip admin-chip--warning"} title="입금일 · 입금자 · 금액이 같은 입금입니다">{send ? "중복 · 등록" : "중복 · 제외"}</span>
+                          <label className="inline-flex items-center gap-1 text-xs"><input type="checkbox" checked={include.has(i)} onChange={() => setInclude((p) => { const n = new Set(p); if (n.has(i)) n.delete(i); else n.add(i); return n; })} aria-label={`${r.date} ${krw(r.amount)}원 중복 줄 포함`} /> 포함</label>
+                          <span className="text-[11px] text-[var(--admin-text-muted)]">{[mark?.existing ? `등록된 입금 ${mark.existing}건과 같음` : "", mark?.batch ? "앞줄과 같음" : ""].filter(Boolean).join(" · ")}</span>
+                        </span>
+                      )}</td>
+                      <td className="tabular-nums">{r.date || "-"}</td><td>{r.depositor || "-"}</td><td className="num">{r.amount ? krw(r.amount) : "-"}</td><td>{r.bank || "-"}</td><td className="max-w-48 truncate text-xs text-[var(--admin-text-muted)]">{r.memo}</td>
+                    </tr>
                   ))}</tbody>
                 </table>
               </div>
             )}
             {err && <p className="text-sm text-red-600">{err}</p>}
-            <div className="flex items-center gap-3"><button type="button" className="btn" disabled={busy || !parsed.some((r) => r.ok)} onClick={addPasted}>{busy ? "등록 중…" : `${parsed.filter((r) => r.ok).length}건 등록`}</button>{parsed.some((r) => !r.ok) && <span className="text-xs text-[var(--admin-text-muted)]">읽지 못한 {parsed.filter((r) => !r.ok).length}줄은 빼고 등록합니다.</span>}</div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><button type="button" className="btn" disabled={busy || !sending.length} onClick={addPasted}>{busy ? "등록 중…" : `${sending.length}건 등록`}</button>{parsed.some((r) => !r.ok) && <span className="text-xs text-[var(--admin-text-muted)]">읽지 못한 {parsed.filter((r) => !r.ok).length}줄은 빼고 등록합니다.</span>}{dupOut > 0 && <span className="text-xs font-semibold text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 중복 {dupOut}줄은 빼고 등록합니다. 넣으려면 그 줄의 ‘포함’을 고르세요.</span>}</div>
           </div>
         </div>
       )}
@@ -216,18 +286,19 @@ export default function DepositBoard({ items, candidates, today, missing = [] }:
             <input value={cq} onChange={(e) => setCq(e.target.value)} placeholder="정산번호 · 예약자 · 상품 검색" className="w-full" aria-label="정산 검색" />
             <div className="max-h-[46vh] overflow-auto rounded-xl border border-[var(--admin-border)]">
               <table className="admin-table">
-                <thead className="sticky top-0 z-10"><tr><th>정산 · 예약자</th><th>출발일</th><th className="num">판매금액</th><th className="num">미수</th><th className="num w-44">연결할 금액</th></tr></thead>
+                <thead className="sticky top-0 z-10"><tr><th>정산 · 예약자</th><th>출발일</th><th className="num">판매금액</th><th className="num" title="이 정산이 지금까지 받은 돈">입금액</th><th className="num">미수</th><th className="num w-44">연결할 금액</th></tr></thead>
                 <tbody>
                   {list.map((c) => (
                     <tr key={c.id}>
                       <td className="min-w-44 max-w-60"><b className="text-[var(--admin-text-strong)]">{c.code}</b><span className="ml-1.5 text-xs text-[var(--admin-text-muted)]">{c.customerName}</span>{c.hit && <span className="admin-chip admin-chip--success ml-1.5">이름 일치</span>}<span className="block truncate text-xs text-[var(--admin-text-soft)]" title={c.productName}>{c.productName}</span></td>
                       <td className="whitespace-nowrap tabular-nums">{c.departDate.slice(2)}</td>
-                      <td className="num">{krw(c.saleAmount)}</td>
-                      <td className="num">{c.receivable > 0 ? <b className="text-[var(--admin-warning)]">{krw(c.receivable)}</b> : c.receivable < 0 ? <span className="text-[var(--admin-danger)]">과납 {krw(-c.receivable)}</span> : c.saleAmount ? "완납" : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
+                      <td className="num">{c.saleAmount ? krw(c.saleAmount) : <span className="text-[var(--admin-text-soft)]" title="판매금액을 아직 적지 않은 정산입니다. 미수는 판매금액을 적은 뒤에 나옵니다.">미입력</span>}</td>
+                      <td className="num">{c.paidAmount ? krw(c.paidAmount) : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
+                      <td className="num">{!c.saleAmount ? null : c.receivable > 0 ? <b className="text-[var(--admin-warning)]">{krw(c.receivable)}</b> : c.receivable < 0 ? <span className="text-[var(--admin-danger)]">과납 {krw(-c.receivable)}</span> : "완납"}</td>
                       <td className="num"><span className="inline-flex items-center gap-1"><input inputMode="numeric" value={alloc[c.id] ?? ""} onChange={(e) => setAlloc({ ...alloc, [c.id]: e.target.value })} className="!h-8 w-24 text-right" placeholder="0" aria-label={`${c.code} 연결 금액`} /><button type="button" className="btn-ghost" onClick={() => fill(c)} title="미수만큼(없으면 남은 금액 전부) 채우기">채우기</button></span></td>
                     </tr>
                   ))}
-                  {!list.length && <tr><td colSpan={5} className="py-8 text-center text-[var(--admin-text-muted)]">연결할 정산이 없습니다. 마감된 정산에는 입금을 넣을 수 없습니다.</td></tr>}
+                  {!list.length && <tr><td colSpan={6} className="py-8 text-center text-[var(--admin-text-muted)]">연결할 정산이 없습니다. 마감된 정산에는 입금을 넣을 수 없습니다.</td></tr>}
                 </tbody>
               </table>
             </div>
