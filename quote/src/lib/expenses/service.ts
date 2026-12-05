@@ -10,7 +10,7 @@ export * from "./labels";
 /**
  * 지출결의서 저장소(컬렉션 `expense-vouchers`, 한 파일).
  * 진행: 작성 → 결재상신 → 결재완료 → 지급완료. 금액·거래처는 ‘작성’ 단계에서만 고칠 수 있다(setStatus·updateVoucher 가 지킨다).
- * 결재완료·지급처리·지급취소는 정산·회계 책임자 이상만 한다(setVoucherStatus 가 역할을 검사한다).
+ * 결재완료·지급처리·지급취소는 관리자만 한다(setVoucherStatus 가 역할을 검사한다).
  * 지급 내역에서 고른 줄로 만든 결의서는 정산 줄과 묶여, 지급완료로 넘기면 그 줄도 지급완료가 된다.
  */
 const store = () => collection<ExpenseVoucher>("expense-vouchers");

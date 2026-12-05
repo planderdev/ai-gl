@@ -174,7 +174,7 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
         <a href={`/api/settlements/${s.id}/export`} download className="admin-btn admin-btn--light" title={dirty ? "저장한 내용 기준으로 만들어집니다" : undefined}><i className="ri-file-excel-2-line" /> 정산서</a>
         {msg && <span className={`text-sm ${msg.ok ? "text-[var(--admin-success)]" : "text-red-600"}`}>{msg.text}</span>}
         {dirty && !msg && <span className="text-sm text-[var(--admin-warning)]">저장하지 않은 변경이 있습니다</span>}
-        {!canStage && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("settlement.stage")}><i className="ri-lock-line" /> 확정·마감은 정산·회계 책임자가 합니다</span>}
+        {!canStage && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("settlement.stage")}><i className="ri-lock-line" /> 확정·마감은 관리자가 합니다</span>}
         {!closed && (open || canStage) && <button type="button" className="btn-ghost ml-auto" disabled={busy} onClick={remove}><i className="ri-delete-bin-line" /> 정산 삭제</button>}
       </div>
       {booking && <p className={`rounded-xl px-3 py-2 text-sm ${booking.cancelled ? "bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]" : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"}`}><i className={booking.cancelled ? "ri-error-warning-line" : "ri-global-line"} /> 고객 사이트 예약 <Link href={`/cms/bookings/${booking.id}`} className="font-bold underline">{booking.id}</Link> {booking.cancelled ? "이 취소되었습니다. 환불·취소 수수료를 반영한 뒤 정산을 정리하세요." : "에서 만들어진 정산입니다. 예약의 결제 금액은 입금 내역에 자동으로 맞춰집니다."}</p>}

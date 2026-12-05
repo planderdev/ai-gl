@@ -122,7 +122,7 @@ export default function ExpenseBoard({ items, partners, codes, today, canApprove
           ); })}
           <label className="flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">지급일 <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!h-8" /></label>
           {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
-          {(!canApprove || !canPay) && <span className="text-xs text-[var(--admin-text-soft)]"><i className="ri-lock-line" /> 결재완료·지급처리는 정산·회계 책임자가 합니다</span>}
+          {(!canApprove || !canPay) && <span className="text-xs text-[var(--admin-text-soft)]"><i className="ri-lock-line" /> 결재완료·지급처리는 관리자가 합니다</span>}
         </div>
         <div className="max-h-[68vh] overflow-auto">
           <table className="admin-table min-w-[1180px]">

@@ -14,7 +14,7 @@ export default async function Forbidden() {
           <p><i className="ri-lock-line" /> {whoCan("profit.view").replace("할 수 있습니다", "볼 수 있습니다")}</p>
           <p><i className="ri-lock-line" /> {whoCan("logs.view").replace("할 수 있습니다", "볼 수 있습니다")}</p>
           {actor?.note && <p className="text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> {actor.note}</p>}
-          <p>역할이 필요하면 관리자에게 요청하세요. <Link href="/" className="font-bold text-[var(--admin-primary)]">대시보드로 돌아가기</Link></p>
+          <p>필요하면 관리자에게 요청하세요. <Link href="/" className="font-bold text-[var(--admin-primary)]">대시보드로 돌아가기</Link></p>
         </div>
       </section>
     </>
