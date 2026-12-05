@@ -75,10 +75,20 @@ export interface TaxCheck {
   ref: Surcharge | null; refKrw: number | null; // 기준 자료의 왕복 합계
   diff: number | null; // 원가표 − 기준
   state: TaxCheckState;
+  applicable: boolean; // ‘원가표에 반영’을 누를 수 있는 줄(금액이 다르거나 원가표가 미정)
+}
+/** 원가표에 적힌 값이 기준 금액으로 바꿔도 되는 값인지: 숫자이거나 ‘미정’일 때만(운항없음 · 마감은 사람이 적은 뜻이 있어 건드리지 않는다) */
+export const canReplace = (sheetTax: MoneyOrLabel | undefined, refKrw: number | null): refKrw is number => refKrw != null && refKrw > 0 && (typeof sheetTax === "number" ? sheetTax !== refKrw : sheetTax === "미정");
+
+/** ‘원가표에 반영’ 요청 한 줄. from · expect 는 화면에서 본 값 — 그사이 바뀌었으면 서버가 건너뛴다 */
+export interface TaxApplyItem { productId: string; month: string; from: MoneyOrLabel; expect: number }
+export interface TaxApplyResult {
+  applied: { productId: string; productName: string; month: string; before: MoneyOrLabel; after: number }[];
+  skipped: { productId: string; month: string; reason: string }[];
 }
 export const legOf = (p: Pick<Product, "airline" | "outbound" | "inbound">): Leg => ({ airline: (p.airline || "").toUpperCase(), origin: p.outbound.origin.toUpperCase(), arrive: p.outbound.destination.toUpperCase(), leave: (p.inbound.origin || p.outbound.destination).toUpperCase() });
 /**
- * 항공 포함 원가표의 월별 유택을 기준 자료와 맞춰 본다(fromMonth 부터). 읽기만 하고 원가표는 고치지 않는다.
+ * 항공 포함 원가표의 월별 유택을 기준 자료와 맞춰 본다(fromMonth 부터). 여기서는 읽기만 한다 — 반영은 `service.ts` 의 `applyTax` 가 한다.
  */
 export function checkProducts(products: Product[], rows: Surcharge[], fromMonth: string): TaxCheck[] {
   const out: TaxCheck[] = [];
@@ -90,7 +100,7 @@ export function checkProducts(products: Product[], rows: Surcharge[], fromMonth:
       const ref = forMonth(rows, leg, month), refKrw = ref ? roundTripKrw(ref) : null;
       const num = typeof sheetTax === "number";
       const state: TaxCheckState = refKrw == null ? "none" : !num ? "undecided" : sheetTax === refKrw ? "same" : "diff";
-      out.push({ productId: p.id, productName: p.name, airline: leg.airline, leg, month, sheetTax, ref, refKrw, diff: num && refKrw != null ? sheetTax - refKrw : null, state });
+      out.push({ productId: p.id, productName: p.name, airline: leg.airline, leg, month, sheetTax, ref, refKrw, diff: num && refKrw != null ? sheetTax - refKrw : null, state, applicable: canReplace(sheetTax, refKrw) });
     }
   }
   return out;

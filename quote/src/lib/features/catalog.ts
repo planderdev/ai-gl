@@ -156,7 +156,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "안내 문구 템플릿", desc: "예약·입금·출발 안내처럼 자주 보내는 문구를 모아 두고 복사해 씁니다.", href: "/cms/message-templates" },
       { name: "교통편", desc: "항공사·열차·버스·선박 같은 운송편을 코드와 함께 적어 둡니다. 원가표가 쓰는 항공사는 처음부터 들어 있습니다.", href: "/cms/carriers", tags: ["excel"] },
       { name: "유류할증료", desc: "항공사 · 노선 · 적용 기간별 유류할증료와 택스를 적어 두고, 기준일에 적용되는 금액과 앞으로 바뀔 금액을 노선별로 봅니다.", href: "/cms/fuel-surcharges", tags: ["excel"] },
-      { name: "원가표 유택 맞춰 보기", desc: "항공 포함 원가표의 월별 유택을 유류할증료 기준 자료의 왕복 합계와 견줘, 금액이 다른 달과 아직 미정인 달을 찾습니다(원가표는 고치지 않습니다).", href: "/cms/fuel-surcharges" },
+      { name: "원가표 유택 맞춰 보기 · 반영", desc: "항공 포함 원가표의 월별 유택을 유류할증료 기준 자료의 왕복 합계와 견줘, 금액이 다른 달과 아직 미정인 달을 찾습니다. ‘원가표에 반영’을 누른 달만 유택이 기준 금액으로 바뀝니다(한 달씩, 또는 한 번에).", href: "/cms/fuel-surcharges" },
     ],
   },
   {

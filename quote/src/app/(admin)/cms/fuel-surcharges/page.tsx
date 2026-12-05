@@ -2,8 +2,9 @@ import { Fragment } from "react";
 import Link from "next/link";
 import PageHead from "@/components/PageHead";
 import CmsRowActions from "@/components/CmsRowActions";
+import TaxApplyButton from "@/components/TaxApplyButton";
 import { carrierNames, listSurcharges } from "@/lib/surcharges/service";
-import { BASIS_LABEL, checkProducts, PHASE_CHIP, PHASE_LABEL, phaseOf, routeKey, routeText, roundTripKrw, TAX_CHECK_CHIP, TAX_CHECK_LABEL, type Surcharge } from "@/lib/surcharges/labels";
+import { BASIS_LABEL, checkProducts, PHASE_CHIP, PHASE_LABEL, phaseOf, routeKey, routeText, roundTripKrw, TAX_CHECK_CHIP, TAX_CHECK_LABEL, type Surcharge, type TaxCheck } from "@/lib/surcharges/labels";
 import { products } from "@/lib/products/service";
 import { hrefOf, isDay, monthLabel, oneOf, str } from "@/lib/period";
 import { todayKst } from "@/lib/crawler/airseoul";
@@ -14,7 +15,8 @@ const ID = "fuel-surcharges";
 
 /**
  * 부가정보 › 유류할증료: 항공사 · 노선별로 적용 기간과 금액을 모아 보고, 원가표의 월별 유택과 맞춰 본다.
- * 등록 · 수정 · 삭제는 CMS 공통 화면(`/cms/fuel-surcharges/<id>`)이 하고, 이 화면은 목록만 대신한다(원가표는 읽기만).
+ * 등록 · 수정 · 삭제는 CMS 공통 화면(`/cms/fuel-surcharges/<id>`)이 하고, 이 화면은 목록만 대신한다.
+ * 원가표는 읽기만 하고, 사람이 ‘원가표에 반영’을 누른 달만 `/api/surcharges/apply` 가 바꾼다.
  */
 export default async function FuelSurchargePage({ searchParams }: PageProps<"/cms/fuel-surcharges">) {
   const sp = await searchParams;
@@ -44,13 +46,17 @@ export default async function FuelSurchargePage({ searchParams }: PageProps<"/cm
   const count = (st: string) => checks.filter((c) => c.state === st).length;
   const shown = checks.filter((c) => check === "all" || c.state !== "none").sort((a, b) => Number(b.state === "diff") - Number(a.state === "diff") || a.productName.localeCompare(b.productName, "ko") || a.month.localeCompare(b.month));
   const noRef = count("none");
+  // ‘원가표에 반영’: 금액이 다르거나 원가표가 미정인 달만. 화면에서 본 값(from · expect)을 함께 보내 그사이 바뀐 줄은 서버가 건너뛴다
+  const itemOf = (c: TaxCheck) => ({ productId: c.productId, month: c.month, from: c.sheetTax, expect: c.refKrw ?? 0 });
+  const change = (c: TaxCheck) => `${typeof c.sheetTax === "number" ? krw(c.sheetTax) : c.sheetTax} → ${krw(c.refKrw)}`;
+  const todo = checks.filter((c) => c.applicable);
 
   return (
     <>
       <PageHead
         crumb="부가정보"
         title="유류할증료"
-        desc={<>항공사가 알려 준 유류할증료와 택스를 노선 · 적용 기간별로 적어 두는 기준 자료입니다. 금액은 1인 기준이고, 편도로 적은 줄은 두 배로 <b>왕복 합계</b>를 냅니다 — 원가표의 월별 <b>유택</b>(유류할증 + 택스)과 같은 기준입니다. 원가표 계산이 이 자료를 읽어 가지는 않으니, 아래 ‘원가표의 유택과 맞춰 보기’에서 다른 달을 찾아 원가표 설정에서 고치세요.</>}
+        desc={<>항공사가 알려 준 유류할증료와 택스를 노선 · 적용 기간별로 적어 두는 기준 자료입니다. 금액은 1인 기준이고, 편도로 적은 줄은 두 배로 <b>왕복 합계</b>를 냅니다 — 원가표의 월별 <b>유택</b>(유류할증 + 택스)과 같은 기준입니다. 원가표 계산이 이 자료를 스스로 읽어 가지는 않습니다. 아래 ‘원가표의 유택과 맞춰 보기’에서 금액이 다른 달을 찾아 <b>원가표에 반영</b>을 누르면 그 달 유택이 기준 금액으로 바뀝니다.</>}
         stats={[
           { label: "등록", value: `${all.length}줄 · 노선 ${new Set(all.map(routeKey)).size}개` },
           { label: day === today ? "오늘 적용 중" : `${day} 적용 중`, value: `${all.filter((s) => phase(s) === "now").length}줄` },
@@ -115,13 +121,15 @@ export default async function FuelSurchargePage({ searchParams }: PageProps<"/cm
         <div className="admin-card__head">
           <div>
             <h2 className="text-base font-bold text-[var(--admin-text-strong)]">원가표의 유택과 맞춰 보기</h2>
-            <p className="mt-1 text-xs text-[var(--admin-text-muted)]">항공 포함 원가표에 적힌 {monthLabel(today.slice(0, 7))}부터의 월별 유택을, 같은 항공사 · 노선의 그 달 1일 기준 금액(왕복 합계)과 견줍니다. 원가표는 고치지 않습니다.</p>
+            <p className="mt-1 text-xs text-[var(--admin-text-muted)]">항공 포함 원가표에 적힌 {monthLabel(today.slice(0, 7))}부터의 월별 유택을, 같은 항공사 · 노선의 그 달 1일 기준 금액(왕복 합계)과 견줍니다. ‘원가표에 반영’을 누른 달만 원가표의 유택이 기준 금액으로 바뀝니다.</p>
           </div>
-          <span className="text-xs text-[var(--admin-text-muted)]">다름 {count("diff")} · 원가표 미정 {count("undecided")} · 같음 {count("same")}{noRef ? <> · 기준 없음 {noRef} <Link href={hrefOf(`/cms/${ID}`, { ...query, check: check === "all" ? undefined : "all" })} scroll={false} className="underline">{check === "all" ? "접기" : "모두 보기"}</Link></> : null}</span>
+          <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-[var(--admin-text-muted)]"><span>다름 {count("diff")} · 원가표 미정 {count("undecided")} · 같음 {count("same")}{noRef ? <> · 기준 없음 {noRef} <Link href={hrefOf(`/cms/${ID}`, { ...query, check: check === "all" ? undefined : "all" })} scroll={false} className="underline">{check === "all" ? "접기" : "모두 보기"}</Link></> : null}</span>
+            {checks.length > 0 && <TaxApplyButton primary min={2} items={todo.map(itemOf)} label={`다름 · 미정 ${todo.length}건 모두 반영`} confirmText={`원가표 ${new Set(todo.map((c) => c.productId)).size}장의 유택 ${todo.length}건을 기준 금액으로 바꿉니다.\n${todo.slice(0, 8).map((c) => `· ${c.productName} ${monthLabel(c.month)}: ${change(c)}`).join("\n")}${todo.length > 8 ? `\n· 그 밖에 ${todo.length - 8}건` : ""}`} />}
+          </span>
         </div>
         <div className="admin-card__body admin-card__body--flush overflow-x-auto">
-          <table className="admin-table min-w-[900px]">
-            <thead><tr><th>원가표</th><th>항공사 · 노선</th><th>달</th><th className="num">원가표 유택</th><th className="num">기준 왕복 합계</th><th className="num">차이</th><th>맞춰 본 결과</th></tr></thead>
+          <table className="admin-table min-w-[1040px]">
+            <thead><tr><th>원가표</th><th>항공사 · 노선</th><th>달</th><th className="num">원가표 유택</th><th className="num">기준 왕복 합계</th><th className="num">차이</th><th>맞춰 본 결과</th><th className="num">반영</th></tr></thead>
             <tbody>
               {shown.map((c) => (
                 <tr key={`${c.productId}|${c.month}`}>
@@ -132,9 +140,10 @@ export default async function FuelSurchargePage({ searchParams }: PageProps<"/cm
                   <td className="num">{c.ref && c.refKrw != null ? <Link href={`/cms/${ID}/${encodeURIComponent(c.ref.id)}`} className="hover:text-[var(--admin-primary)] hover:underline" title={`${c.ref.start || "처음부터"} ~ ${c.ref.end || "계속"} 적용`}>{krw(c.refKrw)}</Link> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
                   <td className="num whitespace-nowrap">{c.diff ? <b className="text-[var(--admin-danger)]">{c.diff > 0 ? "+" : "−"}{krw(Math.abs(c.diff))}</b> : c.diff === 0 ? "0" : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
                   <td className="whitespace-nowrap"><span className={TAX_CHECK_CHIP[c.state]}>{TAX_CHECK_LABEL[c.state]}</span></td>
+                  <td className="num whitespace-nowrap">{c.applicable ? <TaxApplyButton key={`${c.sheetTax}|${c.refKrw}`} items={[itemOf(c)]} label="원가표에 반영" confirmText={`${c.productName}\n${monthLabel(c.month)} 유택을 ${change(c)} 으로 바꿉니다.`} /> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
                 </tr>
               ))}
-              {!shown.length && <tr><td colSpan={7} className="py-10 text-center text-[var(--admin-text-muted)]">{!checks.length ? "이번 달부터의 유택이 적힌 항공 포함 원가표가 없습니다." : !all.length ? `유류할증료를 넣으면 원가표 ${new Set(checks.map((c) => c.productId)).size}장의 월별 유택과 맞춰 봅니다.` : "기준 자료와 맞는 항공사 · 노선의 원가표가 없습니다. ‘모두 보기’로 기준이 없는 원가표를 확인하세요."}</td></tr>}
+              {!shown.length && <tr><td colSpan={8} className="py-10 text-center text-[var(--admin-text-muted)]">{!checks.length ? "이번 달부터의 유택이 적힌 항공 포함 원가표가 없습니다." : !all.length ? `유류할증료를 넣으면 원가표 ${new Set(checks.map((c) => c.productId)).size}장의 월별 유택과 맞춰 봅니다.` : "기준 자료와 맞는 항공사 · 노선의 원가표가 없습니다. ‘모두 보기’로 기준이 없는 원가표를 확인하세요."}</td></tr>}
             </tbody>
           </table>
         </div>

@@ -378,7 +378,7 @@ export default async function GuidePage() {
               <tr><td className="whitespace-nowrap"><Go href="/cms/staff-notices">사내 공지</Go></td><td>‘게시’ 상태인 공지가 대시보드 첫 화면에 나옵니다. 고객에게 보이는 공지(사이트관리 › 공지사항)와는 별개입니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/cms/message-templates">안내 문구 템플릿</Go></td><td>예약·입금·출발 안내처럼 자주 보내는 문구를 모아 두고 복사해 씁니다. 이 화면에서 문자를 보내지는 않습니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/cms/carriers">교통편</Go></td><td>항공사·열차·버스·선박 같은 운송편과 그 코드입니다. 항공사 코드를 원가표의 항공사 코드(예: 7C)와 같게 적으면 유류할증료 화면에 이름으로 나옵니다. 처음부터 들어 있는 항공사는 지울 수 없으니 쓰지 않으면 ‘미사용’으로 바꿉니다.</td></tr>
-              <tr><td className="whitespace-nowrap"><Go href="/cms/fuel-surcharges">유류할증료</Go></td><td>항공사가 알려 준 유류할증료와 택스를 노선 · 적용 기간별로 적어 둡니다(1인 기준, 편도로 적으면 두 배로 왕복 합계를 냅니다). 기준일을 바꿔 그날 적용되는 금액을 보고, 아래 <b>원가표의 유택과 맞춰 보기</b>에서 금액이 다른 달을 찾습니다. <b>원가표 계산이 이 자료를 읽어 가지는 않으니</b>, 다른 달은 원가표 설정의 월별 유택에서 직접 고칩니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/fuel-surcharges">유류할증료</Go></td><td>항공사가 알려 준 유류할증료와 택스를 노선 · 적용 기간별로 적어 둡니다(1인 기준, 편도로 적으면 두 배로 왕복 합계를 냅니다). 기준일을 바꿔 그날 적용되는 금액을 보고, 아래 <b>원가표의 유택과 맞춰 보기</b>에서 금액이 다른 달을 찾습니다. 그 줄의 <b>원가표에 반영</b>을 누르면 그 달 유택이 기준 금액으로 바뀌고(여러 달은 ‘모두 반영’), 그룹 원가와 판매가도 함께 바뀝니다. 누르지 않은 달은 그대로이고, 되돌리려면 원가표 설정의 월별 유택에서 직접 고칩니다. 원가표에 그 달 유택 칸이 없거나 ‘운항없음’처럼 적혀 있으면 바꾸지 않습니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/logs/logins">로그인 이력</Go></td><td>누가 언제 어디서 로그인했는지, 실패한 시도는 무엇인지 봅니다.</td></tr>
             </tbody>
           </table>
