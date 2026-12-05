@@ -257,7 +257,7 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "브랜드 · 상담 채널", fields: [t("sgl_brand_name", "브랜드명", { help: "비우면 SGL" }), t("sgl_tel", "고객센터 전화", { help: "비우면 1544-7567" }), t("sgl_hours", "상담 시간", { help: "비우면 평일 09:00~18:00" }), t("sgl_kakao_url", "카카오톡 채널 주소", { help: "https://pf.kakao.com/… 넣으면 상담 버튼이 생깁니다" }), t("sgl_instagram_url", "인스타그램 주소")] },
     { title: "가격 노출", fields: [sel("sgl_price_mode", "판매가 기준", [["direct_first", "원가표의 실제 판매가 우선, 없으면 마진 판매가"], ["direct_only", "실제 판매가를 적은 날짜만 가격 공개"]]), n("sgl_price_margin", "마진 판매가에 쓸 마진(%)", { help: "비우면 원가표 마진 중 가장 높은 값" }), sel("sgl_price_round", "올림 단위(원)", [["1000", "1,000원"], ["10000", "10,000원"], ["100", "100원"]])] },
     { title: "예약 조건", fields: [n("sgl_min_people", "최소 인원", { help: "비우면 2명" }), n("sgl_max_people", "온라인 예약 최대 인원", { help: "비우면 8명 · 넘으면 상담으로 안내" }), n("sgl_booking_lead_days", "온라인 예약 마감(출발 며칠 전)", { help: "비우면 7일 · 그보다 임박한 출발일은 상담으로 안내" })] },
-    { title: "사업자 정보(화면 아래)", fields: [t("sgl_company", "상호", { help: "비우면 에이지엘 주식회사" }), t("sgl_ceo", "대표자"), t("sgl_biz_no", "사업자등록번호"), t("sgl_tour_license", "관광사업 등록번호"), t("sgl_address", "주소", { full: true })] },
+    { title: "사업자 정보(화면 아래)", fields: [t("sgl_company", "상호", { help: "비우면 주식회사 에스지엘" }), t("sgl_ceo", "대표자"), t("sgl_biz_no", "사업자등록번호"), t("sgl_tour_license", "관광사업 등록번호"), t("sgl_address", "주소", { full: true })] },
   ] },
   { id: "api", label: "API 설정", sections: [
     { title: "운영 모드", fields: [sel("api_mode", "API 모드", [["test", "테스트"], ["live", "운영"]])] },

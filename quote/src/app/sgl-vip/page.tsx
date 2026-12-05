@@ -154,7 +154,7 @@ export default async function SglVipPage() {
       <footer className="vip-footer">
         <div className="vip-wrap">
           <SglLogo className="vip-footer__logo" />
-          <p><span>에이지엘 주식회사</span> · <span>대표 방윤식</span> · <span>사업자등록번호 659-86-02339</span> · <span>관광사업 등록번호 2020-제주광역-2331</span></p>
+          <p><span>주식회사 에스지엘</span> · <span>대표 방윤식</span> · <span>사업자등록번호 659-86-02339</span> · <span>관광사업 등록번호 2020-제주광역-2331</span></p>
           <p>제주특별자치도 제주시 전농로 119, 909호 · <span>고객센터 <a href={`tel:${VIP_SUPPORT_TEL}`}>{VIP_SUPPORT_TEL}</a> (09:00~18:00)</span></p>
           <p>© SGL. All rights reserved.</p>
         </div>

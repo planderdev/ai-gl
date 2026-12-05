@@ -9,7 +9,7 @@ export const SGL_DEFAULTS = {
   brand: "SGL",
   tel: "1544-7567",
   hours: "평일 09:00~18:00",
-  company: "에이지엘 주식회사",
+  company: "주식회사 에스지엘",
   ceo: "방윤식",
   bizNo: "659-86-02339",
   license: "2020-제주광역-2331",
