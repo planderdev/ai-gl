@@ -89,7 +89,7 @@ export const COLLECTIONS: CollectionDef[] = [
   },
   {
     id: "bookings", label: "예약 목록", singular: "예약", titleField: "customer_name", searchFields: ["id", "customer_name", "customer_phone", "product_title"], statusField: "status", statusOptions: BOOKING_STATUS,
-    desc: "고객 사이트(/sgl)에서 접수된 예약과 관리자가 직접 등록한 예약입니다. 무통장 입금을 확인하면 결제 상태를 '결제완료'로, 골프장·숙소 예약(항공 포함 상품은 항공까지)이 끝나면 상태를 '예약확정'으로 바꾸세요. 고객의 예약 조회 화면에 바로 반영됩니다.",
+    desc: "고객 사이트(/sgl)에서 접수된 예약과 관리자가 직접 등록한 예약입니다. 무통장 입금을 확인하면 결제 상태를 '결제완료'로, 골프장·숙소 예약(항공 포함 상품은 항공까지)이 끝나면 상태를 '예약확정'으로 바꾸세요. 고객의 예약 조회 화면에 바로 반영됩니다. '예약확정'으로 저장하면 예약자가 고객 목록에 자동으로 들어갑니다(연락처가 있는 예약만, 같은 연락처의 고객이 있으면 예약 수·누적 결제·최근 예약만 맞춥니다).",
     columns: [{ key: "id", label: "예약번호", width: "150px" }, { key: "customer_name", label: "고객" }, { key: "product_title", label: "상품" }, { key: "date", label: "출발일", type: "date" }, { key: "people", label: "인원", type: "number" }, { key: "total_price", label: "금액", type: "money" }, { key: "payment_method", label: "결제 수단" }, { key: "payment_status", label: "결제", type: "status" }, { key: "status", label: "상태", type: "status" }, { key: "created_at", label: "접수", type: "date" }],
     defaults: { status: "pending", payment_method: "card", payment_status: "pending", people: 1, refund_status: "none", status_logs: [] }, sortBy: { key: "created_at", dir: "desc" }, source: "admin/data/bookings.json",
     perRecord: true, legacySingle: true, exportable: true,
@@ -116,6 +116,7 @@ export const COLLECTIONS: CollectionDef[] = [
   },
   {
     id: "customers", label: "고객 목록", singular: "고객", titleField: "name", searchFields: ["name", "phone", "email", "region"], statusField: "status", statusOptions: [["active", "활성"], ["inactive", "휴면"], ["lead", "리드"]],
+    desc: "고객의 연락처·등급·수신 동의·메모를 관리합니다. 예약을 '예약확정'으로 저장하면 그 예약자가 자동으로 들어오고(연락처 기준), 이미 있는 고객은 예약 수·누적 결제·최근 예약만 맞춥니다. 지난 예약을 한꺼번에 넣으려면 고객 분석의 '예약에서 고객 불러오기'를 누르세요.",
     columns: [{ key: "name", label: "고객" }, { key: "grade", label: "등급" }, { key: "segment", label: "세그먼트" }, { key: "region", label: "지역" }, { key: "booking_count", label: "예약 수", type: "number" }, { key: "total_amount", label: "누적 결제", type: "money" }, { key: "last_booking_date", label: "최근 예약", type: "date" }, { key: "marketing", label: "마케팅", type: "boolean" }, { key: "status", label: "상태", type: "status" }],
     defaults: { status: "active", grade: "normal", segment: "new", marketing: false, booking_count: 0, cancel_count: 0, total_amount: 0, avg_amount: 0, tags: [], preferred_destinations: [], recent_bookings: [] }, sortBy: { key: "last_booking_date", dir: "desc" }, source: "admin/data/customers.json",
     sections: [

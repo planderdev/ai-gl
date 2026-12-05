@@ -428,14 +428,25 @@ export interface BankDeposit {
   updatedAt: string;
 }
 
-/** 라운딩 한 건(예약 × 날짜 × 골프장)에 담당자가 적어 두는 티오프·메모 */
+/**
+ * 라운딩 · 숙박 한 줄의 수배 상태: 미수배(none) → 수배 요청(requested) → 수배 확정(confirmed). 어느 단계로든 되돌릴 수 있다.
+ * 골프장 · 호텔에 예약을 넣었는가를 적는 값이고, 예약 상태(결제대기 · 예약확정)와는 다르다.
+ */
+export type ArrangeStatus = "none" | "requested" | "confirmed";
+
+/** 라운딩 한 건(예약 × 날짜 × 골프장)에 담당자가 적어 두는 티오프·메모·수배 상태 */
 export interface RoundNote {
   id: string; // `${tripKey}|${date}|${courseId}`
   teeOff?: string; // 08:12
   memo?: string;
-  updatedBy?: string;
+  arrangeStatus?: ArrangeStatus; // 없으면 미수배(none) — 미수배는 저장하지 않는다
+  arrangeDate?: string; // 수배 상태를 바꾼 날(한국시간 YYYY-MM-DD)
+  updatedBy?: string; // 티오프·메모를 마지막으로 고친 사람(수배 상태만 바꾼 저장은 적지 않는다)
   updatedAt: string;
 }
+
+/** 숙박 한 건(예약 × 체크인 × 호텔)에 담당자가 적어 두는 메모(호텔 예약번호 · 객실 타입 등)·수배 상태 */
+export type StayNote = Omit<RoundNote, "teeOff">; // id = `${tripKey}|${체크인}|${hotelId}`
 
 /** 로그인 기록 한 줄 */
 export interface LoginLog {

@@ -1,3 +1,4 @@
+import type { ArrangeStatus } from "@/types";
 import { weekdayLabel } from "@/lib/pricing/date";
 
 /** 예약 문서의 종류·주소·날짜 표기. 클라이언트 컴포넌트(정산 상세)에서도 쓰므로 저장소를 읽는 모듈을 가져오지 않는다 */
@@ -18,3 +19,14 @@ export const DETAIL_TABS = ["sale", "party", "money", "costs", "arrange", "log"]
 export type DetailTab = (typeof DETAIL_TABS)[number];
 export const DETAIL_TAB_LABEL: Record<DetailTab, string> = { sale: "판매요금", party: "예약 일행", money: "입금 · 환불", costs: "지급 항목", arrange: "라운딩 · 숙박", log: "변경 이력" };
 export const REFUND_LABEL = { none: "없음", requested: "환불 요청", done: "환불 완료" } as const;
+
+/** 라운딩 · 숙박의 수배 상태(골프장 · 호텔에 예약을 넣었는가). 예약 상태(결제대기 · 예약확정)와는 다른 값이다 */
+export const ARRANGE_STATUSES: ArrangeStatus[] = ["none", "requested", "confirmed"];
+export const ARRANGE_LABEL: Record<ArrangeStatus, string> = { none: "미수배", requested: "수배 요청", confirmed: "수배 확정" };
+export const ARRANGE_CHIP: Record<ArrangeStatus, string> = { none: "admin-chip admin-chip--gray", requested: "admin-chip admin-chip--warning", confirmed: "admin-chip admin-chip--success" };
+/** 저장된 기록의 수배 상태. 기록이 없거나 상태를 적기 전에 저장된 기록은 미수배로 읽는다 */
+export const arrangeOf = (note?: { arrangeStatus?: string } | null): ArrangeStatus => (note?.arrangeStatus === "requested" || note?.arrangeStatus === "confirmed" ? note.arrangeStatus : "none");
+/** 수배 상태를 바꾼 날 표기: "요청 12/6" · "확정 12/8". 미수배이거나 날짜가 없으면 빈 글 */
+export const arrangeDayLabel = (status: ArrangeStatus, day?: string) => (status !== "none" && day && DAY.test(day) ? `${status === "requested" ? "요청" : "확정"} ${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}` : "");
+/** 상태별 건수(화면 위쪽 요약) */
+export const arrangeCounts = (list: ArrangeStatus[]): Record<ArrangeStatus, number> => { const c = { none: 0, requested: 0, confirmed: 0 }; for (const s of list) c[s]++; return c; };

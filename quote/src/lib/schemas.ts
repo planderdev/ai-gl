@@ -253,8 +253,12 @@ export const settlementPaySchema = z.object({
 });
 export const settlementStageSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500), action: z.enum(["confirm", "unconfirm", "close", "reopen"]) });
 
-/** 라운딩 현황의 티오프·메모 */
-export const roundNoteSchema = z.object({ id: z.string().min(3).max(300), teeOff: z.union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM"), z.literal("")]).optional(), memo: z.string().max(300).optional() });
+/** 라운딩 · 숙박 현황의 수배 상태(미수배 · 수배 요청 · 수배 확정) */
+const arrangeStatus = z.enum(["none", "requested", "confirmed"]);
+/** 라운딩 현황의 티오프·메모·수배 상태. 보낸 칸만 바꾼다(기본값을 두지 않는다) */
+export const roundNoteSchema = z.object({ id: z.string().min(3).max(300), teeOff: z.union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM"), z.literal("")]).optional(), memo: z.string().max(300).optional(), arrangeStatus: arrangeStatus.optional() });
+/** 숙박 현황의 메모·수배 상태. 보낸 칸만 바꾼다 */
+export const stayNoteSchema = z.object({ id: z.string().min(3).max(300), memo: z.string().max(300).optional(), arrangeStatus: arrangeStatus.optional() });
 
 /** 지출결의서. 수정(PATCH)에 기본값이 끼어들지 않도록 .default() 를 두지 않는다 */
 const voucherBase = z.object({
