@@ -305,7 +305,7 @@ export default async function GuidePage() {
           <table className="admin-table">
             <thead><tr><th>화면</th><th>보는 것</th></tr></thead>
             <tbody>
-              <tr><td className="whitespace-nowrap"><Go href="/bookings/status">예약 현황</Go></td><td>출발일이나 예약일 기간으로 예약을 모아 인원·판매금액·입금·미수를 봅니다. 출발이 가까운 순으로 나오고, 맨 아래에 합계가 붙습니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/bookings/status">예약 현황</Go></td><td>출발일이나 예약일 기간으로 예약을 모아 인원·판매금액·입금·미수를 봅니다. 출발이 가까운 순으로 나오고, 맨 아래에 합계가 붙습니다. <b>줄을 누르면</b> 표 아래에 그 예약의 상세가 탭으로 열립니다: 판매요금 · 예약 일행 · 입금/환불 · 지급 항목 · 라운딩/숙박 · 변경 이력. 다른 줄을 누르면 보던 탭 그대로 그 예약으로 바뀌고, 고치는 일은 위쪽의 ‘예약 상세 · 정산 상세’에서 합니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/bookings/rounds">라운딩 · 숙박 현황</Go></td><td>원가표의 일정으로 날짜별 골프장(홀 수·플레이 방식)과 호텔(체크인~체크아웃)을 뽑습니다. 티오프 시간과 메모는 칸에 바로 적으면 저장됩니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/bookings/performance">실적 현황</Go></td><td>예약일·출발일·취소일 기준으로 월별·지역별·접수 경로별·상품별 건수와 금액을 봅니다.</td></tr>
             </tbody>

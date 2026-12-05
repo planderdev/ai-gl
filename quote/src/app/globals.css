@@ -92,6 +92,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .admin-table tbody td { padding: var(--space-12) var(--space-14); border-bottom: 1px solid var(--admin-border-soft); vertical-align: middle; font-size: var(--font-size-14); }
 .admin-table tbody tr:hover td { background: var(--admin-table-row-hover-bg); }
 .admin-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* 고른 줄(예약 현황의 하단 상세) */
+.admin-table tbody tr[data-selected="true"] td { background: var(--admin-primary-soft); }
+.admin-table tbody tr[data-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--admin-primary); }
 .th { position: sticky; top: 0; z-index: 10; white-space: pre-line; border-bottom: 1px solid var(--admin-border); background: var(--admin-surface-muted); padding: var(--space-8) var(--space-8); text-align: center; font-size: var(--font-size-11); font-weight: var(--font-weight-bold); line-height: 1.25; color: var(--admin-text-muted); }
 .td { white-space: nowrap; border-bottom: 1px solid var(--admin-border-soft); padding: var(--space-4) var(--space-8); text-align: right; font-size: var(--font-size-12); font-variant-numeric: tabular-nums; }
 .cell-input { width: 5rem; border-radius: var(--radius-8); border: 1px solid transparent; background: transparent; padding: 2px var(--space-4); text-align: right; font-size: var(--font-size-12); font-variant-numeric: tabular-nums; font: inherit; }
