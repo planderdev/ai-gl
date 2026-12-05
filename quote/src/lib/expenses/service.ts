@@ -4,7 +4,7 @@ import { CATEGORY_LABEL, lineForeign, lineKrw } from "@/lib/settlements/calc";
 import { listSettlements, payLines } from "@/lib/settlements/service";
 import { listPartners } from "@/lib/partners/service";
 import { assertCan, type Actor, type Permission } from "@/lib/auth/roles";
-import { closedLinksOf, closedLockMessage, VOUCHER_STATUS_LABEL } from "./labels";
+import { closedLinksOf, closedLockMessage, lineKey, voucherCodeByLine, VOUCHER_STATUS_LABEL } from "./labels";
 export * from "./labels";
 
 /**
@@ -13,9 +13,12 @@ export * from "./labels";
  * 결재완료·지급처리·지급취소는 관리자만 한다(setVoucherStatus 가 역할을 검사한다).
  * 지급 내역에서 고른 줄로 만든 결의서는 정산 줄과 묶여, 지급완료로 넘기면 그 줄도 지급완료가 된다.
  * 마감된 정산은 줄을 바꿀 수 없으므로, 그런 정산에 묶인 결의서는 지급처리·지급취소·삭제를 하지 않는다(결의서와 정산 줄이 서로 어긋나지 않게).
+ * 묶인 줄의 지급 상태는 여기서만 바꾼다: `payLines` 는 결의서에 묶인 줄을 건너뛰므로, 이 파일의 호출만 `FROM_VOUCHER` 를 넘겨 그 줄을 바꾼다.
  */
 const store = () => collection<ExpenseVoucher>("expense-vouchers");
 export class ExpenseError extends Error {}
+/** 결의서 쪽에서 묶인 정산 줄을 바꾸는 호출임을 `payLines` 에 알린다 */
+const FROM_VOUCHER = { fromVoucher: true } as const;
 
 /** 마감된 정산: id → 정산번호 */
 const closedSettlements = async () => new Map((await listSettlements()).filter((s) => s.closed).map((s) => [s.id, s.code] as const));
@@ -65,7 +68,7 @@ export async function removeVoucher(id: string) {
     if (lock.length) throw new ExpenseError(closedLockMessage(lock.map((x) => closed.get(x)!)));
   }
   await store().remove(id);
-  if (cur.links?.length) await payLines(cur.links, { payStatus: "unpaid" }); // 지급요청으로 올려 둔 줄을 되돌린다
+  if (cur.links?.length) await payLines(cur.links, { payStatus: "unpaid" }, FROM_VOUCHER); // 지급요청으로 올려 둔 줄을 되돌린다
   return true;
 }
 
@@ -112,7 +115,7 @@ export async function setVoucherStatus(ids: string[], action: VoucherAction, act
   let lines = 0, lineSkipped = 0;
   if (touchesLines) {
     const refs = changed.flatMap((v) => v.links ?? []);
-    if (refs.length) { const r = await payLines(refs, { payStatus: action === "pay" ? "paid" : "requested", date: day }); lines = r.updated; lineSkipped = r.skipped; }
+    if (refs.length) { const r = await payLines(refs, { payStatus: action === "pay" ? "paid" : "requested", date: day }, FROM_VOUCHER); lines = r.updated; lineSkipped = r.skipped; }
   }
   return { updated: changed.length, skipped, lines, lineSkipped, locked: lockedCodes.length, ...(lockedReason ? { lockedCodes, lockedReason } : {}) };
 }
@@ -126,13 +129,13 @@ const bankInfoByPartner = async () => new Map((await listPartners()).filter((p) 
  */
 export async function createVouchersFromLines(refs: { settlementId: string; lineId: string }[], writer: string, date: string) {
   const [all, settlements, banks] = await Promise.all([store().list(), listSettlements(), bankInfoByPartner()]);
-  const linked = new Set(all.flatMap((v) => (v.links ?? []).map((l) => `${l.settlementId}:${l.lineId}`)));
+  const linked = voucherCodeByLine(all);
   const byId = new Map(settlements.map((s) => [s.id, s] as [string, Settlement]));
   const groups = new Map<string, { payee: string; currency: "KRW" | "JPY"; krw: number; foreign: number; links: { settlementId: string; lineId: string }[]; codes: Set<string>; cats: Set<string> }>();
   let skipped = 0;
   for (const ref of refs) {
     const s = byId.get(ref.settlementId), l = s?.lines.find((x) => x.id === ref.lineId);
-    if (!s || !l || s.closed || l.category === "income" || l.payStatus === "paid" || linked.has(`${ref.settlementId}:${ref.lineId}`)) { skipped++; continue; }
+    if (!s || !l || s.closed || l.category === "income" || l.payStatus === "paid" || linked.has(lineKey(ref))) { skipped++; continue; }
     const payee = l.supplier.trim() || "(거래처 미지정)", key = `${payee}|${l.currency}`;
     const g = groups.get(key) ?? { payee, currency: l.currency, krw: 0, foreign: 0, links: [], codes: new Set<string>(), cats: new Set<string>() };
     g.krw += lineKrw(l); g.foreign += lineForeign(l); g.links.push(ref); g.codes.add(s.code); g.cats.add(CATEGORY_LABEL[l.category]);
@@ -148,6 +151,6 @@ export async function createVouchersFromLines(refs: { settlementId: string; line
       writer, createdAt: now, updatedAt: now,
     } as ExpenseVoucher);
   });
-  if (created.length) { await store().upsertMany(created); await payLines(created.flatMap((v) => v.links ?? []), { payStatus: "requested", date }); }
+  if (created.length) { await store().upsertMany(created); await payLines(created.flatMap((v) => v.links ?? []), { payStatus: "requested", date }, FROM_VOUCHER); }
   return { created: created.length, lines: created.reduce((a, v) => a + (v.links?.length ?? 0), 0), skipped, codes: created.map((v) => v.code) };
 }

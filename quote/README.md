@@ -87,6 +87,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - **원가 가져오기** `linesFromCost`(`calc.ts`, 순수 함수): `computeRow` 결과에서 호텔은 이어 묵는 호텔별, 골프는 라운드별, 차량·기타 원가는 항목별, 항공은 인디비 운임으로 줄을 만든다(1인 단가 × 인원). 줄 합계 ÷ 인원 = 원가표의 그 날짜 원가합. 원가표에서 합계를 직접 고친 날은 한 줄로 묶는다. 운임이 미정·마감이면 항공비 0원 + 비고.
 - 수익 = 판매금액 + 기타수익 − 총경비. 미수금 = 판매금액 − 입금 합계.
 - 단계: 정산중(전부 수정) → **정산확정**(금액·거래처 잠금, 입금·지급 정보·담당자·메모만) → **정산마감**(전부 잠금, 마감취소만). 규칙 위반은 409. 확정·확정취소·마감·마감취소와 확정된 정산의 삭제는 관리자만 한다(아니면 403, 아래 “계정 역할 · 권한”).
+- **지급 처리** `payLines`(`service.ts`): 지급 내역에서 고른 줄을 지급요청·지급완료·미지급으로 바꾼다. 마감된 정산의 줄은 건너뛴다(`skipped`). **지출결의서에 묶인 줄은 결의서로만 지급 상태를 바꾼다** — 여기서는 건너뛰고 `linked`(줄 수) · `linkedCodes`(결의번호) · `linkedReason`(이유 문구)으로 알려 주며, 묶인 줄뿐이라 한 줄도 바꾸지 못했으면 409 + 이유(“지출결의서(V-…)에 묶인 줄입니다. 지급 상태는 회계관리 › 지출결의서에서 바꾸세요…”). 화면(`/settlements/payables`)은 같은 계산(`expenses/labels.ts` 의 `voucherCodeByLine`)으로 묶인 줄의 선택 칸을 잠그고 결의번호를 보여 준다. 화면을 연 뒤에 묶인 줄을 보내 거절되면 이유를 보여 주고 목록을 새로 읽는다.
 - 결제된 고객 사이트 예약(`cms-bookings` 의 결제완료·예약확정 중 `source: sgl-web` 이거나 원가표와 이어진 것)은 정산 목록을 읽을 때 `syncPaidBookings` 가 정산으로 만든다. 예약관리에 손으로 넣은 예약은 정산 등록에서 직접 만든다. 예약 결제 금액은 입금 내역의 `rc_bk_<예약번호>` 한 줄로 맞추고, 관리자가 넣은 입금 줄은 건드리지 않는다.
 - 화면: `/settlements`(정산 현황 — 조건·일괄 확정/마감·등록), `/settlements/[id]`(정산 상세 — 탭별 항목·입금·단계), `/settlements/payables`(지급 내역 — 거래처별·일괄 지급 처리), `/settlements/report`(수익 현황 — 출발 월·지역·상품별).
 - API (세션 또는 `x-api-key`)
@@ -98,7 +99,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | GET · PATCH · DELETE | `/api/settlements/[id]` | 한 건. PATCH 는 보낸 칸만(`lines` · `receipts` 는 통째로), `confirmed` · `closed` 로 단계 변경 |
 | POST | `/api/settlements/[id]/reload-cost` | 원가표에서 다시 가져오기(정산중만) |
 | POST | `/api/settlements/stage` | `{ ids, action: confirm \| unconfirm \| close \| reopen }` 일괄 단계 변경 |
-| POST | `/api/settlements/pay` | `{ lines: [{ settlementId, lineId }], payStatus, date? }` 일괄 지급 처리 |
+| POST | `/api/settlements/pay` | `{ lines: [{ settlementId, lineId }], payStatus, date? }` 일괄 지급 처리 → `{ updated, skipped, linked, linkedCodes?, linkedReason? }`. 마감된 정산의 줄(`skipped`)과 지출결의서에 묶인 줄(`linked`)은 건너뛰고, 묶인 줄뿐이라 바꾼 줄이 없으면 409 |
 | GET | `/api/settlements/[id]/export` · `/api/settlements/export[?month=YYYY-MM]` | 정산서(한 건) / 정산 현황 · 지급 내역 · 월별 수익 엑셀 |
 
 ## 업무 조회 · 회계 · 기준정보 (2026-12-05)
@@ -148,6 +149,8 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 금액·거래처는 작성 단계에서만 고친다. 그 뒤에는 지급 계좌·지급 예정일·메모만(위반은 409). 작성 단계의 결의서만 지울 수 있다.
 - **지급 내역 → 결의서**: `createVouchersFromLines` 가 고른 정산 줄을 거래처·화폐별로 한 장씩 묶고(`links`), 그 줄을 지급요청으로 올린다. 이미 묶인 줄·지급완료 줄·마감된 정산의 줄은 건너뛴다. 지급 계좌는 기준정보 › 거래처에서 이름이 같은 거래처의 계좌를 가져온다.
 - 지급완료로 넘기면 묶인 정산 줄도 `payLines` 로 지급완료(그 지급일)가 되고, 지급취소하면 지급요청으로 돌아간다. 묶인 결의서를 지우면 줄은 미지급으로 돌아간다.
+- **묶인 줄의 지급 상태는 결의서로만 바꾼다.** 지급 내역의 직접 지급 처리(`POST /api/settlements/pay`)가 묶인 줄을 바꾸면 결의서는 결재완료인데 줄은 지급완료, 결의서는 지급완료인데 줄은 미지급처럼 서로 어긋나고, 관리자만 하는 지급처리를 거치지 않게 된다. 그래서 `payLines` 는 결의서를 읽어 묶인 줄을 건너뛰고(위 “정산관리”의 지급 처리), 결의서 쪽 호출(`setVoucherStatus` · `removeVoucher` · `createVouchersFromLines`)만 `{ fromVoucher: true }` 로 그 줄을 바꾼다. 묶음을 풀려면 결의서를 작성 단계로 되돌려(반려) 지운다 — 결재완료 뒤에는 작성으로 되돌리는 단계가 없어, 그 줄은 지급처리로만 지급완료가 된다.
+- 아직 막지 않은 것: 정산 상세의 저장(`PATCH /api/settlements/[id]` 의 `lines`)은 묶인 줄을 잠그지 않는다. 그 화면에서 묶인 줄의 지급 상태·날짜를 직접 고치거나 줄을 지우면 결의서와 어긋날 수 있다.
 - **마감된 정산에 묶인 결의서**는 지급처리·지급취소·삭제를 하지 않는다(마감된 정산은 줄을 바꿀 수 없어, 결의서만 바뀌고 정산 줄은 그대로 남기 때문). `setVoucherStatus` 가 그런 결의서를 건너뛰고(`skipped` 에 포함) `locked`(장수) · `lockedCodes` · `lockedReason`(이유 문구)으로 알려 주며, 그 때문에 한 장도 넘기지 못했으면 409 + 이유(“마감된 정산(S-…)에 묶인 결의서입니다. 먼저 정산 마감을 취소하세요.”)를 돌려준다. 삭제도 409. 화면(`/expenses`)은 같은 계산(`labels.ts` 의 `closedLinksOf`)으로 그 결의서에 ‘정산 마감’을 표시하고 지급처리·지급취소·지우기 버튼을 잠근 채 이유를 보여 준다. 결재상신·결재완료·반려는 정산 줄을 바꾸지 않으므로 마감과 상관없이 된다.
 
 ### 은행 입금 (`src/lib/deposits/`, `/deposits`)
@@ -198,7 +201,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 검사는 **서버**에서 한다. 권한은 `roles.ts` 의 `Permission` 에 정의하고, 서비스는 `assertCan(actor, 권한)`, API 라우트는 `currentActor()` · `requireActor()`, 페이지는 `requirePage()`(→ `forbidden()` → `src/app/(admin)/forbidden.tsx`)로 검사한다. 거절은 `ForbiddenError` → `handle` 이 **403 과 이유 문구**로 돌려준다. 화면은 같은 `can()` 으로 메뉴·버튼을 숨기거나 잠그기만 한다.
 - 단계 변경은 `setVoucherStatus` · `setStage` · `updateSettlement` · `removeSettlement` 가 지킨다. `updateSettlement` 는 단계가 실제로 바뀔 때만 역할을 보고, actor 없이 부르는 내부 호출(은행 입금 연결)은 단계를 바꿀 수 없다.
 - 크롤러 키(`x-api-key`) 요청: 운임 수집·문의 등록 같은 기존 호출은 역할과 상관없이 그대로다. 관리자를 지정한 뒤에는 세션 없이 키만으로 위 표의 관리자 일(결재완료·정산 단계·기준정보 수정 등)을 할 수 없다(403).
-- 막지 않은 것: 정산 현황·정산 상세의 건별 원가·수익(담당자가 정산을 작성하므로 그대로 보인다), 정산 줄의 지급 상태(지급 내역 화면의 지급요청·지급완료), 설정 화면.
+- 막지 않은 것: 정산 현황·정산 상세의 건별 원가·수익(담당자가 정산을 작성하므로 그대로 보인다), 정산 줄의 지급 상태(지급 내역 화면의 지급요청·지급완료 — 역할을 보지 않는다. 다만 지출결의서에 묶인 줄은 결의서로만 바뀌므로, 그 줄의 지급완료는 관리자의 지급처리를 따른다), 설정 화면.
 - 운영에 적용하려면 `LOGIN_ADMIN_IDS` 를 넣고 재배포한다(`vercel env add LOGIN_ADMIN_IDS --environment production --force`). 관리자 계정이 공용 비밀번호를 다른 계정과 같이 쓰면 그 계정의 `LOGIN_ACCOUNTS` 항목도 만든다. `forbidden()` 은 `next.config.ts` 의 `experimental.authInterrupts` 로 켠다.
 
 ## 크롤러 연동 API
