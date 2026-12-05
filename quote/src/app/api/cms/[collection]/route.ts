@@ -12,7 +12,7 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/cms/[coll
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/cms/[collection]">) => {
   const cid = decodeId((await ctx.params).collection), c = collectionById(cid);
   if (!c) return fail("not_found", 404);
-  if (c.writePerm) await requireActor(c.writePerm); // 기준정보(거래처·부서·직원)는 관리자만 → 아니면 403
+  if (c.writePerm && !c.createOpen) await requireActor(c.writePerm); // 기준정보(부서·직원)는 관리자만 → 아니면 403. 거래처 등록은 담당자도 한다(수정·삭제는 관리자)
   try { const item = await createItem(cid, await req.json()); return json(item, { status: 201 }); }
   catch (e) { return fail((e as Error).message, 422); }
 });

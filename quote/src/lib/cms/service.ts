@@ -64,6 +64,11 @@ export function normalize(c: CollectionDef, input: Record<string, unknown>): Rec
 export async function createItem(cid: string, input: Record<string, unknown>) {
   const c = collectionById(cid); if (!c) return null;
   const item: CmsItem = { ...(c.defaults ?? {}), ...normalize(c, input), id: String(input.id || (await nextId(c))), created_at: nowLocal(), updated_at: nowLocal() };
+  if (c.uniqueField) {
+    // 이름으로 이어지는 자료(거래처)는 같은 이름을 두 번 등록하지 않는다
+    const key = (v: unknown) => String(v ?? "").trim().toLowerCase(), want = key(item[c.uniqueField]);
+    if (want && (await listItems(c)).some((it) => it.id !== item.id && key(it[c.uniqueField!]) === want)) throw new Error(`같은 ${allFields(c).find((f) => f.name === c.uniqueField)?.label ?? "이름"}의 ${c.singular}가 이미 있습니다. 목록에서 찾아 쓰세요.`);
+  }
   return cmsStore(c).upsert(item);
 }
 export async function updateItem(cid: string, id: string, input: Record<string, unknown>) {

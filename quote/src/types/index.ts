@@ -404,6 +404,8 @@ export interface ExpenseVoucher {
   settlementCodes?: string[]; // 묶인 정산번호(표시용)
   writer: string; // 작성자
   submittedAt?: string;
+  submittedBy?: string; // 결재상신한 사람(표시 이름)
+  submittedById?: string; // 결재상신한 계정(로그인 아이디). 본인이 올린 결의서를 본인이 결재완료하지 못하게 하는 데 쓴다
   approver?: string; // 결재자
   approvedAt?: string;
   memo?: string;

@@ -39,6 +39,8 @@ function NumCell({ value, onChange, disabled, className = "", placeholder, digit
 const TextCell = ({ value, onChange, disabled, className = "", placeholder, list, label }: { value: string; onChange: (v: string) => void; disabled?: boolean; className?: string; placeholder?: string; list?: string; label: string }) => (
   <input aria-label={label} list={list} disabled={disabled} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className={`cell-input !text-left ${className} ${disabled ? "!border-transparent" : ""}`} />
 );
+/** 정산 줄의 구분 → 거래처 유형(미등록 거래처를 바로 등록할 때의 기본값) */
+const PARTNER_KIND_OF: Record<SettlementCategory, string> = { air: "airline", hotel: "hotel", golf: "golf", vehicle: "vehicle", meal: "restaurant", insurance: "insurance", etc: "etc", income: "etc" };
 const Tile = ({ label, value, sub, tone, big }: { label: string; value: string; sub?: string; tone?: "danger" | "success"; big?: boolean }) => (
   <div className={`min-w-0 px-4 ${big ? "py-3.5" : "py-2"}`}>
     <div className="truncate text-[11px] font-bold text-[var(--admin-text-muted)]">{label}</div>
@@ -52,15 +54,19 @@ const Field = ({ label, children, wide, hint }: { label: string; children: React
  * canStage: 이 계정의 역할로 확정·마감(취소 포함)과 확정된 정산 삭제를 할 수 있는지(서버도 같은 검사를 한다).
  * voucherOf: 줄(`정산 id:줄 id`) → 묶인 지출결의서 번호. 묶인 줄의 지급 상태·요청일·지급일은 결의서로만 바뀌므로 그 세 칸을 잠근다(서버도 저장할 때 그 값을 지킨다).
  * 묶인 줄은 지울 수 없고, 묶인 줄이 있는 정산도 지울 수 없다(서버가 같은 이유로 거절한다) → ‘이 줄 지우기’·‘정산 삭제’를 미리 잠근다.
+ * suppliers: 지출거래처로 고를 수 있는 곳 = 부가정보 › 거래처에 등록된 거래중인 거래처. partnerActive: 등록된 거래처 이름 → 거래중인지.
+ *   등록되지 않은 이름이 적힌 줄에는 ‘미등록’ 표시와 바로 등록하는 버튼이 붙는다(원가표에서 온 이름 · 예전에 적은 이름도 있어 저장을 막지는 않는다).
+ * canProfit: 총경비 · 수익 · 수익률과 구분별 경비 합계를 볼 수 있는지(`profit.view`). 없으면 그 요약을 보여 주지 않는다(줄 하나하나의 금액은 담당자도 적고 본다).
  * canPay: 이 계정의 역할로 줄을 지급완료로 바꾸거나 지급완료를 되돌릴 수 있는지(`line.pay`). 없으면 ‘지급완료’ 선택과 지급일자 칸, 저장된 값이 지급완료인 줄의 지급 칸을 잠근다(서버도 같은 검사를 한다).
  */
-export default function SettlementEditor({ initial, suppliers, managers = [], today, booking, hasProduct, canStage, canPay, voucherOf = {} }: { initial: Settlement; suppliers: string[]; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean; canStage: boolean; canPay: boolean; voucherOf?: Record<string, string> }) {
+export default function SettlementEditor({ initial, suppliers, partnerActive = {}, managers = [], today, booking, hasProduct, canStage, canPay, canProfit, voucherOf = {} }: { initial: Settlement; suppliers: string[]; partnerActive?: Record<string, boolean>; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean; canStage: boolean; canPay: boolean; canProfit: boolean; voucherOf?: Record<string, string> }) {
   const router = useRouter();
   const [s, setS] = useState<Settlement>(initial);
   const [base, setBase] = useState(() => JSON.stringify(initial));
   const [tab, setTab] = useState<Tab>("all");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [added, setAdded] = useState<string[]>([]); // 이 화면에서 방금 등록한 거래처
 
   const stage = stageOf(s) as SettlementStage;
   const open = stage === "open", closed = stage === "closed";
@@ -71,6 +77,24 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
   const savedPaid = useMemo(() => new Set((JSON.parse(base) as Settlement).lines.filter((l) => l.payStatus === "paid").map((l) => l.id)), [base]);
   const t = useMemo(() => totalsOf({ ...s, paidAmount: s.receipts.reduce((a, r) => a + r.amount, 0) }), [s]);
   const paidIn = s.receipts.reduce((a, r) => a + r.amount, 0);
+  /** 지출거래처가 등록된 거래처인가: ok 거래중 · inactive 거래중지 · new 미등록 · "" 비어 있음 */
+  const supplierState = (name: string) => { const n = name.trim(); return !n ? "" : added.includes(n) || partnerActive[n] === true ? "ok" : partnerActive[n] === false ? "inactive" : "new"; };
+  /** 등록되지 않은 지출거래처(이름 → 그 이름을 처음 쓴 줄) */
+  const unregistered = [...new Map(s.lines.filter((l) => supplierState(l.supplier) === "new").map((l) => [l.supplier.trim(), l] as const)).values()];
+  /** 미등록 지출거래처를 부가정보 › 거래처에 등록한다(이름 · 유형 · 결제 화폐만. 연락처 · 계좌는 거래처 화면에서 채운다) */
+  async function registerPartners(lines: SettlementLine[]) {
+    setBusy(true); setMsg(null);
+    const done: string[] = []; let fail = "";
+    for (const l of lines) {
+      const name = l.supplier.trim();
+      const res = await fetch("/api/cms/partners", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: PARTNER_KIND_OF[l.category], currency: l.currency }) });
+      if (res.ok) done.push(name); else if (!fail) fail = (await res.json().catch(() => ({}))).error ?? res.statusText;
+    }
+    setBusy(false);
+    if (done.length) setAdded((a) => [...a, ...done]);
+    setMsg(fail ? { ok: false, text: `거래처 등록 실패: ${fail}${done.length ? ` (${done.length}곳은 등록)` : ""}` } : { ok: true, text: `거래처 ${done.length}곳을 등록했습니다. 연락처 · 지급 계좌는 부가정보 › 거래처에서 채우세요.` });
+    if (done.length) router.refresh();
+  }
 
   useEffect(() => {
     if (!dirty) return;
@@ -146,7 +170,11 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
           {l.source === "cost" && <i className="ri-links-line ml-1 text-[var(--admin-text-soft)]" title="원가표에서 가져온 줄" />}
         </td>
         <td className="td !text-left">{income ? <span className="text-[var(--admin-text-soft)]">-</span> : <select aria-label="직후불" disabled={closed} value={l.timing} onChange={(e) => setLine(l.id, { timing: e.target.value as PayTiming })} className="!h-7 !rounded-lg !px-1.5 !text-xs">{TIMINGS.map((x) => <option key={x} value={x}>{TIMING_LABEL[x]}</option>)}</select>}</td>
-        <td className="td !text-left"><TextCell label="지출거래처" list="stl-suppliers" disabled={!open} value={l.supplier} onChange={(v) => setLine(l.id, { supplier: v })} className="!w-52" placeholder={income ? "거래처" : "호텔·골프장·업체"} /></td>
+        <td className="td !text-left">
+          <TextCell label="지출거래처" list="stl-suppliers" disabled={!open} value={l.supplier} onChange={(v) => setLine(l.id, { supplier: v })} className="!w-52" placeholder={income ? "거래처" : "등록된 거래처에서 고르기"} />
+          {supplierState(l.supplier) === "new" && <button type="button" className="mt-0.5 block text-[11px] font-bold text-[var(--admin-warning)] hover:underline disabled:opacity-60" disabled={busy} onClick={() => registerPartners([l])} title="부가정보 › 거래처에 없는 이름입니다. 누르면 이 이름으로 거래처를 등록합니다(연락처 · 지급 계좌는 거래처 화면에서 채웁니다). 등록된 거래처여야 지급 계좌와 거래처별 지급 현황이 이어집니다."><i className="ri-error-warning-line" /> 미등록 거래처 · 등록</button>}
+          {supplierState(l.supplier) === "inactive" && <span className="mt-0.5 block text-[11px] font-bold text-[var(--admin-text-soft)]" title="부가정보 › 거래처에서 거래중지로 둔 곳입니다."><i className="ri-forbid-line" /> 거래중지 거래처</span>}
+        </td>
         <td className="td !text-left"><TextCell label="지출항목" disabled={!open} value={l.item} onChange={(v) => setLine(l.id, { item: v })} className="!w-64" placeholder="내역" /></td>
         <td className="td !text-center">{open ? <select aria-label="화폐" value={l.currency} onChange={(e) => { const c = e.target.value as "KRW" | "JPY"; setLine(l.id, { currency: c, exchangeRate: c === "JPY" ? s.exchangeRate : 1 }); }} className="!h-7 !rounded-lg !px-1.5 !text-xs"><option value="KRW">KRW</option><option value="JPY">JPY</option></select> : l.currency}</td>
         <td className="td"><NumCell label="단가" disabled={!open} value={l.unitAmount} onChange={(v) => setLine(l.id, { unitAmount: v ?? 0 })} className="!w-24" /></td>
@@ -168,9 +196,9 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
   };
   const subtotal = (label: string, lines: SettlementLine[], cat?: SettlementCategory) => (
     <tr key={`sub-${label}`} className="bg-[var(--admin-surface-muted)]">
-      <td className="td !text-left font-bold" colSpan={8}>{label} <span className="font-normal text-[var(--admin-text-soft)]">{lines.length}줄</span>{open && cat && <button type="button" className="ml-2 text-xs font-bold text-[var(--admin-primary)]" onClick={() => addLine(cat)}><i className="ri-add-line" /> 줄 추가</button>}</td>
-      <td className="td font-bold">{lines.some((l) => l.currency === "JPY") ? `¥${fmt(lines.reduce((a, l) => a + lineForeign(l), 0))}` : ""}</td>
-      <td className="td font-bold">{fmt(lines.reduce((a, l) => a + lineKrw(l), 0))}</td>
+      <td className="td !text-left font-bold" colSpan={8}>{canProfit ? label : label.replace(" 소계", "")} <span className="font-normal text-[var(--admin-text-soft)]">{lines.length}줄</span>{open && cat && <button type="button" className="ml-2 text-xs font-bold text-[var(--admin-primary)]" onClick={() => addLine(cat)}><i className="ri-add-line" /> 줄 추가</button>}</td>
+      <td className="td font-bold">{canProfit && lines.some((l) => l.currency === "JPY") ? `¥${fmt(lines.reduce((a, l) => a + lineForeign(l), 0))}` : ""}</td>
+      <td className="td font-bold">{canProfit ? fmt(lines.reduce((a, l) => a + lineKrw(l), 0)) : ""}</td>
       <td className="td" colSpan={5} />
     </tr>
   );
@@ -198,17 +226,17 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
       {booking && <p className={`rounded-xl px-3 py-2 text-sm ${booking.cancelled ? "bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]" : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"}`}><i className={booking.cancelled ? "ri-error-warning-line" : "ri-global-line"} /> 고객 사이트 예약 <Link href={`/cms/bookings/${booking.id}`} className="font-bold underline">{booking.id}</Link> {booking.cancelled ? "이 취소되었습니다. 환불·취소 수수료를 반영한 뒤 정산을 정리하세요." : "에서 만들어진 정산입니다. 예약의 결제 금액은 입금 내역에 자동으로 맞춰집니다."}</p>}
 
       <section className="admin-card overflow-hidden">
-        <div className="grid grid-cols-2 divide-x divide-[var(--admin-border-soft)] md:grid-cols-3 xl:grid-cols-6">
+        <div className={`grid grid-cols-2 divide-x divide-[var(--admin-border-soft)] md:grid-cols-3 ${canProfit ? "xl:grid-cols-6" : ""}`}>
           <Tile big label="판매금액" value={krw(s.saleAmount)} sub={`${s.people}명 · 1인 ${s.people ? krw(s.saleAmount / s.people) : "-"}`} />
           <Tile big label="입금" value={krw(paidIn)} sub={t.receivable > 0 ? `미수 ${krw(t.receivable)}` : t.receivable < 0 ? `초과 ${krw(-t.receivable)}` : s.saleAmount ? "완납" : undefined} tone={t.receivable > 0 ? "danger" : undefined} />
-          <Tile big label="총경비" value={krw(t.cost)} sub={s.people ? `1인 ${krw(t.cost / s.people)}` : undefined} />
+          {canProfit && <Tile big label="총경비" value={krw(t.cost)} sub={s.people ? `1인 ${krw(t.cost / s.people)}` : undefined} />}
           <Tile big label="지급" value={`${t.paidLines}/${t.payLines}줄`} sub={t.unpaid > 0 ? `미지급 ${krw(t.unpaid)}${t.unpaidJpy ? ` (¥${krw(t.unpaidJpy)})` : ""}` : t.payLines ? "모두 지급" : undefined} />
-          <Tile big label="수익" value={krw(t.profit)} sub={t.perPerson != null ? `1인 ${krw(t.perPerson)}` : undefined} tone={t.profit < 0 ? "danger" : "success"} />
-          <Tile big label="수익률" value={t.profitRate == null ? "-" : `${(t.profitRate * 100).toFixed(1)}%`} sub={`${s.nights}박${s.nights + 1}일 · 환율 ${s.exchangeRate}`} tone={t.profit < 0 ? "danger" : undefined} />
+          {canProfit && <><Tile big label="수익" value={krw(t.profit)} sub={t.perPerson != null ? `1인 ${krw(t.perPerson)}` : undefined} tone={t.profit < 0 ? "danger" : "success"} />
+          <Tile big label="수익률" value={t.profitRate == null ? "-" : `${(t.profitRate * 100).toFixed(1)}%`} sub={`${s.nights}박${s.nights + 1}일 · 환율 ${s.exchangeRate}`} tone={t.profit < 0 ? "danger" : undefined} /></>}
         </div>
-        <div className="grid grid-cols-4 divide-x divide-[var(--admin-border-soft)] border-t border-[var(--admin-border-soft)] bg-[var(--admin-surface-muted)] xl:grid-cols-8">
+        {canProfit ? <div className="grid grid-cols-4 divide-x divide-[var(--admin-border-soft)] border-t border-[var(--admin-border-soft)] bg-[var(--admin-surface-muted)] xl:grid-cols-8">
           {CATEGORIES.map((c) => <Tile key={c} label={CATEGORY_LABEL[c]} value={krw(t.byCategory[c])} />)}
-        </div>
+        </div> : <p className="border-t border-[var(--admin-border-soft)] bg-[var(--admin-surface-muted)] px-3.5 py-2 text-xs text-[var(--admin-text-soft)]" title={whoCan("profit.view")}><i className="ri-lock-line" /> 총경비 · 수익은 관리자가 봅니다</p>}
       </section>
 
       <section className="admin-card">
@@ -265,6 +293,13 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
           </div>
         ) : (
           <>
+            {unregistered.length > 0 && (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--admin-border-soft)] bg-[var(--admin-warning-soft)] px-3.5 py-2 text-sm text-[var(--admin-warning)]">
+                <i className="ri-error-warning-line" /> 부가정보 › 거래처에 없는 지출거래처 {unregistered.length}곳: <span className="font-semibold">{unregistered.slice(0, 5).map((l) => l.supplier.trim()).join(", ")}{unregistered.length > 5 ? ` 외 ${unregistered.length - 5}곳` : ""}</span>
+                <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => confirm(`거래처 ${unregistered.length}곳을 지금 적힌 이름으로 등록할까요?\n이름이 조금 다른 같은 거래처가 이미 있으면, 등록하지 말고 줄의 지출거래처를 목록에서 다시 고르세요.`) && registerPartners(unregistered)}><i className="ri-add-line" /> 모두 등록</button>
+                <span className="text-xs text-[var(--admin-text-muted)]">등록된 거래처여야 지급 계좌와 거래처별 지급 현황이 이어집니다.</span>
+              </p>
+            )}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1560px]">
                 <thead><tr><th className="th">구분</th><th className="th">직/후불</th><th className="th">지출거래처</th><th className="th">지출항목</th><th className="th">화폐</th><th className="th">단가</th><th className="th">인원(수량)</th><th className="th">환율</th><th className="th">외화합계</th><th className="th">원화합계</th><th className="th">지급상태</th><th className="th">지급요청일</th><th className="th">지급일자</th><th className="th">비고</th><th className="th w-8" /></tr></thead>
@@ -278,9 +313,9 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
                 {tab === "all" && s.lines.length > 0 && (
                   <tfoot>
                     <tr className="font-bold">
-                      <td className="td !text-left" colSpan={8}>총경비 <span className="font-normal text-[var(--admin-text-soft)]">(기타수익 제외)</span></td>
+                      <td className="td !text-left" colSpan={8}>{canProfit ? <>총경비 <span className="font-normal text-[var(--admin-text-soft)]">(기타수익 제외)</span></> : "지급 진행"}</td>
                       <td className="td">{t.unpaidJpy ? <span className="font-normal text-[var(--admin-text-muted)]">미지급 ¥{fmt(t.unpaidJpy)}</span> : ""}</td>
-                      <td className="td text-[15px]">{fmt(t.cost)}</td>
+                      <td className="td text-[15px]">{canProfit ? fmt(t.cost) : ""}</td>
                       <td className="td !text-left font-normal text-[var(--admin-text-muted)]" colSpan={5}>지급완료 {fmt(t.paid)} · 미지급 {fmt(t.unpaid)} ({t.paidLines}/{t.payLines}줄)</td>
                     </tr>
                   </tfoot>

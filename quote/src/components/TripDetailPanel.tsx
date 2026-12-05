@@ -133,7 +133,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
         {tab === "costs" && (!st || !totals ? <Empty>아직 정산이 없어 지급 항목이 없습니다. <Link href="/settlements" className="font-bold text-[var(--admin-primary)] hover:underline">정산 현황</Link>에서 정산을 등록하면 원가표의 그 출발일 원가가 지급 항목으로 들어옵니다.</Empty> : !lines.length ? <Empty>이 정산에 지급 항목이 없습니다. {settleLink} 에서 넣습니다.</Empty> : (
           <div className="space-y-3">
             <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-[var(--admin-text-muted)]">
-              <span>총경비 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.cost)}</b></span>
+              {showProfit && <span>총경비 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.cost)}</b></span>}
               <span>지급완료 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.paid)}</b></span>
               <span>미지급 <b className={`tabular-nums ${totals.unpaid > 0 ? "text-[var(--admin-danger)]" : "text-[var(--admin-text-strong)]"}`}>{krw(totals.unpaid)}</b>{totals.unpaidJpy > 0 && <span className="ml-1 text-xs">({jpy(totals.unpaidJpy)})</span>}</span>
               {totals.income > 0 && <span>기타수익 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.income)}</b></span>}
@@ -162,7 +162,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr className="bg-[var(--admin-surface-muted)] font-bold"><td colSpan={6} className="px-3.5 py-3 text-sm">{pick ? `${CATEGORY_LABEL[pick]} 합계` : <>총경비 <span className="font-normal text-[var(--admin-text-soft)]">(기타수익 제외)</span></>}</td><td className="num px-3.5">{krw(pick ? totals.byCategory[pick] : totals.cost)}</td><td colSpan={3} className="px-3.5 text-sm font-medium text-[var(--admin-text-muted)]">{pick ? "" : `지급 ${totals.paidLines}/${totals.payLines}줄 완료`}</td></tr></tfoot>
+                {showProfit && <tfoot><tr className="bg-[var(--admin-surface-muted)] font-bold"><td colSpan={6} className="px-3.5 py-3 text-sm">{pick ? `${CATEGORY_LABEL[pick]} 합계` : <>총경비 <span className="font-normal text-[var(--admin-text-soft)]">(기타수익 제외)</span></>}</td><td className="num px-3.5">{krw(pick ? totals.byCategory[pick] : totals.cost)}</td><td colSpan={3} className="px-3.5 text-sm font-medium text-[var(--admin-text-muted)]">{pick ? "" : `지급 ${totals.paidLines}/${totals.payLines}줄 완료`}</td></tr></tfoot>}
               </table>
             </div>
             <Note>지급 항목 수정 · 지급 처리는 {settleLink} 과 회계 › 지급 내역에서 합니다.</Note>

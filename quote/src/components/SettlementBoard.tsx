@@ -17,11 +17,14 @@ const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10
 const Field = ({ label, children, wide, hint }: { label: string; children: React.ReactNode; wide?: boolean; hint?: React.ReactNode }) => (<label className={`block text-sm ${wide ? "md:col-span-2" : ""}`}><span className="admin-label mb-1 block">{label}{hint && <span className="admin-help ml-1.5">{hint}</span>}</span>{children}</label>);
 
 type Draft = { productId: string; productName: string; region: string; nights: string; departDate: string; people: string; customerName: string; saleAmount: string; paidAmount: string; paidDate: string; manager: string; memo: string };
-type Preview = { salePerPerson: number; cost: number; costPerPerson: number; lineCount: number; inRange: boolean; dateFrom: string; dateTo: string; returnDate: string; airMissing: boolean };
+type Preview = { salePerPerson: number; cost?: number; costPerPerson?: number; lineCount: number; inRange: boolean; dateFrom: string; dateTo: string; returnDate: string; airMissing: boolean };
 const num = (v: string) => Number(v.replace(/[^\d.-]/g, "")) || 0;
 
-/** canStage: 이 계정의 역할로 확정·마감(취소 포함)을 할 수 있는지(서버도 같은 검사를 한다) */
-export default function SettlementBoard({ items, products, today, user, cancelled, managers = [], canStage }: { items: Settlement[]; products: ProductOption[]; today: string; user: string; cancelled: string[]; managers?: string[]; canStage: boolean }) {
+/**
+ * canStage: 이 계정의 역할로 확정·마감(취소 포함)을 할 수 있는지(서버도 같은 검사를 한다).
+ * canProfit: 건별 경비(구분별 · 총경비)와 수익을 볼 수 있는지(`profit.view`). 없으면 그 열과 등록 창의 원가 합계를 보여 주지 않는다(엑셀 · 미리 보기 API 도 같은 기준으로 뺀다).
+ */
+export default function SettlementBoard({ items, products, today, user, cancelled, managers = [], canStage, canProfit }: { items: Settlement[]; products: ProductOption[]; today: string; user: string; cancelled: string[]; managers?: string[]; canStage: boolean; canProfit: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [f, setF] = useState<Filters>(NONE);
@@ -86,7 +89,14 @@ export default function SettlementBoard({ items, products, today, user, cancelle
   }
 
   async function stage(action: "confirm" | "unconfirm" | "close" | "reopen", label: string) {
-    if (!pickedShown.length || !confirm(`고른 ${pickedShown.length}건을 ${label} 처리할까요?`)) return;
+    if (!pickedShown.length) return;
+    // 정산 상세에서 한 건씩 넘길 때와 같은 확인: 빈 정산을 확정하거나 미수 · 미지급이 남은 정산을 마감하려 하면 알려 주고 다시 묻는다
+    const chosen = rows.filter((r) => picked.has(r.s.id) && shownIds.includes(r.s.id));
+    const empty = action === "confirm" ? chosen.filter((r) => r.stage === "open" && !r.s.lines.length) : [];
+    const owing = action === "close" ? chosen.filter((r) => r.stage !== "closed" && (r.t.receivable > 0 || r.t.unpaid > 0)) : [];
+    const warn = empty.length ? `\n\n지급 항목이 한 줄도 없는 정산이 ${empty.length}건 있습니다(${empty.slice(0, 3).map((r) => r.s.code).join(", ")}${empty.length > 3 ? " 외" : ""}).`
+      : owing.length ? `\n\n미수금이나 미지급이 남은 정산이 ${owing.length}건 있습니다(${owing.slice(0, 3).map((r) => r.s.code).join(", ")}${owing.length > 3 ? " 외" : ""}). 미수 ${krw(owing.reduce((a, r) => a + Math.max(0, r.t.receivable), 0))}원 · 미지급 ${krw(owing.reduce((a, r) => a + r.t.unpaid, 0))}원` : "";
+    if (!confirm(`고른 ${pickedShown.length}건을 ${label} 처리할까요?${warn}${warn ? "\n그래도 진행할까요?" : ""}`)) return;
     setBusy(true); setNote("");
     const res = await fetch("/api/settlements/stage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: pickedShown, action }) });
     const j = await res.json().catch(() => ({}));
@@ -132,13 +142,13 @@ export default function SettlementBoard({ items, products, today, user, cancelle
           </div>
         )}
         <div className="max-h-[72vh] overflow-auto">
-          <table className="admin-table min-w-[1500px]">
+          <table className={`admin-table ${canProfit ? "min-w-[1500px]" : "min-w-[980px]"}`}>
             <thead className="sticky top-0 z-10">
               <tr>
                 <th className="w-10"><input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(shownIds))} aria-label="모두 고르기" /></th>
                 <th>단계</th><th>출발 ~ 도착</th><th>정산번호</th><th>상품 · 예약자</th><th className="num">인원</th><th className="num">판매금액</th><th className="num">입금 · 미수</th>
-                <th className="num">{CATEGORY_LABEL.air}</th><th className="num">{CATEGORY_LABEL.hotel}</th><th className="num">{CATEGORY_LABEL.golf}</th><th className="num">{CATEGORY_LABEL.vehicle}</th><th className="num">{CATEGORY_LABEL.meal}</th><th className="num">보험·기타</th>
-                <th className="num">총경비</th><th className="num">수익</th><th className="num">지급</th>
+                {canProfit && <><th className="num">{CATEGORY_LABEL.air}</th><th className="num">{CATEGORY_LABEL.hotel}</th><th className="num">{CATEGORY_LABEL.golf}</th><th className="num">{CATEGORY_LABEL.vehicle}</th><th className="num">{CATEGORY_LABEL.meal}</th><th className="num">보험·기타</th>
+                <th className="num">총경비</th><th className="num">수익</th></>}<th className="num">지급</th>
               </tr>
             </thead>
             <tbody>
@@ -156,21 +166,21 @@ export default function SettlementBoard({ items, products, today, user, cancelle
                   <td className="num">{s.people}</td>
                   <td className="num font-semibold text-[var(--admin-text-strong)]">{krw(s.saleAmount)}</td>
                   <td className="num whitespace-nowrap">{krw(s.paidAmount)}{t.receivable > 0 ? <span className="block text-xs font-bold text-[var(--admin-danger)]">미수 {krw(t.receivable)}</span> : t.receivable < 0 ? <span className="block text-xs text-[var(--admin-warning)]">초과 {krw(-t.receivable)}</span> : s.saleAmount > 0 ? <span className="block text-xs text-[var(--admin-success)]">완납</span> : null}</td>
-                  <td className="num">{krw(t.byCategory.air)}</td><td className="num">{krw(t.byCategory.hotel)}</td><td className="num">{krw(t.byCategory.golf)}</td><td className="num">{krw(t.byCategory.vehicle)}</td><td className="num">{krw(t.byCategory.meal)}</td><td className="num">{krw(t.byCategory.insurance + t.byCategory.etc)}</td>
+                  {canProfit && <><td className="num">{krw(t.byCategory.air)}</td><td className="num">{krw(t.byCategory.hotel)}</td><td className="num">{krw(t.byCategory.golf)}</td><td className="num">{krw(t.byCategory.vehicle)}</td><td className="num">{krw(t.byCategory.meal)}</td><td className="num">{krw(t.byCategory.insurance + t.byCategory.etc)}</td>
                   <td className="num font-semibold">{krw(t.cost)}</td>
-                  <td className="num whitespace-nowrap"><b className={t.profit < 0 ? "text-[var(--admin-danger)]" : "text-[var(--admin-text-strong)]"}>{krw(t.profit)}</b>{t.profitRate != null && <span className="block text-xs text-[var(--admin-text-muted)]">{(t.profitRate * 100).toFixed(1)}%</span>}</td>
+                  <td className="num whitespace-nowrap"><b className={t.profit < 0 ? "text-[var(--admin-danger)]" : "text-[var(--admin-text-strong)]"}>{krw(t.profit)}</b>{t.profitRate != null && <span className="block text-xs text-[var(--admin-text-muted)]">{(t.profitRate * 100).toFixed(1)}%</span>}</td></>}
                   <td className="num whitespace-nowrap">{t.payLines ? <><span className={t.paidLines === t.payLines ? "text-[var(--admin-success)]" : ""}>{t.paidLines}/{t.payLines}</span>{t.unpaid > 0 && <span className="block text-xs text-[var(--admin-text-muted)]">미지급 {krw(t.unpaid)}</span>}</> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
                 </tr>
               ))}
-              {!shown.length && <tr><td colSpan={17} className="py-10 text-center text-[var(--admin-text-muted)]">{rows.length ? "조건에 맞는 정산이 없습니다." : "아직 정산이 없습니다. 정산 등록을 눌러 원가표와 출발일을 고르면 그 날의 원가가 지급 항목으로 들어옵니다."}</td></tr>}
+              {!shown.length && <tr><td colSpan={canProfit ? 17 : 9} className="py-10 text-center text-[var(--admin-text-muted)]">{rows.length ? "조건에 맞는 정산이 없습니다." : "아직 정산이 없습니다. 정산 등록을 눌러 원가표와 출발일을 고르면 그 날의 원가가 지급 항목으로 들어옵니다."}</td></tr>}
             </tbody>
             {shown.length > 0 && (
               <tfoot>
                 <tr className="bg-[var(--admin-surface-muted)] font-bold">
                   <td colSpan={5} className="px-3.5 py-3 text-sm">합계 {total.count}건</td><td className="num px-3.5">{total.people}</td><td className="num px-3.5">{krw(total.sale)}</td>
                   <td className="num whitespace-nowrap px-3.5">{krw(total.paidIn)}{total.receivable > 0 && <span className="block text-xs text-[var(--admin-danger)]">미수 {krw(total.receivable)}</span>}</td>
-                  <td className="num px-3.5">{krw(total.byCategory.air)}</td><td className="num px-3.5">{krw(total.byCategory.hotel)}</td><td className="num px-3.5">{krw(total.byCategory.golf)}</td><td className="num px-3.5">{krw(total.byCategory.vehicle)}</td><td className="num px-3.5">{krw(total.byCategory.meal)}</td><td className="num px-3.5">{krw(total.byCategory.insurance + total.byCategory.etc)}</td>
-                  <td className="num px-3.5">{krw(total.cost)}</td><td className="num whitespace-nowrap px-3.5">{krw(total.profit)}{total.profitRate != null && <span className="block text-xs font-normal text-[var(--admin-text-muted)]">{(total.profitRate * 100).toFixed(1)}%</span>}</td>
+                  {canProfit && <><td className="num px-3.5">{krw(total.byCategory.air)}</td><td className="num px-3.5">{krw(total.byCategory.hotel)}</td><td className="num px-3.5">{krw(total.byCategory.golf)}</td><td className="num px-3.5">{krw(total.byCategory.vehicle)}</td><td className="num px-3.5">{krw(total.byCategory.meal)}</td><td className="num px-3.5">{krw(total.byCategory.insurance + total.byCategory.etc)}</td>
+                  <td className="num px-3.5">{krw(total.cost)}</td><td className="num whitespace-nowrap px-3.5">{krw(total.profit)}{total.profitRate != null && <span className="block text-xs font-normal text-[var(--admin-text-muted)]">{(total.profitRate * 100).toFixed(1)}%</span>}</td></>}
                   <td className="num whitespace-nowrap px-3.5 text-xs font-normal">{total.unpaid > 0 ? `미지급 ${krw(total.unpaid)}` : ""}</td>
                 </tr>
               </tfoot>
@@ -207,7 +217,7 @@ export default function SettlementBoard({ items, products, today, user, cancelle
             {draft.productId && preview && (
               <div className="rounded-xl bg-[var(--admin-surface-muted)] p-3 text-sm">
                 <b>{draft.departDate} 출발 원가</b> · {draft.departDate} ~ {preview.returnDate}
-                <div className="mt-1 text-[var(--admin-text-muted)]">지급 항목 {preview.lineCount}줄 · 원가 합계 <b className="text-[var(--admin-text-strong)]">{krw(preview.cost)}원</b> (1인 {krw(preview.costPerPerson)}원) · 원가표 판매가 1인 <b className="text-[var(--admin-text-strong)]">{preview.salePerPerson ? `${krw(preview.salePerPerson)}원` : "없음"}</b>{preview.salePerPerson > 0 && preview.cost > 0 ? ` · 예상 수익률 ${pct(1 - preview.costPerPerson / preview.salePerPerson)}` : ""}</div>
+                <div className="mt-1 text-[var(--admin-text-muted)]">지급 항목 {preview.lineCount}줄{preview.cost != null && preview.costPerPerson != null && <> · 원가 합계 <b className="text-[var(--admin-text-strong)]">{krw(preview.cost)}원</b> (1인 {krw(preview.costPerPerson)}원)</>} · 원가표 판매가 1인 <b className="text-[var(--admin-text-strong)]">{preview.salePerPerson ? `${krw(preview.salePerPerson)}원` : "없음"}</b>{preview.salePerPerson > 0 && preview.cost != null && preview.costPerPerson != null && preview.cost > 0 ? ` · 예상 수익률 ${pct(1 - preview.costPerPerson / preview.salePerPerson)}` : ""}</div>
                 {!preview.inRange && <p className="mt-1 text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 원가표 출발 기간({preview.dateFrom} ~ {preview.dateTo}) 밖의 날짜입니다. 요금은 그 날짜 기준으로 계산하지만 맞는지 확인하세요.</p>}
                 {preview.airMissing && <p className="mt-1 text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 이 날짜의 항공 운임이 아직 없어 항공비는 0원으로 들어갑니다. 등록 뒤에 금액을 넣으세요.</p>}
               </div>

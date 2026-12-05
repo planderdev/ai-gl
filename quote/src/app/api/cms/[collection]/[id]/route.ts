@@ -3,7 +3,7 @@ import { collectionById } from "@/lib/cms/schema";
 import { getItem, removeItem, updateItem } from "@/lib/cms/service";
 import { requireActor } from "@/lib/auth/access";
 
-/** 등록·수정·삭제에 권한이 걸린 컬렉션(기준정보)은 역할을 본다 → 아니면 403 */
+/** 수정·삭제에 권한이 걸린 컬렉션(기준정보)은 역할을 본다 → 아니면 403. 거래처는 등록만 누구나 하고(`createOpen`) 수정·삭제는 여기서 막는다 */
 const guardWrite = async (cid: string) => { const perm = collectionById(cid)?.writePerm; if (perm) await requireActor(perm); };
 
 export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/cms/[collection]/[id]">) => {

@@ -31,13 +31,14 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
   const q = typeof sp.q === "string" ? sp.q : ""; const status = typeof sp.status === "string" ? sp.status : "";
   const items = await listItems(c, { search: q, status });
   const readOnly = !!c.writePerm && !can((await currentActor())?.role, c.writePerm); // 기준정보는 관리자만 고친다(조회는 누구나)
+  const canCreate = !readOnly || !!c.createOpen; // 거래처 등록은 담당자도 한다
   const all = status || q ? await listItems(c) : items;
   const stats = c.statusOptions ? c.statusOptions.map(([k, lab]) => ({ label: lab, value: all.filter((it) => String(it[c.statusField!]) === k).length })) : [];
   return (
     <>
       <PageHead crumb={c.label} title={c.label} desc={c.desc ?? `${c.singular} ${all.length}건. 캐디스 관리자(PHP)에서 관리하던 데이터를 같은 구조로 관리합니다.`} stats={[{ label: "전체", value: all.length }, ...stats]}
-        actions={<>{c.exportable && <a href={`/api/cms/${c.id}/export`} className="admin-btn admin-btn--light"><i className="ri-file-excel-2-line" /> 엑셀 다운로드</a>}{!readOnly && <Link href={`/cms/${c.id}/new${typeof sp.type === "string" ? `?type=${sp.type}` : ""}`} className="admin-btn admin-btn--primary"><i className="ri-add-line" /> {c.singular} 등록</Link>}</>} />
-      {readOnly && <p className="rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2 text-sm text-[var(--admin-text-muted)]"><i className="ri-lock-line" /> {whoCan(c.writePerm!)} 지금 계정은 볼 수만 있습니다.</p>}
+        actions={<>{c.exportable && <a href={`/api/cms/${c.id}/export`} className="admin-btn admin-btn--light"><i className="ri-file-excel-2-line" /> 엑셀 다운로드</a>}{canCreate && <Link href={`/cms/${c.id}/new${typeof sp.type === "string" ? `?type=${sp.type}` : ""}`} className="admin-btn admin-btn--primary"><i className="ri-add-line" /> {c.singular} 등록</Link>}</>} />
+      {readOnly && <p className="rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2 text-sm text-[var(--admin-text-muted)]"><i className="ri-lock-line" /> {whoCan(c.writePerm!)} {c.createOpen ? `지금 계정은 ${c.singular}를 새로 등록할 수 있고, 등록한 뒤 고치거나 지우는 일은 관리자가 합니다.` : "지금 계정은 볼 수만 있습니다."}</p>}
       <section className="admin-card">
         <div className="admin-card__head">
           <form className="flex flex-wrap items-center gap-2 text-sm">

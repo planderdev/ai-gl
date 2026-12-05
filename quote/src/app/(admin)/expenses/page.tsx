@@ -38,7 +38,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         ]}
         actions={<AccountingTabs current="expenses" />}
       />
-      <ExpenseBoard key={status} initialStatus={status} canApprove={can(actor?.role, "voucher.approve")} canPay={can(actor?.role, "voucher.pay")} items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} closed={settlements.filter((s) => s.closed).map((s) => s.id)} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
+      <ExpenseBoard key={status} initialStatus={status} canApprove={can(actor?.role, "voucher.approve")} canPay={can(actor?.role, "voucher.pay")} me={actor && !actor.pending ? actor.id : ""} items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} closed={settlements.filter((s) => s.closed).map((s) => s.id)} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
     </>
   );
 }

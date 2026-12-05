@@ -30,6 +30,8 @@ export interface CollectionDef {
   exportable?: boolean;  // 목록에 엑셀 다운로드 표시
   legacySingle?: boolean; // perRecord 로 바꾸기 전 단일 파일(Blob)에 남은 항목도 함께 읽는다
   writePerm?: Permission; // 관리자 화면·API 에서 등록·수정·삭제에 필요한 권한(조회는 누구나)
+  createOpen?: boolean;  // writePerm 이 있어도 등록(새로 만들기)은 누구나 한다 — 수정·삭제만 권한을 본다(거래처)
+  uniqueField?: string;  // 등록할 때 이 칸의 값이 같은 항목이 이미 있으면 거절한다(이름으로 이어지는 거래처)
 }
 
 const status = (opts: [string, string][]): FieldDef => ({ name: "status", label: "상태", type: "select", options: opts });
@@ -188,7 +190,7 @@ export const PARTNER_KINDS: [string, string][] = [["hotel", "호텔"], ["golf", 
 const USE: [string, string][] = [["active", "사용"], ["inactive", "미사용"]];
 COLLECTIONS.push(
   {
-    id: "partners", writePerm: "masters.write", label: "거래처", singular: "거래처", titleField: "name", searchFields: ["name", "code", "biz_no", "manager", "phone", "region"], statusField: "status", statusOptions: [["active", "거래중"], ["inactive", "거래중지"]],
+    id: "partners", writePerm: "masters.write", createOpen: true, uniqueField: "name", label: "거래처", singular: "거래처", titleField: "name", searchFields: ["name", "code", "biz_no", "manager", "phone", "region"], statusField: "status", statusOptions: [["active", "거래중"], ["inactive", "거래중지"]],
     desc: "돈을 주고받는 곳(호텔·골프장·랜드사·차량·항공 등)을 적어 둡니다. 거래처명을 정산의 지출거래처와 같게 적으면 거래처별 지급 현황에 연락처·지급 계좌가 함께 나오고, 지출결의서를 만들 때 지급 계좌가 자동으로 들어갑니다.",
     exportable: true,
     columns: [{ key: "name", label: "거래처명" }, { key: "kind", label: "유형" }, { key: "region", label: "지역" }, { key: "manager", label: "담당자" }, { key: "phone", label: "전화" }, { key: "pay_terms", label: "결제 조건" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],

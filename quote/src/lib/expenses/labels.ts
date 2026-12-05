@@ -13,6 +13,14 @@ const codeNames = (list: string[], unit: string) => { const codes = [...new Set(
 /** 결의서를 지울 수 있는 ‘작성’ 단계까지 되돌리는 순서(지급취소·결재취소는 관리자) */
 export const VOUCHER_UNDO_PATH = "지급완료면 지급취소 → 결재완료면 결재취소 → 결재상신이면 반려";
 
+/**
+ * 본인이 결재상신한 결의서인가. me 는 지금 계정의 로그인 아이디 — 관리자 지정 전이거나 로그인 없는 요청이면 빈 값으로 넘겨 규칙을 적용하지 않는다.
+ * 상신한 계정이 남아 있지 않은 결의서(이 규칙을 넣기 전에 올린 것)는 가릴 수 없어 막지 않는다. 서버(`setVoucherStatus`)가 막고 화면은 같은 계산으로 미리 잠근다.
+ */
+export const selfSubmitted = (v: Pick<ExpenseVoucher, "submittedById">, me: string | null | undefined) => !!me && !!v.submittedById && v.submittedById === me;
+/** 본인이 올린 결의서라 결재완료하지 못한 이유 문구 */
+export const selfApproveMessage = (vouchers = 1) => `본인이 결재상신한 결의서${vouchers > 1 ? ` ${vouchers}장` : ""}은 결재완료할 수 없습니다. 다른 관리자가 결재하거나, 반려한 뒤 다른 계정이 다시 상신해야 합니다.`;
+
 /** 정산 줄을 가리키는 키(`정산 id:줄 id`). 결의서의 `links` 와 지급 내역 화면이 같은 키를 쓴다 */
 export const lineKey = (l: { settlementId: string; lineId: string }) => `${l.settlementId}:${l.lineId}`;
 /** 정산 줄(`lineKey`) → 묶인 결의번호. 결의서에 묶인 줄은 결의서로만 지급 상태를 바꾼다(서버의 `payLines` 가 건너뛰고 지급 내역 화면은 같은 계산으로 미리 잠근다) */
