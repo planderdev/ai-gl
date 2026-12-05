@@ -78,6 +78,13 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 달력(`calendar.ts`, `InquiryCalendar.tsx`): 화면 오른쪽 위에서 목록·달력을 바꾼다. 기준은 문의일(접수일)과 출발일. 출발일은 `tripDateOf` — 출발이 확정된 문의는 확정 문구의 날짜, 아니면 희망 출발일 — 이고, 요약의 출발 달·출발 달 조건도 같은 값(`tripMonthOf`)을 쓴다. 달력 보기에서는 달력의 달이 그 기준의 달 조건을 대신하고 고른 날이 조건에 더해지므로, 요약·목록·건수가 모두 달력에 보이는 달(또는 고른 날)을 가리킨다. 달만 적힌 문의는 달력 아래 묶음으로, 날짜를 모르는 문의는 건수만 보인다.
 - 엑셀 가져오기(`POST /api/inquiries/import`)는 머리글 문구로 열을 찾고, 이름·채널·접수일이 같은 문의는 이미 있는 것으로 보아 건너뛴다(`overwrite=1` 이면 엑셀 내용으로 고침). 내려받기(`GET /api/inquiries/export`)는 같은 열 뒤에 홈페이지 문의·연락처·상태를 붙인다.
 - API: `/api/inquiries`(GET/POST), `/api/inquiries/:id`(GET/PATCH/DELETE). 외부 자동화가 `x-api-key` 로 POST 하면 `source: "api"` 로 등록된다.
+- **문의폼 자동 접수**(2026-12-06 사용자 결정, `POST /api/hooks/inquiries`, `src/lib/inquiries/form.ts` · `service.ts` 의 `receiveFormInquiry`): 문의폼 서비스가 접수 때 부르면 문의 한 건(`source: "form"`, 목록에 ‘문의폼’ 표시)이 생긴다.
+  - 인증은 헤더 `x-form-key` = 환경 변수 `INQUIRY_FORM_KEY`. **변수를 넣기 전에는 404 로 닫혀 있다.** 이 열쇠는 이 경로만 연다: `src/proxy.ts` 가 이 경로만 세션 없이 통과시키고(`SELF_AUTH_PATHS`) 라우트가 열쇠를 검사한다. 다른 화면 · API 는 이 열쇠로 열리지 않는다.
+  - 본문(JSON): `name`(필수), `phone`, `channel`, `departure`, `destination`, `people`, `departDate`, `product`, `message`(2,000자), `externalId`(문의폼 쪽 접수 번호, 120자).
+  - 응답은 `{ ok, duplicate, id, receivedDate }` 뿐이다(다른 문의 · 상태 · 비고는 내보내지 않는다). 새로 만들면 201, 같은 접수면 200 + `duplicate: true`. 그 밖에 400(JSON 아님) · 401(열쇠) · 413(본문 16,000자 초과) · 422(칸 검사) · 429(주소별 10분 120회) · 503(저장 실패).
+  - 같은 접수 판단: `externalId` 가 같으면 같은 접수. 없으면 최근 10분 안에 이름 · 전화 · 문의 내용이 같은 접수. 문의 id 를 그 값에서 정해 거의 동시에 두 번 와도 한 건으로 남는다.
+  - 한계: 관리 문의는 한 파일이라 Blob 에서 서버 인스턴스 여럿이 동시에 쓰면 한 건이 빠질 수 있다(기존 `/api/inquiries` 와 같은 성질). 어떤 문의폼 서비스를 붙일지는 정해지지 않았다.
+- 목록 주소 `?status=open` 은 신규 + 상담중을 함께 보여 준다(첫 화면 ‘상담 중인 문의’가 여는 목록).
 - 이름·연락처·상담 내용은 개인정보다. 로그에 남기지 않고, 고객 화면·공개 API 로 내보내지 않는다.
 
 ## 정산관리 (`src/lib/settlements/`, `/settlements`)
@@ -113,6 +120,8 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 
 - 첫 화면(`/`)은 **종합 예약 현황**이다: 월별 출발 현황(1~12월 판매금액·출발 인원, `?year=YYYY` 로 해를 바꾼다) · 예약 현황(오늘·이번 달·올해 예약 인원, 오늘 출발·오늘 귀국·여행 중) · 공지사항(사내 공지) · 오늘의 할 일 · 최근 문의 · 최근 예약. 숫자와 줄은 모두 해당 조회 화면으로 이어진다.
 - 집계는 `src/lib/trips/dashboard.ts` 의 순수 함수(`monthlyDepartures` · `bookedBetween` · `todayMoves`)가 `listTrips()` 를 읽어 만든다. 취소 건은 빼고, 금액을 다시 계산하지 않는다.
+- **오늘의 할 일**은 `dashboard.ts` 의 `todoList` 한 곳에서 건수와 눌러서 열리는 주소를 함께 만든다(2026-12-06 — 건수와 열린 목록이 어긋나지 않게). 줄: 상담 중인 문의(`/inquiries?status=open`) · 결제대기 예약 · 7일 안 출발 · 출발 14일 안인데 미수가 남은 정산 · 환불할 취소 예약 · 지급요청(`/settlements/payables?status=requested`) · 결재를 기다리는 결의서 · 지급을 기다리는 결의서 · 정산과 연결할 은행 입금. 머리줄 알림(`src/lib/alerts/service.ts`)도 같은 조건 함수를 쓴다.
+- 첫 화면의 읽기는 하나씩 `.catch` 로 감싼다: 한 곳을 읽지 못해도 화면은 뜨고, 그 카드 · 그 줄만 ‘읽지 못했습니다’로 보인다. 첫 화면을 열 때 `syncPaidBookings()`(결제된 예약 → 정산)를 먼저 부르는 것은 정산 화면들과 같다.
 - 그래프는 `src/components/MonthlyDepartChart.tsx`. 단위가 다른 판매금액(만원)과 인원(명)을 한 축에 겹치지 않고 위아래 두 그래프로 나눈다. 달 위에 올리면 요약이 그 달 값으로 바뀌고, 누르면 그 달의 예약 현황으로 간다. ‘표로 보기’로 같은 값을 표로 본다.
 - 머리줄 알림(`src/components/HeaderAlerts.tsx`)은 모든 관리자 화면 위에 새 문의 · 예약 대기 · 결재 건수를 띄운다. 정의는 `src/lib/alerts/labels.ts`(순수), 세는 일은 `src/lib/alerts/service.ts`, 응답은 `GET /api/alerts`(`{ items: [{ key, n, href }] }`, 읽지 못한 항목은 `n: null`). 화면을 그린 뒤에 따로 불러오므로 페이지가 느려지지 않고, 서버는 60초 동안 같은 값을 돌려준다. 화면은 주소가 바뀌거나 창으로 돌아올 때(1분이 지났으면)와 3분마다 다시 읽는다.
   - 새 문의 = 상태가 ‘신규’인 문의(`/inquiries?status=new`), 예약 대기 = 최근 1년 안에 예약한 결제대기 예약(`/bookings/status?basis=booked&from=…&to=…&status=pending`), 결재 = 결재상신된 지출결의서(`/expenses?status=submitted`). **건수를 센 조건과 눌러서 열리는 목록의 조건은 같아야 한다** — 예약 대기는 기간까지 주소에 실어 맞춘다.
@@ -148,8 +157,8 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | 라운딩·숙박 현황 | `/bookings/rounds[?view=stays]` | 날짜별 골프장 라운딩(티오프·메모 입력)과 호텔 숙박 |
 | 실적 현황 | `/bookings/performance` | 예약일·출발일·취소일 기준 월별·지역별·접수 경로별·상품별 |
 | 입금 현황 | `/settlements/receipts` | 정산의 입금 내역(입금일·출발일 기준) |
-| 미수 현황 | `/settlements/receivables` | 미수·완납·과납, 담당자·지역·출발 월로 묶기 |
-| 환불 현황 | `/settlements/refunds` | 취소 예약의 환불 요청·완료 |
+| 미수 현황 | `/settlements/receivables` | 미수·완납·과납·판매금액 없음(`?kind=nosale` — 판매금액이 0 인 정산은 완납으로 세지 않는다), 담당자·지역·출발 월로 묶기 |
+| 환불 현황 | `/settlements/refunds` | 취소 예약의 환불 요청·완료, 취소 수수료 · 환불 예정액 계산과 ‘이 금액으로 확정’(아래 “환불 계산”) |
 | 수지계산서 | `/settlements/statement` | 정산 한 건 = 한 줄, 경비 구분을 칸으로 |
 | 고객 분석 | `/customers/analysis` | 여행 횟수별·지역 상품별·연령대별·여행 기록(`src/lib/customers/analysis.ts`) |
 
@@ -168,6 +177,15 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - `tripDetail()` 은 예약 기록에서 화면에 쓰는 칸만 꺼낸다(PG 주문번호 · 결제키 · 동의 기록은 넘기지 않는다). 원가표 대입은 라운딩 · 숙박 탭을 열 때만 한다.
 - 수익 · 수익률은 `profit.view` 권한이 있을 때만 지급 항목 탭에 나온다(지급 줄 자체는 정산 상세 · 지급 내역과 같이 담당자도 본다).
 - 줄 고르기는 `SelectRow`(줄 전체를 누르면 주소만 바꾼다)와 줄 앞의 버튼(키보드용) 두 가지다. 여권 · 생년월일 같은 탑승자 정보, 결제대행 내역 · 현금영수증 탭은 만들지 않았다.
+
+### 환불 계산 — 취소 수수료 표 (`src/lib/sgl/cancel.ts`, `src/lib/trips/refunds.ts`) — 2026-12-06 사용자 결정
+- 환불 현황은 취소된 예약마다 **취소 수수료와 환불 예정액을 계산해 보여 주고**, 담당자가 ‘이 금액으로 확정’을 누르면 그 금액을 예약의 환불 금액 칸(`refund_amount`)에 적는다. 환불 상태 · 환불일은 건드리지 않는다(예약 상세의 ‘취소 / 환불’에서 적는다). 권한은 예약 수정과 같다(역할 제한 없음).
+- 표는 설정 › 취소/환불 설정의 ‘취소 수수료 표’(`cancel_fee_table`)에 한 줄에 하나씩 `출발 며칠 전까지:수수료율` 로 적는다(예: `30:0` · `15:10` · `7:30` · `0:50`, `30일 : 0%` 도 읽는다). 출발까지 남은 날 ≥ N 인 첫 줄(먼 구간부터)을 쓴다. 20줄까지, 일수 0~365, 율 0~100, 같은 일수는 한 번, 출발일에 가까울수록 율이 같거나 높아야 한다 — 틀린 표는 저장 때 400 + 이유. **약관의 숫자를 코드에 적어 두지 않는다**(실제 표는 사용자가 넣는다).
+- 취소 수수료 = 판매금액 × 수수료율(원 단위 반올림), 환불 예정액 = 받은 돈 − 취소 수수료(0 미만이면 0, 모자란 금액은 따로 보인다).
+- 표가 비어 있으면 기존 두 설정(무료 취소 가능 일수 `cancel_free_days` · 기본 취소 수수료율 `cancel_fee_percent`)으로 계산한다. 저장돼 있는 표를 읽지 못하면 두 설정으로 넘어가지 않고 계산을 멈추고 경고를 보인다.
+- **계산하지 않는 경우**(숫자를 지어내지 않는다): 취소일 없음 · 출발일 없음 · 판매금액 없음 · 수수료 표 없음 · 표에 없는 구간(마지막 줄보다 늦은 취소, 출발 뒤 취소). 환불 완료 건은 다시 계산하지 않는다.
+- 취소일은 예약의 ‘취소일’ 칸(`cancel_date`)이나 상태 변경 이력의 취소 기록만 믿는다(`trustedCancelDate`). 수정일은 다른 칸을 고쳐도 바뀌므로 “수정일 · 추정”으로만 보이고 계산에 쓰지 않는다. 관리자 화면에서 예약을 취소로 바꾸면 상태 이력에 취소 시각을 남긴다(`cms/service.ts` 의 `logCancel`).
+- 고객에게 보이는 취소 안내(고객 사이트 상품 상세 · 예약 폼의 동의 문구 · 예약 문서)도 같은 설정을 따른다(`cancelFeeLines`). **표가 비어 있으면 문장이 예전과 한 글자도 다르지 않다.** 표를 넣으면 “출발 N일 전까지 취소하면 여행 요금의 P%…” 문장으로 바뀐다 — 예약 폼의 동의 문구가 달라지는 것이므로, 표를 넣을 때 `SGL_CONSENT_VERSION` 을 올릴지 정한다(아래 “SGL 고객 사이트”의 동의 문구 규칙). 고객 사이트 쪽은 카탈로그 캐시 때문에 설정을 바꾼 뒤 30초 안에 반영된다.
 
 ### 예약 문서 — 예약 확정서 · 여행 일정표 (`src/lib/trips/docs.ts`, `/bookings/docs/[key]`)
 예약(행사) 한 건을 고객에게 보내는 문서 두 가지로 연다. 화면 위쪽의 ‘인쇄 · PDF 저장’을 누르면 브라우저 인쇄 창이 뜨고, 사이드바·버튼·안내 줄은 빠진 채 A4 종이만 인쇄된다(대상을 ‘PDF로 저장’으로 고르면 PDF). 여는 곳: 예약 현황의 ‘문서’ 칸, 정산 상세 위쪽, 예약관리 상세 위쪽.
@@ -214,7 +232,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 사용자 결정: “예약이 확정되면 예약자를 고객 목록에 자동으로 넣는다.” 예약을 **예약확정 상태로 저장할 때마다**(`POST /api/cms/bookings` · `PUT /api/cms/bookings/[id]`) `customerOnBookingSaved(before, after, today)` 가 그 예약자 한 명을 고객 목록(`cms-customers`)에 넣거나 갱신한다. 연락처(숫자만 비교)가 기준이고, 연락처가 없으면 건너뛴다. 값이 같으면 쓰지 않는다. 손으로 고친 이름 · 등급 · 메모는 지킨다.
 - 확정이던 예약이 취소 등으로 바뀌거나 연락처가 바뀌면 기존 고객 기록을 **고치기만** 한다(새로 만들지 않는다). 확정된 적 없는 예약은 아무것도 만들지 않는다.
 - 고객 등록이 실패해도 예약 저장은 성공한다(로그에는 예약번호와 오류만 적고 이름 · 연락처는 적지 않는다). 계산은 수동 버튼(`/api/customers/sync`)과 같은 `customerChange` 를 쓴다.
-- 한계: 확정 예약을 **삭제**하면 고객 기록이 고쳐지지 않는다(연락처를 바꿔 옛 번호에 예약이 남지 않는 경우도 같다) — 고객 목록의 ‘예약자 불러오기’ 버튼으로 맞춘다. 서버 인스턴스가 여럿일 때 새 고객 id 가 겹칠 수 있는 것은 수동 버튼과 같은 한계다.
+- 한계: 확정 예약을 **삭제**하면 고객 기록이 고쳐지지 않는다(연락처를 바꿔 옛 번호에 예약이 남지 않는 경우도 같다) — 고객 › 고객 분석의 ‘예약에서 고객 불러오기’ 버튼으로 맞춘다. 서버 인스턴스가 여럿일 때 새 고객 id 가 겹칠 수 있는 것은 수동 버튼과 같은 한계다.
 
 ### 기준정보 (`/cms/partners` · `departments` · `staff` · `staff-notices` · `message-templates`)
 - 메뉴에서는 직원·부서가 **인사**, 사내 공지·안내 문구 템플릿·거래처·로그인 이력이 **부가정보** 묶음에 있다.
@@ -222,7 +240,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - `/partners/ledger`: 정산의 지급 항목을 거래처로 모은 지급 현황. 화면 위 `scope=open|all`(지급 전 항목만 / 지급완료 포함 전체)이 두 명세서에 같이 적용된다.
 - **지급 명세서는 두 가지다**(2026-12-06 사용자 결정 — “거래처에 보내 거래처 청구서와 맞춰 보는 데 쓴다”). `GET /api/partners/statement?name=&from=&to=&open=1` 은 **내부 확인용**(제목 · 파일 이름에 ‘(내부 확인용)’, 환율 · 원화 환산 · 비고 포함 — 거래처에 보내지 않는다), `&for=partner` 를 붙이면 **거래처 전달용**(`buildPartnerStatementForSend`)이다. 전달용은 관리번호(정산번호) · 행사일 · 대표 예약자 · 인원 · 구분 · 내용 · 수량 · 화폐 · 단가 · 금액 · 지급 상태(지급완료 / 미지급 두 가지) · 지급일만 싣고, 금액은 그 줄의 화폐 그대로 · 합계도 화폐별로 낸다. 환율 · 원화 환산 · 비고 · 내부 메모 · 원가표 이름 · 판매금액 · 수익 · 다른 거래처의 줄 · 담당자 이름 · 고객 연락처는 싣지 않는다. 보내는 곳은 설정 › 고객 사이트의 상호 · 고객센터 전화(`loadConfig()`). 지출거래처를 적지 않은 줄 묶음은 전달용을 만들 수 없다(400). **대표 예약자 이름이 거래처로 나간다** — 거래처가 자기 예약과 맞춰 보는 데 필요한 값이지만 개인정보이므로, 빼거나 가리려면 사용자 결정에 따라 `buildPartnerStatementForSend` 의 열을 고친다.
 - 직원 정보에는 주민등록번호·집 주소·급여를 두지 않는다. 안내 문구 템플릿은 문구를 모아 두기만 하고 문자를 보내지 않는다(문자 발송 업체 미정).
-- 로그인 이력(`src/lib/logs/`, 컬렉션 `login-logs`, `/logs/logins`): 로그인 성공·실패를 일시·아이디·접속 주소·브라우저로 남긴다. 최근 1,000건만 보관하고 비밀번호는 적지 않는다. 관리자만 본다.
+- 로그인 이력(`src/lib/logs/`, 컬렉션 `login-logs`, `/logs/logins`): 로그인 성공·실패를 일시·아이디·접속 주소·브라우저로 남긴다. 비밀번호는 적지 않는다. 관리자만 본다. **보관 기간**(2026-12-06 사용자 결정 — 건수가 아니라 기간으로): 설정 › 기본 설정의 ‘로그인 이력 보관 일수’(`login_log_keep_days`, 기본 365, 30~1825, 벗어난 값은 365). 기록을 더할 때(다음 로그인 때) 그보다 오래된 것을 지운다(`pruneLogs`). 설정을 읽지 못하면 그 로그인에서는 기간으로 지우지 않는다(`readDocStrict`). 파일이 끝없이 커지지 않도록 20,000건을 넘으면 오래된 것부터 지운다.
 - 거래처·부서·직원은 누구나 보고, 수정·삭제는 관리자만 한다(`CollectionDef.writePerm`, 아니면 403). 등록은 부서·직원은 관리자만, **거래처는 담당자도 한다**(2026-12-06 사용자 결정, `CollectionDef.createOpen` — POST 만 연다). 같은 이름의 거래처는 다시 등록할 수 없다(`uniqueField: "name"`, 앞뒤 공백 · 대소문자 무시, 422) — 정산 줄과 이름으로 잇기 때문이다.
 
 | 메서드 | 경로 | 설명 |
@@ -236,6 +254,8 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | POST · DELETE | `/api/deposits/[id]/match` | 정산 연결 `{ matches: [{ settlementId, amount }] }` / 연결 풀기(`?receipt=` 로 한 건만) |
 | PUT | `/api/rounds/notes` · `/api/rounds/stays` | 라운딩 `{ id, teeOff?, memo?, arrangeStatus? }` / 숙박 `{ id, memo?, arrangeStatus? }` → `{ note }`. 값이 모두 비고 미수배면 기록을 지우고 `null`. 모르는 상태 값은 422 |
 | POST | `/api/customers/sync` | 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약 갱신(연락처 기준). 예약확정으로 저장할 때는 그 예약자 한 명을 자동으로 같은 계산으로 맞춘다(아래) |
+| POST | `/api/refunds/confirm` | `{ bookingId, expect }` 환불 현황 › 이 금액으로 확정. 서버가 취소 수수료 표로 환불 예정액을 다시 계산해 그 예약의 `refund_amount` 만 적는다. `expect`(화면에서 본 금액)와 다르면 409 + 이유, 계산할 수 없는 예약 · 환불 완료 건도 409 |
+| POST | `/api/hooks/inquiries` | 문의폼 자동 접수(세션 없음, 헤더 `x-form-key` = `INQUIRY_FORM_KEY`. 변수 없으면 404). 위 “문의관리” 참고 |
 | GET | `/api/partners/statement` | 거래처 지급 명세서 엑셀. `for=partner` 는 거래처 전달용, 없으면 내부 확인용 |
 
 ### 교통편 · 유류할증료 (`/cms/carriers`, `/cms/fuel-surcharges`, `src/lib/surcharges/`) — 2026-12-06
@@ -382,6 +402,7 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 - 접근 보호: `/login` 에서 이름을 입력하면 서명 쿠키 세션(30일)이 발급된다(`src/lib/auth/session.ts`, `src/proxy.ts`). `LOGIN_ALLOWED_IDS`(콤마 구분 이메일)에 있는 계정만 로그인되며, `APP_PASSWORD` 를 설정하면 공용 비밀번호도 요구. 자기 비밀번호를 쓰는 계정은 `LOGIN_ACCOUNTS`(`아이디:해시` 콤마 구분)에 넣는다 — 해시는 `npm run -s hash-password -- <아이디>` 로 만들고(평문은 넣지 않음) `vercel env add LOGIN_ACCOUNTS --environment production --sensitive --force` 후 재배포. 서명 키는 `AUTH_SECRET`. 크롤러는 `CRAWLER_API_KEY` 헤더로 통과. 계정별 관리자 계정은 `LOGIN_ADMIN_IDS`(위 “계정 역할 · 권한”).
 - 크롤러는 배포 서버에서 실행되지 않는다(Chrome 없음). 로컬에서 `npm run crawl -- --all --server https://ai-gl.vercel.app --api-key <CRAWLER_API_KEY>`.
 - 재배포: `vercel deploy --prod --yes`. 환경변수 확인: `vercel env ls`.
+- 문의폼 자동 접수(`POST /api/hooks/inquiries`)를 열려면 `INQUIRY_FORM_KEY`(충분히 긴 임의 값)를 넣고 재배포한다. 넣기 전에는 그 주소가 404 로 닫혀 있다. 값은 문의폼 서비스의 요청 헤더 `x-form-key` 에만 넣는다(저장소 · 문서에 적지 않는다).
 
 ## SGL 마스터 데이터 시드 (`scripts/seed-sgl-masters.ts`)
 ```bash
