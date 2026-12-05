@@ -2,7 +2,7 @@
 
 $footerData = [
     'brand' => [
-        'title' => '에이지엘 주식회사',
+        'title' => '주식회사 에스지엘',
         'desc' => '프리미엄 골프 예약 플랫폼',
     ],
     'links' => [
