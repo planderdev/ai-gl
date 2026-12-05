@@ -111,6 +111,10 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 첫 화면(`/`)은 **종합 예약 현황**이다: 월별 출발 현황(1~12월 판매금액·출발 인원, `?year=YYYY` 로 해를 바꾼다) · 예약 현황(오늘·이번 달·올해 예약 인원, 오늘 출발·오늘 귀국·여행 중) · 공지사항(사내 공지) · 오늘의 할 일 · 최근 문의 · 최근 예약. 숫자와 줄은 모두 해당 조회 화면으로 이어진다.
 - 집계는 `src/lib/trips/dashboard.ts` 의 순수 함수(`monthlyDepartures` · `bookedBetween` · `todayMoves`)가 `listTrips()` 를 읽어 만든다. 취소 건은 빼고, 금액을 다시 계산하지 않는다.
 - 그래프는 `src/components/MonthlyDepartChart.tsx`. 단위가 다른 판매금액(만원)과 인원(명)을 한 축에 겹치지 않고 위아래 두 그래프로 나눈다. 달 위에 올리면 요약이 그 달 값으로 바뀌고, 누르면 그 달의 예약 현황으로 간다. ‘표로 보기’로 같은 값을 표로 본다.
+- 머리줄 알림(`src/components/HeaderAlerts.tsx`)은 모든 관리자 화면 위에 새 문의 · 예약 대기 · 결재 건수를 띄운다. 정의는 `src/lib/alerts/labels.ts`(순수), 세는 일은 `src/lib/alerts/service.ts`, 응답은 `GET /api/alerts`(`{ items: [{ key, n, href }] }`, 읽지 못한 항목은 `n: null`). 화면을 그린 뒤에 따로 불러오므로 페이지가 느려지지 않고, 서버는 60초 동안 같은 값을 돌려준다. 화면은 주소가 바뀌거나 창으로 돌아올 때(1분이 지났으면)와 3분마다 다시 읽는다.
+  - 새 문의 = 상태가 ‘신규’인 문의(`/inquiries?status=new`), 예약 대기 = 최근 1년 안에 예약한 결제대기 예약(`/bookings/status?basis=booked&from=…&to=…&status=pending`), 결재 = 결재상신된 지출결의서(`/expenses?status=submitted`). **건수를 센 조건과 눌러서 열리는 목록의 조건은 같아야 한다** — 예약 대기는 기간까지 주소에 실어 맞춘다.
+  - 결재는 `voucher.approve` 가 있는 역할에만 보낸다(서버에서 거른다). API 키로만 부르면 역할이 없어 결재가 빠진다.
+  - `/inquiries` 와 `/expenses` 는 `?status=` 로 처음 걸러진 상태를 받는다(문의는 상태 코드, 결의서는 `open` · 상태 코드 · 빈 값=전체).
 - 메뉴는 `src/components/AdminNav.tsx` 한 곳에서 묶는다. 한 화면은 한 묶음에만 두고, 주소가 겹치면(`/settlements` 와 `/settlements/receipts`) 가장 길게 맞는 줄이 든 묶음 하나만 펼친다. 묶음을 옮기거나 이름을 바꾸면 그 화면의 `PageHead` crumb · 사용 가이드(`/guide`) · 기능소개서(`src/lib/features/catalog.ts`)를 함께 고친다.
 
 | 묶음 | 화면 |

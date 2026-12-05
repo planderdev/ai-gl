@@ -56,10 +56,10 @@ const toDraft = (q: Inquiry | null, today: string): Draft => ({
   productText: q?.productText ?? "", route: q?.route ?? "", people: q?.people ? String(q.people) : "", status: q?.status ?? "new", confirmText: q?.confirmText ?? "", revisit: !!q?.revisit, memo: q?.memo ?? "", message: q?.message, source: q?.source,
 });
 
-export default function InquiryBoard({ items, today }: { items: InquiryView[]; today: string }) {
+export default function InquiryBoard({ items, today, initialStatus = "" }: { items: InquiryView[]; today: string; initialStatus?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [f, setF] = useState<Filters>(NONE);
+  const [f, setF] = useState<Filters>({ ...NONE, status: initialStatus });
   const [view, setView] = useState<"list" | "calendar">("list");
   const [cal, setCal] = useState<{ basis: CalendarBasis; month: string; day: string }>({ basis: "received", month: today.slice(0, 7), day: "" });
   const [limit, setLimit] = useState(PAGE);

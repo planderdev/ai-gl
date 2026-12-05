@@ -3,6 +3,8 @@ import AccountingTabs from "@/components/AccountingTabs";
 import ExpenseBoard from "@/components/ExpenseBoard";
 import PageHead from "@/components/PageHead";
 import { listVouchers } from "@/lib/expenses/service";
+import { VOUCHER_STATUSES } from "@/lib/expenses/labels";
+import { oneOf } from "@/lib/period";
 import { listPartners } from "@/lib/partners/service";
 import { listSettlements } from "@/lib/settlements/service";
 import { todayKst } from "@/lib/crawler/airseoul";
@@ -13,7 +15,8 @@ import { can } from "@/lib/auth/roles";
 export const dynamic = "force-dynamic";
 
 /** 회계관리 › 지출결의서: 거래처에 보낼 돈을 결의서로 올려 결재 → 지급까지 따라간다 */
-export default async function ExpensesPage() {
+export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
+  const status = oneOf((await searchParams).status, ["", "open", ...VOUCHER_STATUSES] as const, "open"); // 머리줄 알림은 ?status=submitted 로 들어온다
   const [items, partners, settlements, actor] = await Promise.all([listVouchers(), listPartners(), listSettlements(), currentActor()]);
   const sum = (st: string) => items.filter((v) => v.status === st).reduce((a, v) => a + v.amountKrw, 0);
   const count = (st: string) => items.filter((v) => v.status === st).length;
@@ -35,7 +38,7 @@ export default async function ExpensesPage() {
         ]}
         actions={<AccountingTabs current="expenses" />}
       />
-      <ExpenseBoard canApprove={can(actor?.role, "voucher.approve")} canPay={can(actor?.role, "voucher.pay")} items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} closed={settlements.filter((s) => s.closed).map((s) => s.id)} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
+      <ExpenseBoard key={status} initialStatus={status} canApprove={can(actor?.role, "voucher.approve")} canPay={can(actor?.role, "voucher.pay")} items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} closed={settlements.filter((s) => s.closed).map((s) => s.id)} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
     </>
   );
 }

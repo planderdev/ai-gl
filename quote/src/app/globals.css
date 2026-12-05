@@ -186,6 +186,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 @media (max-width: 1024px) { .admin-sidebar { display: none; } .admin-content { padding: var(--space-16); } .admin-page-head { padding: var(--space-20); } }
 /* 좁은 화면: 제목과 버튼 줄을 위아래로 쌓는다(버튼이 제목 칸을 밀어 글자가 세로로 서지 않게) */
 @media (max-width: 640px) { .admin-page-head { flex-direction: column; } .admin-page-head__actions { flex-shrink: 1; } }
+/* 머리줄 알림(새 문의 · 예약 대기 · 결재). 건수가 있으면 숫자를 빨갛게 — 색만이 아니라 아이콘·이름·숫자로 함께 알린다 */
+.admin-alerts { display: flex; align-items: center; gap: var(--space-6); }
+.admin-alert { display: inline-flex; align-items: center; gap: var(--space-6); min-height: 40px; padding: 0 var(--space-12); border-radius: var(--radius-full); border: 1px solid var(--admin-border); background: var(--admin-surface); color: var(--admin-text-muted); font-size: var(--font-size-13); font-weight: var(--font-weight-semibold); white-space: nowrap; }
+.admin-alert:hover, .admin-alert:focus-visible { border-color: var(--admin-border-strong); color: var(--admin-text-strong); }
+.admin-alert i { font-size: 17px; line-height: 1; }
+.admin-alert__count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-full); background: var(--admin-surface-muted); color: var(--admin-text-muted); font-size: var(--font-size-12); font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; }
+.admin-alert[data-on="true"] { color: var(--admin-text-strong); }
+.admin-alert[data-on="true"] .admin-alert__count { background: var(--admin-danger); color: #fff; }
+/* 머리줄이 좁아지면 이름을 접고 아이콘·숫자만 남긴다(글자가 겹치거나 세로로 서지 않게) */
+@media (max-width: 1360px) { .admin-header__page-title, .admin-alert__label { display: none; } .admin-alert { padding: 0 var(--space-10); } }
+@media (max-width: 860px) { .admin-header__wide, .admin-header__brand-text { display: none; } .admin-header { gap: var(--space-8); } .admin-header__right { gap: var(--space-6); } .admin-alerts { gap: 4px; } .admin-user-chip { min-height: 36px; padding: 0 4px; } .admin-alert { min-height: 36px; padding: 0 6px; gap: 3px; } }
+@media (max-width: 480px) { .admin-header__export { display: none; } }
 
 /* ---------- 로그인 (admin/assets/css/login.css) ---------- */
 .admin-login { position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-24); overflow: hidden; }

@@ -34,11 +34,11 @@ const touchesLines = (id: Action) => id === "pay" || id === "unpay";
  * canApprove·canPay: 이 계정의 역할로 결재완료·결재취소 / 지급처리·지급취소를 할 수 있는지(서버도 같은 검사를 한다).
  * closed: 마감된 정산의 id. 그 정산에 묶인 결의서는 지급처리·지급취소·삭제를 잠그고 이유를 보여 준다(서버도 같은 이유로 거절한다).
  */
-export default function ExpenseBoard({ items, partners, codes, closed, today, canApprove, canPay }: { items: ExpenseVoucher[]; partners: Partner[]; codes: Record<string, string>; closed: string[]; today: string; canApprove: boolean; canPay: boolean }) {
+export default function ExpenseBoard({ items, partners, codes, closed, today, canApprove, canPay, initialStatus = "open" }: { items: ExpenseVoucher[]; partners: Partner[]; codes: Record<string, string>; closed: string[]; today: string; canApprove: boolean; canPay: boolean; initialStatus?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("open");
+  const [status, setStatus] = useState(initialStatus);
   const [month, setMonth] = useState("");
   const [account, setAccount] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
