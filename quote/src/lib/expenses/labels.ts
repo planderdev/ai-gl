@@ -19,7 +19,7 @@ export const VOUCHER_UNDO_PATH = "지급완료면 지급취소 → 결재완료�
  */
 export const selfSubmitted = (v: Pick<ExpenseVoucher, "submittedById">, me: string | null | undefined) => !!me && !!v.submittedById && v.submittedById === me;
 /** 본인이 올린 결의서라 결재완료하지 못한 이유 문구 */
-export const selfApproveMessage = (vouchers = 1) => `본인이 결재상신한 결의서${vouchers > 1 ? ` ${vouchers}장` : ""}은 결재완료할 수 없습니다. 다른 관리자가 결재하거나, 반려한 뒤 다른 계정이 다시 상신해야 합니다.`;
+export const selfApproveMessage = (vouchers = 1) => `본인이 결재상신한 결의서${vouchers > 1 ? ` ${vouchers}장은` : "는"} 결재완료할 수 없습니다. 다른 관리자가 결재하거나, 반려한 뒤 다른 계정이 다시 상신해야 합니다.`;
 
 /** 정산 줄을 가리키는 키(`정산 id:줄 id`). 결의서의 `links` 와 지급 내역 화면이 같은 키를 쓴다 */
 export const lineKey = (l: { settlementId: string; lineId: string }) => `${l.settlementId}:${l.lineId}`;
