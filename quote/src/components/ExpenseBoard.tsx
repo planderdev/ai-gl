@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition, type FormEvent, type ReactNode } from
 import type { ExpenseVoucher, VoucherStatus } from "@/types";
 import { ACCOUNTS, PAY_METHOD_LABEL, VOUCHER_CHIP, VOUCHER_STATUSES, VOUCHER_STATUS_LABEL } from "@/lib/expenses/labels";
 import { krw } from "@/lib/format";
+import { whoCan } from "@/lib/auth/roles";
 
 /** 지출결의서: 작성 → 결재상신 → 결재완료 → 지급완료. 여러 장을 골라 한 번에 다음 단계로 넘긴다 */
 type Partner = { name: string; bankInfo: string };
@@ -25,7 +26,8 @@ const Field = ({ label, hint, wide, children }: { label: string; hint?: string; 
 
 const sids = (v: ExpenseVoucher) => [...new Set((v.links ?? []).map((l) => l.settlementId))];
 
-export default function ExpenseBoard({ items, partners, codes, today }: { items: ExpenseVoucher[]; partners: Partner[]; codes: Record<string, string>; today: string }) {
+/** canApprove·canPay: 이 계정의 역할로 결재완료 / 지급처리·지급취소를 할 수 있는지(서버도 같은 검사를 한다) */
+export default function ExpenseBoard({ items, partners, codes, today, canApprove, canPay }: { items: ExpenseVoucher[]; partners: Partner[]; codes: Record<string, string>; today: string; canApprove: boolean; canPay: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
@@ -51,6 +53,8 @@ export default function ExpenseBoard({ items, partners, codes, today }: { items:
   const allPicked = shown.length > 0 && shown.every((v) => picked.has(v.id));
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const refresh = () => start(() => router.refresh());
+  /** 역할이 모자라 누를 수 없는 단계면 그 이유 */
+  const blocked = (id: Action) => (id === "approve" && !canApprove ? whoCan("voucher.approve") : (id === "pay" || id === "unpay") && !canPay ? whoCan("voucher.pay") : "");
 
   async function run(a: (typeof ACTIONS)[number]) {
     const rows = pickedRows.filter((v) => v.status === a.from);
@@ -113,11 +117,12 @@ export default function ExpenseBoard({ items, partners, codes, today }: { items:
         </div>
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-2 text-sm">
           <b>{pickedRows.length}장 선택</b>{pickedRows.length > 0 && <span className="tabular-nums text-[var(--admin-text-muted)]">{krw(pickedRows.reduce((a, v) => a + v.amountKrw, 0))}원</span>}
-          {ACTIONS.map((a) => { const n = pickedRows.filter((v) => v.status === a.from).length; return (
-            <button key={a.id} type="button" className={`admin-btn admin-btn--xs ${a.primary ? "admin-btn--primary" : "admin-btn--light"}`} disabled={busy || !n} onClick={() => run(a)} title={`${VOUCHER_STATUS_LABEL[a.from]} 단계의 결의서에만 적용됩니다`}><i className={a.icon} /> {a.label}{n ? ` ${n}` : ""}</button>
+          {ACTIONS.map((a) => { const n = pickedRows.filter((v) => v.status === a.from).length, why = blocked(a.id); return (
+            <button key={a.id} type="button" className={`admin-btn admin-btn--xs ${a.primary && !why ? "admin-btn--primary" : "admin-btn--light"}`} disabled={busy || !n || !!why} onClick={() => run(a)} title={why || `${VOUCHER_STATUS_LABEL[a.from]} 단계의 결의서에만 적용됩니다`}><i className={why ? "ri-lock-line" : a.icon} /> {a.label}{n && !why ? ` ${n}` : ""}</button>
           ); })}
           <label className="flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">지급일 <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!h-8" /></label>
           {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
+          {(!canApprove || !canPay) && <span className="text-xs text-[var(--admin-text-soft)]"><i className="ri-lock-line" /> 결재완료·지급처리는 정산·회계 책임자가 합니다</span>}
         </div>
         <div className="max-h-[68vh] overflow-auto">
           <table className="admin-table min-w-[1180px]">

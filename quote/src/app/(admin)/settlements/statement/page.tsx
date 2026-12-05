@@ -6,6 +6,7 @@ import { CATEGORY_LABEL, COST_CATEGORIES, STAGE_LABEL, stageOf, sumOf, totalsOf 
 import { inPeriod, md, oneOf, periodOf, str } from "@/lib/period";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
+import { requirePage } from "@/lib/auth/access";
 
 export const dynamic = "force-dynamic";
 const SCOPES = [["all", "전체"], ["confirmed", "확정 이상"], ["closed", "마감만"]] as const;
@@ -13,6 +14,7 @@ const rate = (v: number | null) => (v == null ? "-" : `${(v * 100).toFixed(1)}%`
 
 /** 정산관리 › 수지계산서: 출발일 기간의 정산을 한 줄씩, 항목별 경비와 수익까지 펼쳐 본다 */
 export default async function StatementPage({ searchParams }: PageProps<"/settlements/statement">) {
+  await requirePage("profit.view"); // 정산·회계 책임자 이상
   const sp = await searchParams;
   const today = todayKst();
   const p = periodOf(sp, { from: `${today.slice(0, 4)}-01-01`, to: `${today.slice(0, 4)}-12-31` });

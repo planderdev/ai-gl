@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
+import { ForbiddenError } from "@/lib/auth/roles";
 
 export const json = (data: unknown, init?: ResponseInit) => NextResponse.json(data, init);
 export const fail = (message: string, status = 400, extra?: Record<string, unknown>) => NextResponse.json({ error: message, ...extra }, { status });
@@ -22,9 +23,13 @@ export async function parseBody<T>(req: Request, schema: ZodType<T>): Promise<{ 
   }
 }
 
+/** 권한이 없어 거절한 요청(ForbiddenError)은 403 과 이유 문구, 그 밖의 오류는 500 */
 export const handle = <A extends unknown[]>(fn: (...a: A) => Promise<Response>) => async (...a: A) => {
   try { return await fn(...a); }
-  catch (e) { console.error(e); return fail(e instanceof Error ? e.message : "internal_error", 500); }
+  catch (e) {
+    if (e instanceof ForbiddenError) return fail(e.message, 403);
+    console.error(e); return fail(e instanceof Error ? e.message : "internal_error", 500);
+  }
 };
 
 /** 동적 세그먼트가 퍼센트 인코딩된 채 전달되는 경우(한글 id) 복원 */

@@ -21,4 +21,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 지출결의서(`src/lib/expenses/`)의 단계(작성 → 결재상신 → 결재완료 → 지급완료)는 `setVoucherStatus` 한 곳에서만 넘긴다. 정산 줄의 지급 상태는 반드시 `payLines` 로 바꾼다.
 - 은행 입금(`src/lib/deposits/`)은 정산의 입금 내역을 `updateSettlement` 로만 고친다(마감 잠금을 그대로 따른다). 입금 줄 id 는 `rc_dp_` 로 시작한다.
 - 화면(클라이언트 컴포넌트)에서 쓰는 라벨·계산은 `labels.ts` 에 둔다. `service.ts` 는 저장소를 읽으므로 클라이언트에서 가져오지 않는다.
+- 계정 역할(담당자 < 정산·회계 책임자 < 관리자)은 `src/lib/auth/roles.ts`(권한 정의, 화면·서버 공용)와 `src/lib/auth/access.ts`(`LOGIN_ROLES` 읽기, 서버 전용)에 있다. 역할로 막는 일은 **서버**에서 검사한다: 서비스는 `assertCan(actor, 권한)`, API 라우트는 `currentActor()` · `requireActor()`, 페이지는 `requirePage()`. 거절은 `ForbiddenError` → 403 + 이유 문구(`handle` 이 바꾼다). 화면은 `can()` 으로 메뉴·버튼을 숨기거나 잠그기만 하고, 화면에서만 막는 일을 만들지 않는다.
+- 새로 막을 일은 `Permission` 에 더한다. 단계를 바꾸는 함수(`setVoucherStatus` · `setStage` · `updateSettlement` · `removeSettlement`)를 API 에서 부를 때는 요청한 사람(actor)을 넘긴다. actor 없이 부르면 단계를 바꿀 수 없다. 역할을 세션 쿠키나 저장소에 넣지 않는다.
 - 직원(`cms-staff`)에 주민등록번호·주소·급여 칸을 추가하지 않는다. 급여·문자 발송은 권한 분리와 발송 업체가 정해진 뒤에 만든다.

@@ -38,6 +38,8 @@ const accounts = () => new Map(
     .map((s) => { const i = s.indexOf(":"); return [s.slice(0, i).trim().toLowerCase(), s.slice(i + 1).trim()] as const; })
     .filter(([id, hash]) => id && hash),
 );
+/** 개별 비밀번호(LOGIN_ACCOUNTS)가 있는 계정인지 */
+export const hasOwnPassword = (id: string) => accounts().has(id.trim().toLowerCase());
 /** 로그인 화면에 비밀번호 칸을 보여줄지 */
 export const passwordRequired = () => !!process.env.APP_PASSWORD || accounts().size > 0;
 /** 허용 계정 목록(LOGIN_ALLOWED_IDS + LOGIN_ACCOUNTS 의 아이디). 비어 있으면 아무 이름이나 허용 */

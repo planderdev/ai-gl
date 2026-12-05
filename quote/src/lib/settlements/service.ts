@@ -5,6 +5,7 @@ import { computeRow } from "@/lib/pricing/engine";
 import { buildContext, products } from "@/lib/products/service";
 import { getSettings } from "@/lib/masters/service";
 import type { SglBooking } from "@/lib/sgl/bookings";
+import { assertCan, type Actor } from "@/lib/auth/roles";
 import { linesFromCost, salePerPersonOf, totalsOf } from "./calc";
 
 /**
@@ -106,8 +107,9 @@ const PAY_FIELDS = ["payStatus", "payRequestDate", "payDate", "memo", "timing"] 
  * - 정산중: 전부
  * - 정산확정: 입금 내역·담당자·메모와 줄의 지급 정보(상태·요청일·지급일·직후불·비고)만. 확정취소·마감은 가능
  * - 마감: 마감취소만
+ * 단계가 실제로 바뀌는 요청(확정·확정취소·마감·마감취소)은 actor 의 역할을 검사한다. actor 없이 부르면 단계를 바꿀 수 없다(입금 연결 같은 내부 호출용).
  */
-export async function updateSettlement(id: string, patch: SettlementPatch): Promise<Settlement | null> {
+export async function updateSettlement(id: string, patch: SettlementPatch, actor?: Actor | null): Promise<Settlement | null> {
   const cur = await getSettlement(id);
   if (!cur) return null;
   const now = nowIso();
@@ -131,11 +133,13 @@ export async function updateSettlement(id: string, patch: SettlementPatch): Prom
     if (confirmed === true || closed === true) { next.confirmed = true; next.confirmedAt = now; }
     if (closed === true) { next.closed = true; next.closedAt = now; }
   }
+  if (!!next.confirmed !== !!cur.confirmed || !!next.closed !== !!cur.closed) assertCan(actor, "settlement.stage");
   return store().upsert(tidy({ ...next, id, code: cur.code, createdAt: cur.createdAt, updatedAt: now }));
 }
 
-/** 목록에서 여러 건을 한 번에 확정·확정취소·마감·마감취소. 이미 그 단계이거나 순서가 맞지 않는 건은 건너뛴다 */
-export async function setStage(ids: string[], action: "confirm" | "unconfirm" | "close" | "reopen") {
+/** 목록에서 여러 건을 한 번에 확정·확정취소·마감·마감취소. 이미 그 단계이거나 순서가 맞지 않는 건은 건너뛴다. 권한이 없으면 ForbiddenError */
+export async function setStage(ids: string[], action: "confirm" | "unconfirm" | "close" | "reopen", actor: Actor | null) {
+  assertCan(actor, "settlement.stage");
   const want = new Set(ids);
   const now = nowIso();
   const changed: Settlement[] = [];
@@ -170,10 +174,12 @@ export async function reloadCost(id: string): Promise<Settlement | null> {
   return store().upsert(tidy({ ...cur, exchangeRate: cost.product.exchangeRate, productName: cost.product.name, region: cost.product.region, nights: cost.product.nights, returnDate: addDays(cur.departDate, cost.product.nights), lines: [...fresh, ...cur.lines.filter((l) => l.source !== "cost")], updatedAt: nowIso() }));
 }
 
-export async function removeSettlement(id: string) {
+/** 확정된 정산을 지우는 것은 확정을 푸는 것과 같으므로 같은 권한을 본다 */
+export async function removeSettlement(id: string, actor?: Actor | null) {
   const cur = await store().get(id);
   if (!cur) return false;
   if (cur.closed) throw new SettlementError("마감된 정산은 지울 수 없습니다. 먼저 마감을 취소하세요.");
+  if (cur.confirmed) assertCan(actor, "settlement.stage");
   await store().remove(id);
   return true;
 }

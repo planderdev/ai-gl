@@ -1,6 +1,10 @@
 import { fail, handle, json, decodeId } from "@/lib/api";
 import { collectionById } from "@/lib/cms/schema";
 import { getItem, removeItem, updateItem } from "@/lib/cms/service";
+import { requireActor } from "@/lib/auth/access";
+
+/** 등록·수정·삭제에 권한이 걸린 컬렉션(기준정보)은 역할을 본다 → 아니면 403 */
+const guardWrite = async (cid: string) => { const perm = collectionById(cid)?.writePerm; if (perm) await requireActor(perm); };
 
 export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/cms/[collection]/[id]">) => {
   const p = await ctx.params; const c = collectionById(decodeId(p.collection));
@@ -10,10 +14,12 @@ export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/cms/[col
 });
 export const PUT = handle(async (req: Request, ctx: RouteContext<"/api/cms/[collection]/[id]">) => {
   const p = await ctx.params;
+  await guardWrite(decodeId(p.collection));
   try { const item = await updateItem(decodeId(p.collection), decodeId(p.id), await req.json()); return item ? json(item) : fail("not_found", 404); }
   catch (e) { return fail((e as Error).message, 422); }
 });
 export const DELETE = handle(async (_req: Request, ctx: RouteContext<"/api/cms/[collection]/[id]">) => {
   const p = await ctx.params;
+  await guardWrite(decodeId(p.collection));
   return (await removeItem(decodeId(p.collection), decodeId(p.id))) ? json({ ok: true }) : fail("not_found", 404);
 });

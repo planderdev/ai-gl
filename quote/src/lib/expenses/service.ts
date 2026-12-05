@@ -3,12 +3,14 @@ import { collection, newId, nowIso } from "@/lib/store/collection";
 import { CATEGORY_LABEL, lineForeign, lineKrw } from "@/lib/settlements/calc";
 import { listSettlements, payLines } from "@/lib/settlements/service";
 import { listPartners } from "@/lib/partners/service";
+import { assertCan, type Actor, type Permission } from "@/lib/auth/roles";
 import { VOUCHER_STATUS_LABEL } from "./labels";
 export * from "./labels";
 
 /**
  * 지출결의서 저장소(컬렉션 `expense-vouchers`, 한 파일).
  * 진행: 작성 → 결재상신 → 결재완료 → 지급완료. 금액·거래처는 ‘작성’ 단계에서만 고칠 수 있다(setStatus·updateVoucher 가 지킨다).
+ * 결재완료·지급처리·지급취소는 정산·회계 책임자 이상만 한다(setVoucherStatus 가 역할을 검사한다).
  * 지급 내역에서 고른 줄로 만든 결의서는 정산 줄과 묶여, 지급완료로 넘기면 그 줄도 지급완료가 된다.
  */
 const store = () => collection<ExpenseVoucher>("expense-vouchers");
@@ -63,8 +65,13 @@ const FLOW: Record<VoucherAction, { from: VoucherStatus; to: VoucherStatus }> = 
   submit: { from: "draft", to: "submitted" }, approve: { from: "submitted", to: "approved" }, reject: { from: "submitted", to: "draft" },
   pay: { from: "approved", to: "paid" }, unpay: { from: "paid", to: "approved" },
 };
-/** 여러 장을 한 번에 다음 단계로. 지금 단계가 맞지 않는 결의서는 건너뛴다 */
-export async function setVoucherStatus(ids: string[], action: VoucherAction, user: string, date?: string) {
+/** 역할이 있어야 넘길 수 있는 단계. 결재상신·반려(작성으로 되돌리기)는 누구나 한다 */
+const ACTION_PERM: Partial<Record<VoucherAction, Permission>> = { approve: "voucher.approve", pay: "voucher.pay", unpay: "voucher.pay" };
+/** 여러 장을 한 번에 다음 단계로. 지금 단계가 맞지 않는 결의서는 건너뛴다. 결재완료·지급처리·지급취소는 권한이 없으면 ForbiddenError */
+export async function setVoucherStatus(ids: string[], action: VoucherAction, actor: Actor | null, date?: string) {
+  const perm = ACTION_PERM[action];
+  if (perm) assertCan(actor, perm);
+  const user = actor?.name || "관리자";
   const want = new Set(ids), flow = FLOW[action], now = nowIso(), day = date ?? now.slice(0, 10);
   const changed: ExpenseVoucher[] = [];
   let skipped = 0;

@@ -4,6 +4,7 @@ import SettlementTabs from "@/components/SettlementTabs";
 import { listSettlements } from "@/lib/settlements/service";
 import { CATEGORY_LABEL, COST_CATEGORIES, sumOf, summarize, type GroupSummary } from "@/lib/settlements/calc";
 import { krw } from "@/lib/format";
+import { requirePage } from "@/lib/auth/access";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ function SummaryTable({ title, hint, first, rows, total, label }: { title: strin
 
 /** 정산관리 › 수익 현황: 출발 월·지역·상품별 수지 */
 export default async function SettlementReportPage({ searchParams }: PageProps<"/settlements/report">) {
+  await requirePage("profit.view"); // 정산·회계 책임자 이상
   const q = await searchParams;
   const scope = SCOPES.some(([k]) => k === q.scope) ? (q.scope as (typeof SCOPES)[number][0]) : "all";
   const year = typeof q.year === "string" && /^\d{4}$/.test(q.year) ? q.year : "";

@@ -2,6 +2,7 @@ import Link from "next/link";
 import PageHead from "@/components/PageHead";
 import { browserOf, listLoginLogs } from "@/lib/logs/service";
 import { displayName } from "@/lib/auth/session";
+import { requirePage } from "@/lib/auth/access";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { hrefOf, isDay, oneOf, shiftDays, str } from "@/lib/period";
 
@@ -13,6 +14,7 @@ const kstDay = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600_000)
 
 /** 기준정보 › 로그인 이력: 누가 언제 어디서 로그인했는지, 실패한 시도는 무엇인지 */
 export default async function LoginLogsPage({ searchParams }: PageProps<"/logs/logins">) {
+  await requirePage("logs.view"); // 관리자만
   const sp = await searchParams;
   const today = todayKst();
   const from = isDay(sp.from) ? sp.from : shiftDays(today, -30), to = isDay(sp.to) ? sp.to : today;
