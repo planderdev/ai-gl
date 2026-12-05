@@ -88,6 +88,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 수익 = 판매금액 + 기타수익 − 총경비. 미수금 = 판매금액 − 입금 합계.
 - 단계: 정산중(전부 수정) → **정산확정**(금액·거래처 잠금, 입금·지급 정보·담당자·메모만) → **정산마감**(전부 잠금, 마감취소만). 규칙 위반은 409. 확정·확정취소·마감·마감취소와 확정된 정산의 삭제는 관리자만 한다(아니면 403, 아래 “계정 역할 · 권한”).
 - **지급 처리** `payLines`(`service.ts`): 지급 내역에서 고른 줄을 지급요청·지급완료·미지급으로 바꾼다. 마감된 정산의 줄은 건너뛴다(`skipped`). **지출결의서에 묶인 줄은 결의서로만 지급 상태를 바꾼다** — 여기서는 건너뛰고 `linked`(줄 수) · `linkedCodes`(결의번호) · `linkedReason`(이유 문구)으로 알려 주며, 묶인 줄뿐이라 한 줄도 바꾸지 못했으면 409 + 이유(“지출결의서(V-…)에 묶인 줄입니다. 지급 상태는 회계관리 › 지출결의서에서 바꾸세요…”). 화면(`/settlements/payables`)은 같은 계산(`expenses/labels.ts` 의 `voucherCodeByLine`)으로 묶인 줄의 선택 칸을 잠그고 결의번호를 보여 준다. 화면을 연 뒤에 묶인 줄을 보내 거절되면 이유를 보여 주고 목록을 새로 읽는다.
+- **정산 상세의 저장**(`updateSettlement`)도 묶인 줄의 지급 상태·지급요청일·지급일자는 바꾸지 않는다. 보낸 값과 상관없이 지금 값을 지킨다(`keepLinkedPay`, 정산중·정산확정 모두). 거절하지 않고 지키는 이유: 화면은 줄을 통째로 보내므로, 열어 둔 사이에 결의서가 지급처리되면 손대지 않은 저장도 예전 값을 싣고 오기 때문이다. 금액·거래처·직후불·비고는 전처럼 고친다. 화면(`/settlements/[id]`)은 같은 계산으로 그 세 칸을 잠그고 결의번호를 보여 준다.
 - 결제된 고객 사이트 예약(`cms-bookings` 의 결제완료·예약확정 중 `source: sgl-web` 이거나 원가표와 이어진 것)은 정산 목록을 읽을 때 `syncPaidBookings` 가 정산으로 만든다. 예약관리에 손으로 넣은 예약은 정산 등록에서 직접 만든다. 예약 결제 금액은 입금 내역의 `rc_bk_<예약번호>` 한 줄로 맞추고, 관리자가 넣은 입금 줄은 건드리지 않는다.
 - 화면: `/settlements`(정산 현황 — 조건·일괄 확정/마감·등록), `/settlements/[id]`(정산 상세 — 탭별 항목·입금·단계), `/settlements/payables`(지급 내역 — 거래처별·일괄 지급 처리), `/settlements/report`(수익 현황 — 출발 월·지역·상품별).
 - API (세션 또는 `x-api-key`)
@@ -96,7 +97,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 |---|---|---|
 | GET · POST | `/api/settlements` | 목록(합계 포함, 예약 동기화) / 등록 `{ productId?, departDate, people, customerName, saleAmount?, paidAmount?, paidDate?, manager?, memo? }` — `productId` 가 없으면 `productName · region · nights` |
 | GET | `/api/settlements/preview?productId=&date=&people=` | 등록 전 미리 보기: 1인 판매가 · 원가 합계 · 항공 운임 유무 |
-| GET · PATCH · DELETE | `/api/settlements/[id]` | 한 건. PATCH 는 보낸 칸만(`lines` · `receipts` 는 통째로), `confirmed` · `closed` 로 단계 변경 |
+| GET · PATCH · DELETE | `/api/settlements/[id]` | 한 건. PATCH 는 보낸 칸만(`lines` · `receipts` 는 통째로), `confirmed` · `closed` 로 단계 변경. 지출결의서에 묶인 줄의 `payStatus` · `payRequestDate` · `payDate` 는 보낸 값을 쓰지 않고 그대로 둔다 |
 | POST | `/api/settlements/[id]/reload-cost` | 원가표에서 다시 가져오기(정산중만) |
 | POST | `/api/settlements/stage` | `{ ids, action: confirm \| unconfirm \| close \| reopen }` 일괄 단계 변경 |
 | POST | `/api/settlements/pay` | `{ lines: [{ settlementId, lineId }], payStatus, date? }` 일괄 지급 처리 → `{ updated, skipped, linked, linkedCodes?, linkedReason? }`. 마감된 정산의 줄(`skipped`)과 지출결의서에 묶인 줄(`linked`)은 건너뛰고, 묶인 줄뿐이라 바꾼 줄이 없으면 409 |
@@ -169,8 +170,8 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 금액·거래처는 작성 단계에서만 고친다. 그 뒤에는 지급 계좌·지급 예정일·메모만(위반은 409). 작성 단계의 결의서만 지울 수 있다.
 - **지급 내역 → 결의서**: `createVouchersFromLines` 가 고른 정산 줄을 거래처·화폐별로 한 장씩 묶고(`links`), 그 줄을 지급요청으로 올린다. 이미 묶인 줄·지급완료 줄·마감된 정산의 줄은 건너뛴다. 지급 계좌는 부가정보 › 거래처에서 이름이 같은 거래처의 계좌를 가져온다.
 - 지급완료로 넘기면 묶인 정산 줄도 `payLines` 로 지급완료(그 지급일)가 되고, 지급취소하면 지급요청으로 돌아간다. 묶인 결의서를 지우면 줄은 미지급으로 돌아간다.
-- **묶인 줄의 지급 상태는 결의서로만 바꾼다.** 지급 내역의 직접 지급 처리(`POST /api/settlements/pay`)가 묶인 줄을 바꾸면 결의서는 결재완료인데 줄은 지급완료, 결의서는 지급완료인데 줄은 미지급처럼 서로 어긋나고, 관리자만 하는 지급처리를 거치지 않게 된다. 그래서 `payLines` 는 결의서를 읽어 묶인 줄을 건너뛰고(위 “정산관리”의 지급 처리), 결의서 쪽 호출(`setVoucherStatus` · `removeVoucher` · `createVouchersFromLines`)만 `{ fromVoucher: true }` 로 그 줄을 바꾼다. 묶음을 풀려면 결의서를 작성 단계로 되돌려(반려) 지운다 — 결재완료 뒤에는 작성으로 되돌리는 단계가 없어, 그 줄은 지급처리로만 지급완료가 된다.
-- 아직 막지 않은 것: 정산 상세의 저장(`PATCH /api/settlements/[id]` 의 `lines`)은 묶인 줄을 잠그지 않는다. 그 화면에서 묶인 줄의 지급 상태·날짜를 직접 고치거나 줄을 지우면 결의서와 어긋날 수 있다.
+- **묶인 줄의 지급 상태는 결의서로만 바꾼다.** 지급 내역의 직접 지급 처리(`POST /api/settlements/pay`)나 정산 상세의 저장(`PATCH /api/settlements/[id]`)이 묶인 줄을 바꾸면 결의서는 결재완료인데 줄은 지급완료, 결의서는 지급완료인데 줄은 미지급처럼 서로 어긋나고, 관리자만 하는 지급처리를 거치지 않게 된다. 그래서 `payLines` 는 결의서를 읽어 묶인 줄을 건너뛰고 `updateSettlement` 는 그 줄의 지급 상태·날짜를 지키며(위 “정산관리”), 결의서 쪽 호출(`setVoucherStatus` · `removeVoucher` · `createVouchersFromLines`)만 `{ fromVoucher: true }` 로 그 줄을 바꾼다. 묶음을 풀려면 결의서를 작성 단계로 되돌려(반려) 지운다 — 결재완료 뒤에는 작성으로 되돌리는 단계가 없어, 그 줄은 지급처리로만 지급완료가 된다.
+- 아직 막지 않은 것: 묶인 줄이 **없어지는** 경우는 살피지 않는다. 정산 상세에서 묶인 줄을 지우거나(정산중), ‘원가 가져오기’를 하거나(원가에서 온 줄의 id 가 새로 만들어진다), 정산을 지우면 모두 200 이고 결의서의 `links` 는 없는 줄을 가리킨 채 남는다(2026-12-06 로컬에서 확인). 결재완료된 결의서는 작성으로 되돌릴 수 없어, 막으려면 그 줄·정산을 지울 길도 함께 정해야 한다.
 - **마감된 정산에 묶인 결의서**는 지급처리·지급취소·삭제를 하지 않는다(마감된 정산은 줄을 바꿀 수 없어, 결의서만 바뀌고 정산 줄은 그대로 남기 때문). `setVoucherStatus` 가 그런 결의서를 건너뛰고(`skipped` 에 포함) `locked`(장수) · `lockedCodes` · `lockedReason`(이유 문구)으로 알려 주며, 그 때문에 한 장도 넘기지 못했으면 409 + 이유(“마감된 정산(S-…)에 묶인 결의서입니다. 먼저 정산 마감을 취소하세요.”)를 돌려준다. 삭제도 409. 화면(`/expenses`)은 같은 계산(`labels.ts` 의 `closedLinksOf`)으로 그 결의서에 ‘정산 마감’을 표시하고 지급처리·지급취소·지우기 버튼을 잠근 채 이유를 보여 준다. 결재상신·결재완료·반려는 정산 줄을 바꾸지 않으므로 마감과 상관없이 된다.
 
 ### 은행 입금 (`src/lib/deposits/`, `/deposits`)

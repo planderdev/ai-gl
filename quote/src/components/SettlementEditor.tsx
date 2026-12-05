@@ -6,6 +6,7 @@ import type { PayStatus, PayTiming, Settlement, SettlementCategory, SettlementLi
 import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, PAY_STATUSES, RECEIPT_METHOD_LABEL, STAGE_LABEL, TIMING_LABEL, lineForeign, lineKrw, newLineId, stageOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
 import { krw } from "@/lib/format";
 import { docHref } from "@/lib/trips/labels";
+import { lineKey, linkedLockMessage } from "@/lib/expenses/labels";
 import { STAGE_CHIP } from "./SettlementBoard";
 import { whoCan } from "@/lib/auth/roles";
 
@@ -47,8 +48,11 @@ const Tile = ({ label, value, sub, tone, big }: { label: string; value: string; 
 );
 const Field = ({ label, children, wide, hint }: { label: string; children: React.ReactNode; wide?: boolean; hint?: string }) => (<label className={`block text-sm ${wide ? "md:col-span-2" : ""}`}><span className="admin-label mb-1 block">{label}{hint && <span className="admin-help ml-1.5">{hint}</span>}</span>{children}</label>);
 
-/** canStage: 이 계정의 역할로 확정·마감(취소 포함)과 확정된 정산 삭제를 할 수 있는지(서버도 같은 검사를 한다) */
-export default function SettlementEditor({ initial, suppliers, managers = [], today, booking, hasProduct, canStage }: { initial: Settlement; suppliers: string[]; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean; canStage: boolean }) {
+/**
+ * canStage: 이 계정의 역할로 확정·마감(취소 포함)과 확정된 정산 삭제를 할 수 있는지(서버도 같은 검사를 한다).
+ * voucherOf: 줄(`정산 id:줄 id`) → 묶인 지출결의서 번호. 묶인 줄의 지급 상태·요청일·지급일은 결의서로만 바뀌므로 그 세 칸을 잠근다(서버도 저장할 때 그 값을 지킨다).
+ */
+export default function SettlementEditor({ initial, suppliers, managers = [], today, booking, hasProduct, canStage, voucherOf = {} }: { initial: Settlement; suppliers: string[]; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean; canStage: boolean; voucherOf?: Record<string, string> }) {
   const router = useRouter();
   const [s, setS] = useState<Settlement>(initial);
   const [base, setBase] = useState(() => JSON.stringify(initial));
@@ -127,6 +131,7 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
 
   const lineRow = (l: SettlementLine) => {
     const income = l.category === "income", jpy = l.currency === "JPY";
+    const vcode = voucherOf[lineKey({ settlementId: s.id, lineId: l.id })], payLocked = closed || !!vcode;
     return (
       <tr key={l.id} className={l.payStatus === "paid" && !income ? "bg-[color-mix(in_srgb,var(--admin-success-soft)_35%,transparent)]" : ""}>
         <td className="td !text-left">
@@ -144,9 +149,9 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
         <td className="td">
           <NumCell label="원화합계" disabled={!open} value={l.amountKrw} placeholder={fmt(lineKrw({ ...l, amountKrw: undefined }))} onChange={(v) => setLine(l.id, { amountKrw: v })} className={`!w-28 !font-bold ${l.amountKrw != null ? "bg-orange-50 text-orange-900" : "placeholder:text-[var(--admin-text-strong)] placeholder:opacity-100"}`} />
         </td>
-        <td className="td !text-left">{income ? <span className="text-[var(--admin-text-soft)]">-</span> : <select aria-label="지급상태" disabled={closed} value={l.payStatus} onChange={(e) => setPay(l, e.target.value as PayStatus)} className={`!h-7 !rounded-full !border-0 !py-0 !pl-2.5 !pr-6 !text-xs font-bold ${PAY_CHIP[l.payStatus]}`}>{PAY_STATUSES.map((p) => <option key={p} value={p}>{PAY_LABEL[p]}</option>)}</select>}</td>
-        <td className="td !text-left">{income ? null : <input type="date" aria-label="지급요청일" disabled={closed} value={l.payRequestDate ?? ""} onChange={(e) => setLine(l.id, { payRequestDate: e.target.value || undefined })} className="cell-input !w-[7.5rem] !text-left" />}</td>
-        <td className="td !text-left">{income ? null : <input type="date" aria-label="지급일자" disabled={closed} value={l.payDate ?? ""} onChange={(e) => setLine(l.id, e.target.value ? { payDate: e.target.value, payStatus: "paid" } : { payDate: undefined })} className="cell-input !w-[7.5rem] !text-left" />}</td>
+        <td className="td !text-left">{income ? <span className="text-[var(--admin-text-soft)]">-</span> : <><select aria-label="지급상태" disabled={payLocked} title={vcode ? linkedLockMessage([vcode]) : undefined} value={l.payStatus} onChange={(e) => setPay(l, e.target.value as PayStatus)} className={`!h-7 !rounded-full !border-0 !py-0 !pl-2.5 !pr-6 !text-xs font-bold ${PAY_CHIP[l.payStatus]}`}>{PAY_STATUSES.map((p) => <option key={p} value={p}>{PAY_LABEL[p]}</option>)}</select>{vcode && <Link href="/expenses" className="mt-0.5 block whitespace-nowrap text-[11px] text-[var(--admin-primary)] hover:underline" title={linkedLockMessage([vcode])}><i className="ri-lock-line" /> {vcode}</Link>}</>}</td>
+        <td className="td !text-left">{income ? null : <input type="date" aria-label="지급요청일" disabled={payLocked} value={l.payRequestDate ?? ""} onChange={(e) => setLine(l.id, { payRequestDate: e.target.value || undefined })} className="cell-input !w-[7.5rem] !text-left" />}</td>
+        <td className="td !text-left">{income ? null : <input type="date" aria-label="지급일자" disabled={payLocked} value={l.payDate ?? ""} onChange={(e) => setLine(l.id, e.target.value ? { payDate: e.target.value, payStatus: "paid" } : { payDate: undefined })} className="cell-input !w-[7.5rem] !text-left" />}</td>
         <td className="td !text-left"><TextCell label="비고" disabled={closed} value={l.memo ?? ""} onChange={(v) => setLine(l.id, { memo: v || undefined })} className="!w-48" /></td>
         <td className="td">{open && <button type="button" className="text-[var(--admin-text-soft)] hover:text-[var(--admin-danger)]" title="이 줄 지우기" aria-label="이 줄 지우기" onClick={() => delLine(l.id)}><i className="ri-delete-bin-line" /></button>}</td>
       </tr>
