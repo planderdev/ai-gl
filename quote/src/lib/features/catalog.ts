@@ -147,13 +147,16 @@ export const FEATURE_MODULES: FeatureModule[] = [
     ],
   },
   {
-    id: "base", label: "인사 · 부가정보", icon: "ri-database-2-line", summary: "정산·결의서·대시보드가 읽어 쓰는 기준 자료(직원 · 부서 · 거래처 · 공지 · 안내 문구)입니다.",
+    id: "base", label: "인사 · 부가정보", icon: "ri-database-2-line", summary: "정산·결의서·대시보드가 읽어 쓰는 기준 자료(직원 · 부서 · 거래처 · 공지 · 안내 문구 · 교통편 · 유류할증료)입니다.",
     features: [
       { name: "거래처", desc: "호텔·골프장·랜드사·차량·항공 등 돈을 주고받는 곳과 지급 계좌·결제 조건을 적어 둡니다. 정산의 지출거래처, 결의서의 지급 계좌로 이어집니다.", href: "/cms/partners" },
       { name: "부서 · 직원", desc: "정산 담당자로 고를 직원과 부서를 적어 둡니다. 주민등록번호·집 주소·급여는 받지 않습니다.", href: "/cms/staff" },
       { name: "거래처 · 부서 · 직원 등록 · 수정", desc: "거래처·부서·직원은 누구나 보고, 등록·수정·삭제는 관리자가 합니다.", href: "/cms/partners", perm: "masters.write" },
       { name: "사내 공지", desc: "직원에게 알릴 공지를 올리면 대시보드 첫 화면에 나옵니다.", href: "/cms/staff-notices" },
       { name: "안내 문구 템플릿", desc: "예약·입금·출발 안내처럼 자주 보내는 문구를 모아 두고 복사해 씁니다.", href: "/cms/message-templates" },
+      { name: "교통편", desc: "항공사·열차·버스·선박 같은 운송편을 코드와 함께 적어 둡니다. 원가표가 쓰는 항공사는 처음부터 들어 있습니다.", href: "/cms/carriers", tags: ["excel"] },
+      { name: "유류할증료", desc: "항공사 · 노선 · 적용 기간별 유류할증료와 택스를 적어 두고, 기준일에 적용되는 금액과 앞으로 바뀔 금액을 노선별로 봅니다.", href: "/cms/fuel-surcharges", tags: ["excel"] },
+      { name: "원가표 유택 맞춰 보기", desc: "항공 포함 원가표의 월별 유택을 유류할증료 기준 자료의 왕복 합계와 견줘, 금액이 다른 달과 아직 미정인 달을 찾습니다(원가표는 고치지 않습니다).", href: "/cms/fuel-surcharges" },
     ],
   },
   {

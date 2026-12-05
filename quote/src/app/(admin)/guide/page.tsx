@@ -88,7 +88,7 @@ export default async function GuidePage() {
               <tr><td className="whitespace-nowrap"><b>고객</b></td><td>고객 목록 · 고객 등록 · 고객 분석(여행 횟수 · 지역 상품 · 연령대 · 여행 기록)</td></tr>
               <tr><td className="whitespace-nowrap"><b>회계</b></td><td>지출결의서 · 은행 입금 · 지급 내역(정산 항목별) · 거래처별 지급 현황</td></tr>
               <tr><td className="whitespace-nowrap"><b>인사</b></td><td>직원 · 부서</td></tr>
-              <tr><td className="whitespace-nowrap"><b>부가정보</b></td><td>사내 공지 · 안내 문구 템플릿 · 거래처 · 로그인 이력</td></tr>
+              <tr><td className="whitespace-nowrap"><b>부가정보</b></td><td>사내 공지 · 안내 문구 템플릿 · 거래처 · 교통편 · 유류할증료 · 로그인 이력</td></tr>
               <tr><td className="whitespace-nowrap"><b>사이트관리</b></td><td>고객 사이트 · 사이트 상품 · 이벤트 · VIP · 공지사항 · FAQ · 배너</td></tr>
               <tr><td className="whitespace-nowrap"><b>설정 · 도움말</b></td><td>기본 · 결제 · 취소/환불 · API 설정, 사용 가이드 · 기능소개서</td></tr>
             </tbody>
@@ -377,6 +377,8 @@ export default async function GuidePage() {
               <tr><td className="whitespace-nowrap"><Go href="/cms/departments">부서</Go> · <Go href="/cms/staff">직원</Go></td><td>정산 담당자 자동완성. 직원 이름을 정산의 담당자와 같게 적으면 담당자별 수익 현황과 맞습니다. 주민등록번호·집 주소·급여는 적지 않습니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/cms/staff-notices">사내 공지</Go></td><td>‘게시’ 상태인 공지가 대시보드 첫 화면에 나옵니다. 고객에게 보이는 공지(사이트관리 › 공지사항)와는 별개입니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/cms/message-templates">안내 문구 템플릿</Go></td><td>예약·입금·출발 안내처럼 자주 보내는 문구를 모아 두고 복사해 씁니다. 이 화면에서 문자를 보내지는 않습니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/carriers">교통편</Go></td><td>항공사·열차·버스·선박 같은 운송편과 그 코드입니다. 항공사 코드를 원가표의 항공사 코드(예: 7C)와 같게 적으면 유류할증료 화면에 이름으로 나옵니다. 처음부터 들어 있는 항공사는 지울 수 없으니 쓰지 않으면 ‘미사용’으로 바꿉니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/cms/fuel-surcharges">유류할증료</Go></td><td>항공사가 알려 준 유류할증료와 택스를 노선 · 적용 기간별로 적어 둡니다(1인 기준, 편도로 적으면 두 배로 왕복 합계를 냅니다). 기준일을 바꿔 그날 적용되는 금액을 보고, 아래 <b>원가표의 유택과 맞춰 보기</b>에서 금액이 다른 달을 찾습니다. <b>원가표 계산이 이 자료를 읽어 가지는 않으니</b>, 다른 달은 원가표 설정의 월별 유택에서 직접 고칩니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/logs/logins">로그인 이력</Go></td><td>누가 언제 어디서 로그인했는지, 실패한 시도는 무엇인지 봅니다.</td></tr>
             </tbody>
           </table>

@@ -4,6 +4,7 @@
  */
 import { VIP_ANNOUNCED_BENEFITS } from "@/lib/sgl-vip/config";
 import type { Permission } from "@/lib/auth/roles";
+import { AIRLINES } from "@/lib/format";
 
 export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password";
 export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; help?: string; full?: boolean; readonly?: boolean }
@@ -230,6 +231,40 @@ COLLECTIONS.push(
     columns: [{ key: "title", label: "제목" }, { key: "category", label: "분류" }, { key: "channel", label: "보내는 곳" }, { key: "body", label: "문구" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],
     defaults: { status: "active", category: "예약", channel: "sms" }, sortBy: { key: "category", dir: "asc" },
     sections: [{ title: "문구", fields: [t("title", "제목", { full: true }), sel("category", "분류", [["상담", "상담"], ["예약", "예약"], ["입금", "입금"], ["출발", "출발 안내"], ["취소", "취소·환불"], ["사후", "여행 후"], ["기타", "기타"]]), sel("channel", "보내는 곳", [["sms", "문자"], ["kakao", "카카오톡"], ["email", "이메일"]]), status(USE), ta("body", "문구", { help: "{고객명} {출발일} {상품명} {인원} {잔금} {입금계좌} 를 바꿔 넣을 자리로 씁니다" }), ta("memo", "쓰는 때 · 메모")] }],
+  },
+);
+
+/**
+ * 공통 기준 자료: 교통편(항공사 등 운송편 코드) · 유류할증료(항공사·노선·기간별 금액).
+ * 원가표 계산이 읽지는 않는다 — 원가표의 월별 유택을 사람이 맞춰 볼 때 참고하는 자료다(`src/lib/surcharges/`).
+ */
+export const CARRIER_KINDS = ["항공", "열차", "버스", "선박", "크루즈"];
+const CARRIER_EN: Record<string, string> = { RS: "Air Seoul", "7C": "Jeju Air", LJ: "Jin Air", TW: "T'way Air", KE: "Korean Air", OZ: "Asiana Airlines", BX: "Air Busan", ZE: "Eastar Jet" };
+const SURCHARGE_USE: [string, string][] = [["active", "사용"], ["inactive", "중지"]];
+COLLECTIONS.push(
+  {
+    id: "carriers", label: "교통편", singular: "교통편", titleField: "name", searchFields: ["name", "code", "name_en", "kind", "partner"], statusField: "status", statusOptions: USE,
+    desc: "항공사·열차·버스·선박처럼 고객을 실어 나르는 운송편을 코드와 함께 적어 둡니다. 항공사는 원가표에 쓰는 두 자리 코드(예: 7C)와 같게 적으면 유류할증료 화면에 이름으로 나옵니다. 처음부터 들어 있는 항공사는 지울 수 없으니, 쓰지 않으면 상태를 ‘미사용’으로 바꾸세요.",
+    exportable: true,
+    columns: [{ key: "name", label: "교통편명" }, { key: "code", label: "코드" }, { key: "kind", label: "구분" }, { key: "name_en", label: "영문명" }, { key: "route", label: "노선" }, { key: "partner", label: "거래처" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],
+    defaults: { status: "active", kind: "항공", route: "국외" }, sortBy: { key: "code", dir: "asc" },
+    seedItems: Object.entries(AIRLINES).map(([code, name]) => ({ id: `air-${code.toLowerCase()}`, code, name, kind: "항공", name_en: CARRIER_EN[code] ?? "", route: "국외", status: "active" })),
+    sections: [
+      { title: "교통편", fields: [t("name", "교통편명"), t("code", "코드", { help: "항공사는 두 자리 코드(예: 7C). 원가표의 항공사 코드와 같게" }), sel("kind", "구분", CARRIER_KINDS.map((k) => [k, k])), sel("route", "노선", [["국외", "국외"], ["국내", "국내"]]), t("name_en", "영문명"), t("bsp_code", "BSP 코드", { help: "항공권 정산에 쓰는 세 자리 번호(있을 때만)" }), t("partner", "거래처", { help: "부가정보 › 거래처에 적은 이름과 같게" }), status(USE)] },
+      { title: "메모", fields: [ta("memo", "메모")] },
+    ],
+  },
+  {
+    id: "fuel-surcharges", label: "유류할증료", singular: "유류할증료", titleField: "airline", searchFields: ["airline", "region", "origin", "arrive", "leave", "memo"], statusField: "status", statusOptions: SURCHARGE_USE,
+    desc: "항공사가 알려 준 유류할증료와 택스를 노선·적용 기간별로 적어 둡니다.",
+    exportable: true,
+    columns: [{ key: "airline", label: "항공사" }, { key: "region", label: "지역" }, { key: "origin", label: "출발 공항" }, { key: "arrive", label: "도착 공항(인)" }, { key: "leave", label: "귀국 출발 공항(아웃)" }, { key: "start_date", label: "적용 시작일", type: "date" }, { key: "end_date", label: "적용 종료일", type: "date" }, { key: "basis", label: "금액 기준" }, { key: "fuel_krw", label: "유류할증료(원)", type: "money" }, { key: "tax_krw", label: "택스(원)", type: "money" }, { key: "status", label: "상태", type: "status" }, { key: "memo", label: "비고" }],
+    defaults: { status: "active", basis: "round", origin: "ICN" }, sortBy: { key: "start_date", dir: "desc" },
+    sections: [
+      { title: "항공사 · 노선", fields: [t("airline", "항공사 코드", { help: "교통편의 코드(예: 7C). 원가표의 항공사 코드와 같게" }), t("region", "지역", { help: "예: 일본 · 다카마쓰" }), t("origin", "출발 공항", { help: "예: ICN. 비우면 그 항공사의 모든 출발지" }), t("arrive", "도착 공항(인)", { help: "예: TAK. 비우면 그 항공사의 모든 노선" }), t("leave", "귀국 출발 공항(아웃)", { help: "도착 공항과 같으면 비워 둡니다" })] },
+      { title: "적용 기간 · 금액", fields: [{ name: "start_date", label: "적용 시작일", type: "date" }, { name: "end_date", label: "적용 종료일", type: "date", help: "비우면 종료일 없이 계속 적용" }, sel("basis", "금액 기준", [["round", "왕복"], ["oneway", "편도"]]), n("fuel_krw", "유류할증료(원)", { help: "1인 기준. 편도로 고르면 화면에서 두 배로 왕복 합계를 냅니다" }), n("tax_krw", "공항세 · 기타 택스(원)", { help: "1인 기준. 없으면 비워 둡니다" }), status(SURCHARGE_USE)] },
+      { title: "메모", fields: [ta("memo", "비고", { help: "출처(항공사 공지 · 그룹 견적 날짜) 등" })] },
+    ],
   },
 );
 

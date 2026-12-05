@@ -44,7 +44,7 @@ const MENU: Group[] = [
   { key: "accounting", label: "회계", icon: "ri-bank-line", children: [{ label: "지출결의서", href: "/expenses" }, { label: "은행 입금", href: "/deposits" }, { label: "지급 내역", href: "/settlements/payables" }, { label: "거래처별 지급 현황", href: "/partners/ledger" }] },
   { key: "hr", label: "인사", icon: "ri-team-line", children: [{ label: "직원", href: "/cms/staff" }, { label: "부서", href: "/cms/departments" }] },
   // 정산·결의서·대시보드가 읽어 쓰는 기준 자료
-  { key: "base", label: "부가정보", icon: "ri-database-2-line", children: [{ label: "사내 공지", href: "/cms/staff-notices" }, { label: "안내 문구 템플릿", href: "/cms/message-templates" }, { label: "거래처", href: "/cms/partners" }, { label: "로그인 이력", href: "/logs/logins", perm: "logs.view" }] },
+  { key: "base", label: "부가정보", icon: "ri-database-2-line", children: [{ label: "사내 공지", href: "/cms/staff-notices" }, { label: "안내 문구 템플릿", href: "/cms/message-templates" }, { label: "거래처", href: "/cms/partners" }, { label: "교통편", href: "/cms/carriers" }, { label: "유류할증료", href: "/cms/fuel-surcharges" }, { label: "로그인 이력", href: "/logs/logins", perm: "logs.view" }] },
   // 고객이 보는 사이트(SGL)와 캐디스 사이트에 올리는 상품·이벤트·콘텐츠
   { key: "site", label: "사이트관리", icon: "ri-global-line", children: [
     { section: "고객 사이트" },

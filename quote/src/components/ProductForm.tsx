@@ -111,7 +111,7 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
         <div className="grid gap-3 md:grid-cols-4">
           <Field label="출발일 시작"><input type="date" required value={f.dateFrom} onChange={set("dateFrom")} className="w-full" /></Field>
           <Field label="출발일 끝"><input type="date" required value={f.dateTo} onChange={set("dateTo")} className="w-full" /></Field>
-          {!land && <div className="md:col-span-2"><Field label="월별 그룹 유류할증+택스(유택)" hint="한 줄에 하나: 2026-09=172000 / 2026-11=미정"><textarea rows={2} value={f.groupTax} onChange={set("groupTax")} className="w-full font-mono text-xs" /></Field></div>}
+          {!land && <div className="md:col-span-2"><Field label="월별 그룹 유류할증+택스(유택)" hint="한 줄에 하나: 2026-09=172000 / 2026-11=미정 · 부가정보 › 유류할증료에 적어 둔 금액과 맞춰 볼 수 있습니다"><textarea rows={2} value={f.groupTax} onChange={set("groupTax")} className="w-full font-mono text-xs" /></Field></div>}
         </div>
       </Section>
 
