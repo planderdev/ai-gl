@@ -20,7 +20,7 @@ export default async function PayablesPage() {
   return (
     <>
       <PageHead
-        crumb="정산관리"
+        crumb="회계"
         title="지급 내역"
         desc="모든 정산의 지급 항목을 한 줄씩 모았습니다. 왼쪽 거래처를 누르면 그 거래처에 줄 돈만 보이고, 줄을 골라 지급요청·지급완료를 한 번에 처리하거나, ‘결의서 만들기’로 거래처별 지출결의서를 올립니다. 금액·거래처를 고치려면 정산번호를 눌러 정산 상세에서 고칩니다."
         stats={[

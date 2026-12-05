@@ -14,7 +14,7 @@ export default async function MastersPage({ searchParams }: PageProps<"/masters"
   const fh = pick(h), fg = pick(g), fv = pick(v);
   return (
     <>
-      <PageHead crumb={region ? `상품관리 › ${region} › 단가` : "상품관리 › 단가"} title={region ? `${region} 단가` : "호텔 · 골프장 · 차량 단가"} desc="원가 계산에 쓰는 지역별 기준값입니다. 호텔 1박 단가(일자별 요금 → 요일 단가), 골프장 기간·스타일별 평일/주말/연휴 그린피, 출발 요일별 차량+지원비, 환율·마진·일본 공휴일. 여기서 고치면 이 단가를 쓰는 모든 원가표에 반영됩니다." stats={[{ label: "호텔", value: fh.length }, { label: "골프장", value: fg.length }, { label: "차량 규칙", value: fv.length }, { label: "기본 환율", value: s.exchangeRate }]} />
+      <PageHead crumb={region ? `상품/행사 › ${region} › 단가` : "상품/행사 › 단가"} title={region ? `${region} 단가` : "호텔 · 골프장 · 차량 단가"} desc="원가 계산에 쓰는 지역별 기준값입니다. 호텔 1박 단가(일자별 요금 → 요일 단가), 골프장 기간·스타일별 평일/주말/연휴 그린피, 출발 요일별 차량+지원비, 환율·마진·일본 공휴일. 여기서 고치면 이 단가를 쓰는 모든 원가표에 반영됩니다." stats={[{ label: "호텔", value: fh.length }, { label: "골프장", value: fg.length }, { label: "차량 규칙", value: fv.length }, { label: "기본 환율", value: s.exchangeRate }]} />
       <nav className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="지역">
         <span className="mr-1 font-bold text-[var(--admin-text-muted)]"><i className="ri-map-pin-2-fill text-[var(--admin-primary)]" /> 지역</span>
         {["", ...regions].map((r) => (

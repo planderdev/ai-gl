@@ -29,7 +29,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   return (
     <>
       <PageHead
-        crumb={["상품관리", group?.country ?? "일본", p.region, group?.name ?? "미분류"].join(" › ")}
+        crumb={["상품/행사", group?.country ?? "일본", p.region, group?.name ?? "미분류"].join(" › ")}
         title={<>{p.name} <span className={`admin-chip align-middle ${type === "land" ? "admin-chip--success" : ""}`}>{SALE_TYPE_LABEL[type]}</span></>}
         desc={<>{p.nights}박{p.nights + 1}일 · {p.outbound.flightNo} {p.outbound.dep}-{p.outbound.arr} / {p.inbound.flightNo} {p.inbound.dep}-{p.inbound.arr} · 골프 {golfPlanLabel(p.golfPlan)} · 환율 {p.exchangeRate} · 마진 {p.margins.map((m) => `${Math.round(m * 100)}%`).join("/")}{p.paxBasis ? ` · ${p.paxBasis}인 기준` : ""}</>}
         stats={[
