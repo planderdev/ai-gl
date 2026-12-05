@@ -193,6 +193,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 ### 지출결의서 (`src/lib/expenses/`, `/expenses`)
 - `ExpenseVoucher`(컬렉션 `expense-vouchers`): 결의번호 `V-YYMMDD-NN` · 결의일 · 사용계정 · 거래처 · 적요 · 화폐 · 금액 · 지급 방법·계좌 · 진행 단계. 진행은 **작성 → 결재상신 → 결재완료 → 지급완료** 이고 `setVoucherStatus` 한 곳에서만 넘긴다(단계가 맞지 않는 결의서는 건너뜀). 되돌리는 순서는 **지급취소**(지급완료 → 결재완료) → **결재취소**(결재완료 → 결재상신, 결재자·결재일을 비운다. 정산 줄은 지급요청 그대로) → **반려**(결재상신 → 작성)다. 결재완료·결재취소·지급처리·지급취소는 관리자만 한다(아니면 403). 결재상신·반려는 누구나 한다.
 - **본인이 결재상신한 결의서는 본인이 결재완료할 수 없다**(2026-12-06 사용자 결정 — 관리자라도). 결재상신할 때 올린 계정을 `submittedById`(로그인 아이디) · `submittedBy`(표시 이름) · `submittedAt` 으로 남기고, `approve` 는 `submittedById` 가 지금 계정과 같은 결의서를 건너뛴다(`labels.ts` 의 `selfSubmitted`). 응답의 `self`(장수) · `selfCodes` · `selfReason` 으로 알려 주고, 그 때문에 한 장도 넘기지 못했으면 403 + 이유. 반려하면 상신 기록을 비우므로 다른 계정이 다시 상신하면 결재할 수 있다. 화면은 같은 계산으로 ‘결재완료’ 버튼을 잠그고 줄에 상신한 이름을 보여 준다. 적용하지 않는 경우: ① 관리자 지정 전(`actor.pending` — 계정을 가릴 수 없다) ② 이 규칙 전에 상신해 `submittedById` 가 없는 결의서. 관리자가 한 명뿐이면 그 관리자가 올린 결의서는 결재할 사람이 없다 — 담당자가 상신하거나 관리자를 한 명 더 둔다.
+- **사용계정은 회사 계정과목 목록에서 고른다**(2026-12-06 사용자 결정). 목록은 설정 › 회계 설정(`/cms/settings/accounting`)의 ‘계정과목 목록’(설정 키 `expense_accounts`, 한 줄에 하나 · 한 줄 40자 · 겹치는 줄은 한 번만)이고, 비어 있으면 기본 11개(행사경비 · 임차료 · 복리후생비 · 광고선전비 · 통신비 · 소모품비 · 지급수수료 · 여비교통비 · 접대비 · 세금과공과 · 기타)를 쓴다. 결의서를 새로 만들거나 계정을 바꿀 때 목록에 없는 값이면 400(`ExpenseInputError`). 이미 저장된 계정은 목록에서 빠져도 그대로 두고 화면에 ‘(목록에 없음)’으로 보인다. 계정을 보내지 않은 직접 작성 결의서는 ‘기타’(없으면 첫 줄), 정산 줄로 만든 결의서는 ‘정산 지급 결의서의 계정’(설정 키 `expense_settlement_account`, 목록에 있을 때) → ‘행사경비’ → 첫 줄 순서로 정한다(`labels.ts` 의 `accountList` · `defaultAccount` · `settlementAccount`, 서버는 `loadAccounts()`). 회사의 실제 계정과목 표는 받은 것이 없어 기본 목록 그대로다 — 사용자가 설정에 적는다.
 - 금액·거래처는 작성 단계에서만 고친다. 그 뒤에는 지급 계좌·지급 예정일·메모만(위반은 409). 작성 단계의 결의서만 지울 수 있다(그 뒤 단계면 위 순서로 작성까지 되돌린 다음 지운다).
 - **지급 내역 → 결의서**: `createVouchersFromLines` 가 고른 정산 줄을 거래처·화폐별로 한 장씩 묶고(`links`), 그 줄을 지급요청으로 올린다. 이미 묶인 줄·지급완료 줄·마감된 정산의 줄은 건너뛴다. 지급 계좌는 부가정보 › 거래처에서 이름이 같은 거래처의 계좌를 가져온다.
 - 지급완료로 넘기면 묶인 정산 줄도 `payLines` 로 지급완료(그 지급일)가 되고, 지급취소하면 지급요청으로 돌아간다. 묶인 결의서를 지우면 줄은 미지급으로 돌아간다.
@@ -203,13 +204,16 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 ### 은행 입금 (`src/lib/deposits/`, `/deposits`)
 - `BankDeposit`(컬렉션 `bank-deposits`): 입금일 · 은행 · 입금자 · 금액 · 구분(예약 입금 / 기타 입금) · `matches`(연결한 정산).
 - **정산 연결** `matchDeposit`: 정산의 입금 내역에 `rc_dp_<입금 id>_<순번>` 줄을 넣는다(`updateSettlement` 를 거치므로 마감된 정산은 409). 한 입금을 여러 정산에 나눌 수 있고 합계가 입금액을 넘으면 409. `unmatchDeposit` 은 그 줄을 지운다.
-- 연결된 입금은 금액·날짜를 고치거나 지울 수 없다. 정산 상세에서 그 입금 줄을 직접 지우면 은행 입금 화면에 ‘정산에서 빠짐’으로 표시되고, 연결을 풀어 정리한다.
+- 연결된 입금은 금액·날짜를 고치거나 지울 수 없다(입금자 · 은행 · 메모는 고친다 — 입금자를 고치면 연결된 정산의 입금 줄 메모도 새 이름으로 맞춘다. `syncReceiptMemo`, 마감된 정산과 손으로 고친 메모는 그대로). 정산 상세에서 그 입금 줄을 직접 지우면 은행 입금 화면에 ‘정산에서 빠짐’으로 표시되고, 연결을 풀어 정리한다.
+- **같은 입금 경고**(2026-12-06 사용자 결정): 입금일 · 입금자(앞뒤 공백 제거, 빈 값끼리도 같음) · 금액이 모두 같으면 같은 입금으로 본다(`labels.ts` 의 `depositKey` · `markDuplicates` — 화면 미리 보기와 서버가 같은 함수). 막지 않고 경고한 뒤 담당자가 고른다. 한 건 등록 · 수정은 409 + `duplicate`(건수)로 돌려주고 `allowDuplicate: true` 로 다시 보내면 저장한다. 여러 건 붙여넣기는 중복 줄(이미 등록된 입금과 같거나 붙여넣은 줄끼리 같은 줄)을 기본으로 빼고 줄마다 ‘포함’을 고른다 — 표시 없는 중복 줄은 건너뛰고 `skipped` 로 알려 주며, 한 건도 등록하지 못하면 409. `allowDuplicate` 는 요청 값일 뿐 저장하지 않는다.
+- 등록한 입금은 ‘수정’으로 고친다(입금일 · 입금액 · 입금자 · 은행 · 메모). 정산 연결 창에는 정산마다 판매금액 · 입금액 · 미수가 함께 보이고, 판매금액이 0 인 정산은 미수를 비워 둔다.
 - 여러 건 붙여넣기는 화면에서 줄을 읽어(탭 · 두 칸 이상 띄움 · 한 칸 띄움 순) 날짜·금액·입금자·은행을 찾는다. 날짜와 금액이 없는 줄은 등록하지 않는다.
 
 ### 기준정보 (`/cms/partners` · `departments` · `staff` · `staff-notices` · `message-templates`)
 - 메뉴에서는 직원·부서가 **인사**, 사내 공지·안내 문구 템플릿·거래처·로그인 이력이 **부가정보** 묶음에 있다.
 - CMS 컬렉션으로 정의했다(`src/lib/cms/schema.ts`). 거래처는 정산 줄의 지출거래처와 **이름**으로 잇는다(`src/lib/partners/service.ts`).
-- `/partners/ledger`: 정산의 지급 항목을 거래처로 모은 지급 현황. `GET /api/partners/statement?name=&from=&to=&open=1` 은 거래처 지급 명세서 엑셀.
+- `/partners/ledger`: 정산의 지급 항목을 거래처로 모은 지급 현황. 화면 위 `scope=open|all`(지급 전 항목만 / 지급완료 포함 전체)이 두 명세서에 같이 적용된다.
+- **지급 명세서는 두 가지다**(2026-12-06 사용자 결정 — “거래처에 보내 거래처 청구서와 맞춰 보는 데 쓴다”). `GET /api/partners/statement?name=&from=&to=&open=1` 은 **내부 확인용**(제목 · 파일 이름에 ‘(내부 확인용)’, 환율 · 원화 환산 · 비고 포함 — 거래처에 보내지 않는다), `&for=partner` 를 붙이면 **거래처 전달용**(`buildPartnerStatementForSend`)이다. 전달용은 관리번호(정산번호) · 행사일 · 대표 예약자 · 인원 · 구분 · 내용 · 수량 · 화폐 · 단가 · 금액 · 지급 상태(지급완료 / 미지급 두 가지) · 지급일만 싣고, 금액은 그 줄의 화폐 그대로 · 합계도 화폐별로 낸다. 환율 · 원화 환산 · 비고 · 내부 메모 · 원가표 이름 · 판매금액 · 수익 · 다른 거래처의 줄 · 담당자 이름 · 고객 연락처는 싣지 않는다. 보내는 곳은 설정 › 고객 사이트의 상호 · 고객센터 전화(`loadConfig()`). 지출거래처를 적지 않은 줄 묶음은 전달용을 만들 수 없다(400). **대표 예약자 이름이 거래처로 나간다** — 거래처가 자기 예약과 맞춰 보는 데 필요한 값이지만 개인정보이므로, 빼거나 가리려면 사용자 결정에 따라 `buildPartnerStatementForSend` 의 열을 고친다.
 - 직원 정보에는 주민등록번호·집 주소·급여를 두지 않는다. 안내 문구 템플릿은 문구를 모아 두기만 하고 문자를 보내지 않는다(문자 발송 업체 미정).
 - 로그인 이력(`src/lib/logs/`, 컬렉션 `login-logs`, `/logs/logins`): 로그인 성공·실패를 일시·아이디·접속 주소·브라우저로 남긴다. 최근 1,000건만 보관하고 비밀번호는 적지 않는다. 관리자만 본다.
 - 거래처·부서·직원은 누구나 보고, 수정·삭제는 관리자만 한다(`CollectionDef.writePerm`, 아니면 403). 등록은 부서·직원은 관리자만, **거래처는 담당자도 한다**(2026-12-06 사용자 결정, `CollectionDef.createOpen` — POST 만 연다). 같은 이름의 거래처는 다시 등록할 수 없다(`uniqueField: "name"`, 앞뒤 공백 · 대소문자 무시, 422) — 정산 줄과 이름으로 잇기 때문이다.
@@ -220,12 +224,12 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | PATCH · DELETE | `/api/expenses/[id]` | 고치기(보낸 칸만) / 지우기(작성 단계만) |
 | POST | `/api/expenses/status` | `{ ids, action: submit \| approve \| unapprove \| reject \| pay \| unpay, date? }` 일괄 단계 변경 → `{ updated, skipped, lines, lineSkipped, locked, lockedCodes?, lockedReason?, self, selfCodes?, selfReason? }`. `pay` · `unpay` 는 마감된 정산에 묶인 결의서를 건너뛰고, 넘긴 것이 없으면 409. `approve` 는 본인이 상신한 결의서를 건너뛰고(`self`), 그 때문에 넘긴 것이 없으면 403 |
 | POST | `/api/expenses/from-lines` | `{ lines: [{ settlementId, lineId }], date? }` 정산 줄 → 거래처별 결의서 |
-| GET · POST | `/api/deposits` | 입금 목록 / 등록 `{ rows: [{ date, depositor, amount, bank?, memo?, kind? }] }` |
-| PATCH · DELETE | `/api/deposits/[id]` | 고치기 / 지우기(연결 없는 입금만) |
+| GET · POST | `/api/deposits` | 입금 목록 / 등록 `{ rows: [{ date, depositor, amount, bank?, memo?, kind?, allowDuplicate? }], allowDuplicate? }` → 201 `{ created, skipped, skippedReason? }`. 표시 없는 중복 줄은 건너뛰고, 한 건도 등록하지 못하면 409 `{ error, duplicate }` |
+| PATCH · DELETE | `/api/deposits/[id]` | 고치기(고친 뒤 다른 입금과 같아지면 409 + `duplicate`, `allowDuplicate: true` 로 다시 보내면 저장. 연결된 입금은 입금자 · 은행 · 메모만) / 지우기(연결 없는 입금만) |
 | POST · DELETE | `/api/deposits/[id]/match` | 정산 연결 `{ matches: [{ settlementId, amount }] }` / 연결 풀기(`?receipt=` 로 한 건만) |
 | PUT | `/api/rounds/notes` | `{ id, teeOff?, memo? }` 라운딩 티오프·메모(둘 다 비우면 삭제) |
 | POST | `/api/customers/sync` | 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약 갱신(연락처 기준) |
-| GET | `/api/partners/statement` | 거래처 지급 명세서 엑셀 |
+| GET | `/api/partners/statement` | 거래처 지급 명세서 엑셀. `for=partner` 는 거래처 전달용, 없으면 내부 확인용 |
 
 ### 교통편 · 유류할증료 (`/cms/carriers`, `/cms/fuel-surcharges`, `src/lib/surcharges/`) — 2026-12-06
 여행사 ERP 의 공통 기준 자료 두 가지를 ai-gl 자료 구조에 맞춰 만들었다. 둘 다 CMS 컬렉션이라 등록·수정·삭제·엑셀은 공통 화면과 `/api/cms/<컬렉션>` 을 쓴다(역할 제한 없음 — 담당자도 고친다).
