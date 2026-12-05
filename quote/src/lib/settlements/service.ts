@@ -7,7 +7,7 @@ import { getSettings } from "@/lib/masters/service";
 import type { SglBooking } from "@/lib/sgl/bookings";
 import { ForbiddenError, assertCan, can, denyMessage, type Actor } from "@/lib/auth/roles";
 import { lineKey, linkedLockMessage, linkedRemoveMessage, voucherCodeByLine } from "@/lib/expenses/labels";
-import { linesFromCost, paidLockMessage, salePerPersonOf, totalsOf } from "./calc";
+import { linesFromCost, paidLockMessage, paidRemoveNote, salePerPersonOf, totalsOf } from "./calc";
 
 /**
  * 정산 저장소. 정산 한 건 = 예약(행사) 한 건이고, 지급 항목 줄과 입금 내역이 그 안에 들어 있다(컬렉션 `settlements`, 한 파일).
@@ -119,18 +119,32 @@ function assertLinkedKept(linked: Map<string, string>, after: SettlementLine[], 
   const gone = [...linked].filter(([id]) => !left.has(id)).map(([, code]) => code);
   if (gone.length) throw new SettlementError(linkedRemoveMessage(gone, what));
 }
+/** 줄을 지급완료로 바꾸거나 지급완료를 되돌릴 수 있는 사람인가(`line.pay`). actor 가 없으면 권한 없음 */
+const mayPayLines = (actor?: Actor | null) => !!actor && can(actor.role, "line.pay");
+/**
+ * 지급완료된 줄을 없애는 것은 지급완료를 되돌리는 것과 같다(지웠다 다시 넣으면 미지급이 된다) → `line.pay` 권한이 없으면 거절한다.
+ * before 에 있던 지급완료 줄이 after 에 없으면 ForbiddenError(403). 구분은 가리지 않는다(구분만 바꿔 지우는 길을 남기지 않게).
+ * what 은 이유 문구의 종류(줄 지우기 · 원가 가져오기 · 정산 삭제)
+ */
+function assertPaidKept(actor: Actor | null | undefined, before: SettlementLine[], after: SettlementLine[], what: "line" | "reload" | "settlement") {
+  if (mayPayLines(actor)) return;
+  const left = new Set(after.map((l) => l.id));
+  if (before.some((l) => l.payStatus === "paid" && !left.has(l.id))) throw new ForbiddenError(`${paidRemoveNote(what)} ${denyMessage(actor, "line.pay")}`);
+}
 /**
  * 정산을 저장할 때 바뀌면 안 되는 지급 정보(상태·요청일·지급일)를 지킨다.
  * 1) 지출결의서에 묶인 줄: 결의서로만 바뀐다 → 보낸 값과 상관없이 지금 값을 지키고, 그 줄을 빼고 보낸 저장은 거절한다(assertLinkedKept).
  * 2) `line.pay` 권한이 없는 사람(담당자 · actor 없는 호출)의 저장: 줄을 지급완료로 바꾸면 ForbiddenError(403).
  *    이미 지급완료인 줄은 보낸 값과 상관없이 지금 값을 지키고, 지급완료가 아닌 줄의 지급일도 그대로 둔다.
+ *    지급완료인 줄을 빼고 보낸 저장은 거절한다(assertPaidKept — 뺀 것은 손댄 것이므로 지키지 않고 403).
  * (지급완료인 줄을 거절하지 않고 지키는 이유: 화면은 줄을 통째로 보내므로, 열어 둔 사이에 결의서·관리자가 지급처리하면 손대지 않은 저장도 예전 값을 싣고 온다)
  * 금액·거래처·직후불·비고는 여기서 잠그지 않는다. 화면(정산 상세)은 같은 계산으로 지급 칸을 잠근다.
  */
 async function keepLockedPay(settlementId: string, before: SettlementLine[], after: SettlementLine[], actor?: Actor | null): Promise<SettlementLine[]> {
   const linked = await linkedCodeOf(settlementId, before);
   if (linked.size) assertLinkedKept(linked, after, "line");
-  const mayPay = !!actor && can(actor.role, "line.pay");
+  assertPaidKept(actor, before, after, "line");
+  const mayPay = mayPayLines(actor);
   if (!linked.size && mayPay) return after;
   const old = new Map(before.map((l) => [l.id, l]));
   const keep = (l: SettlementLine, o: SettlementLine): SettlementLine => ({ ...l, payStatus: o.payStatus, payRequestDate: o.payRequestDate, payDate: o.payDate });
@@ -151,7 +165,7 @@ async function keepLockedPay(settlementId: string, before: SettlementLine[], aft
  * - 마감: 마감취소만
  * 단계가 실제로 바뀌는 요청(확정·확정취소·마감·마감취소)은 actor 의 역할을 검사한다. actor 없이 부르면 단계를 바꿀 수 없다(입금 연결 같은 내부 호출용).
  * 어느 단계든 지출결의서에 묶인 줄의 지급 상태·요청일·지급일은 바꾸지 않고, 그 줄을 빼고 보낸 저장은 409 로 거절한다(keepLockedPay).
- * 줄을 지급완료로 바꾸거나 지급완료를 되돌리는 저장도 actor 의 역할(`line.pay`)을 본다: 권한이 없으면 지급완료로 바꾸는 저장은 403, 지급완료인 줄은 그대로 둔다.
+ * 줄을 지급완료로 바꾸거나 지급완료를 되돌리는 저장도 actor 의 역할(`line.pay`)을 본다: 권한이 없으면 지급완료로 바꾸는 저장과 지급완료인 줄을 뺀 저장은 403, 지급완료인 줄의 지급 정보는 그대로 둔다.
  */
 export async function updateSettlement(id: string, patch: SettlementPatch, actor?: Actor | null): Promise<Settlement | null> {
   const cur = await getSettlement(id);
@@ -205,9 +219,10 @@ export async function setStage(ids: string[], action: "confirm" | "unconfirm" | 
 /**
  * 원가표에서 항목을 다시 가져온다(정산중일 때만). 직접 넣은 줄은 그대로 두고, 원가에서 온 줄만 새로 만든다.
  * 구분·거래처·내역이 같은 줄은 **줄 id** 와 지급 정보(상태·날짜·직후불·비고)를 이어받는다(id 가 바뀌면 지출결의서의 묶음이 끊긴다).
- * 같은 줄이 여러 개면 결의서에 묶인 줄부터 순서대로 하나씩 짝짓는다. 지출결의서에 묶인 줄이 새 원가에 없으면 409 로 거절한다.
+ * 같은 줄이 여러 개면 결의서에 묶인 줄부터, 그다음 지급완료된 줄부터 순서대로 하나씩 짝짓는다. 지출결의서에 묶인 줄이 새 원가에 없으면 409 로 거절한다.
+ * 지급완료된 줄이 새 원가에 없어 빠지게 되면 `line.pay` 권한이 있어야 한다(actor, 없으면 403).
  */
-export async function reloadCost(id: string): Promise<Settlement | null> {
+export async function reloadCost(id: string, actor?: Actor | null): Promise<Settlement | null> {
   const cur = await getSettlement(id);
   if (!cur) return null;
   if (cur.confirmed || cur.closed) throw new SettlementError("확정·마감된 정산은 원가를 다시 가져올 수 없습니다.");
@@ -218,16 +233,19 @@ export async function reloadCost(id: string): Promise<Settlement | null> {
   const linked = await linkedCodeOf(id, cur.lines);
   const old = new Map<string, SettlementLine[]>();
   for (const l of cur.lines) if (l.source === "cost") old.set(key(l), [...(old.get(key(l)) ?? []), l]);
-  for (const same of old.values()) same.sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id))); // 같은 줄이 여럿이면 결의서에 묶인 줄부터 짝짓는다
+  const rank = (l: SettlementLine) => (linked.has(l.id) ? 2 : l.payStatus === "paid" ? 1 : 0);
+  for (const same of old.values()) same.sort((a, b) => rank(b) - rank(a)); // 같은 줄이 여럿이면 결의서에 묶인 줄, 지급완료된 줄부터 짝짓는다(남는 줄이 빠진다)
   const fresh = cost.lines.map((l) => { const o = old.get(key(l))?.shift(); return o ? { ...l, id: o.id, timing: o.timing, payStatus: o.payStatus, payRequestDate: o.payRequestDate, payDate: o.payDate, memo: o.memo ?? l.memo } : l; });
   const lines = [...fresh, ...cur.lines.filter((l) => l.source !== "cost")];
   assertLinkedKept(linked, lines, "reload");
+  assertPaidKept(actor, cur.lines, lines, "reload");
   return store().upsert(tidy({ ...cur, exchangeRate: cost.product.exchangeRate, productName: cost.product.name, region: cost.product.region, nights: cost.product.nights, returnDate: addDays(cur.departDate, cost.product.nights), lines, updatedAt: nowIso() }));
 }
 
 /**
  * 확정된 정산을 지우는 것은 확정을 푸는 것과 같으므로 같은 권한을 본다.
  * 지출결의서에 묶인 줄이 있는 정산은 지우지 않는다(409) — 결의서를 먼저 지워야 한다.
+ * 지급완료된 줄이 있는 정산은 `line.pay` 권한이 있어야 지운다(403) — 지급완료된 줄을 없애는 일이므로.
  */
 export async function removeSettlement(id: string, actor?: Actor | null) {
   const cur = await store().get(id);
@@ -236,6 +254,7 @@ export async function removeSettlement(id: string, actor?: Actor | null) {
   if (cur.confirmed) assertCan(actor, "settlement.stage");
   const linked = await linkedCodeOf(id, cur.lines ?? []);
   if (linked.size) throw new SettlementError(linkedRemoveMessage([...linked.values()], "settlement"));
+  assertPaidKept(actor, cur.lines ?? [], [], "settlement");
   await store().remove(id);
   return true;
 }
@@ -252,7 +271,7 @@ export async function removeSettlement(id: string, actor?: Actor | null) {
  * 그 때문에 한 줄도 바꾸지 못했으면 ForbiddenError. 결의서 쪽 호출은 `setVoucherStatus` 가 `voucher.pay` 를 이미 검사했으므로 여기서 다시 보지 않는다.
  */
 export async function payLines(refs: { settlementId: string; lineId: string }[], patch: { payStatus: SettlementLine["payStatus"]; date?: string }, opts: { fromVoucher?: boolean; actor?: Actor | null } = {}) {
-  const mayPay = !!opts.fromVoucher || (!!opts.actor && can(opts.actor.role, "line.pay"));
+  const mayPay = !!opts.fromVoucher || mayPayLines(opts.actor);
   if (patch.payStatus === "paid" && !mayPay) throw new ForbiddenError(denyMessage(opts.actor, "line.pay"));
   const voucherOf = opts.fromVoucher ? new Map<string, string>() : voucherCodeByLine(await vouchers().list());
   const bySettlement = new Map<string, Set<string>>();

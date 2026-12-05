@@ -15,6 +15,16 @@ export const PAY_LABEL: Record<PayStatus, string> = { unpaid: "미지급", reque
 export const PAY_STATUSES: PayStatus[] = ["unpaid", "requested", "paid"];
 /** `line.pay` 권한이 없는 계정(담당자)에게 잠기는 지급완료 줄의 이유 문구(서버·화면 공용) */
 export const paidLockMessage = (lines = 1) => `지급완료된 ${lines > 1 ? `${lines}줄` : "줄"}입니다. ${whoCan("line.pay")}`;
+/**
+ * `line.pay` 권한 없이 지급완료된 줄을 없애려 할 때의 앞 문장(줄 지우기 · 원가 가져오기 · 정산 삭제). 지급완료된 줄을 지우는 것은 지급완료를 되돌리는 것과 같다.
+ * 뒤에 `whoCan("line.pay")`(화면) 또는 `denyMessage(actor, "line.pay")`(서버)를 붙여 쓴다.
+ */
+export const paidRemoveNote = (what: "line" | "reload" | "settlement" = "line") => (
+  what === "settlement" ? "지급완료된 줄이 있는 정산은 지울 수 없습니다."
+    : what === "reload" ? "지급완료된 줄이 새 원가에는 없어(구분·거래처·내역이 달라짐) 원가를 다시 가져올 수 없습니다."
+    : "지급완료된 줄은 지울 수 없습니다."
+);
+export const paidRemoveMessage = (what: "line" | "reload" | "settlement" = "line") => `${paidRemoveNote(what)} ${whoCan("line.pay")}`;
 
 export const lineKrw = (l: SettlementLine) => Math.round(l.amountKrw ?? l.unitAmount * l.qty * (l.currency === "JPY" ? l.exchangeRate : 1));
 /** 외화(엔) 합계 — 엔화 줄만 */
