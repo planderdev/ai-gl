@@ -272,7 +272,7 @@ const voucherBase = z.object({
 });
 export const voucherCreateSchema = voucherBase.partial().extend({ date, payee: voucherBase.shape.payee, summary: voucherBase.shape.summary, amountKrw: voucherBase.shape.amountKrw });
 export const voucherPatchSchema = voucherBase.partial();
-export const voucherStatusSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500), action: z.enum(["submit", "approve", "reject", "pay", "unpay"]), date: date.optional() });
+export const voucherStatusSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500), action: z.enum(["submit", "approve", "unapprove", "reject", "pay", "unpay"]), date: date.optional() });
 export const voucherFromLinesSchema = z.object({ lines: z.array(z.object({ settlementId: z.string().min(1), lineId: z.string().min(1) })).min(1).max(2000), date: date.optional() });
 
 /** 은행 입금 */

@@ -3,18 +3,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import type { ExpenseVoucher, VoucherStatus } from "@/types";
-import { ACCOUNTS, closedLinksOf, closedLockMessage, PAY_METHOD_LABEL, VOUCHER_CHIP, VOUCHER_STATUSES, VOUCHER_STATUS_LABEL } from "@/lib/expenses/labels";
+import { ACCOUNTS, closedLinksOf, closedLockMessage, PAY_METHOD_LABEL, VOUCHER_CHIP, VOUCHER_STATUSES, VOUCHER_STATUS_LABEL, VOUCHER_UNDO_PATH } from "@/lib/expenses/labels";
 import { krw } from "@/lib/format";
 import { whoCan } from "@/lib/auth/roles";
 
 /** 지출결의서: 작성 → 결재상신 → 결재완료 → 지급완료. 여러 장을 골라 한 번에 다음 단계로 넘긴다 */
 type Partner = { name: string; bankInfo: string };
-type Action = "submit" | "approve" | "reject" | "pay" | "unpay";
+type Action = "submit" | "approve" | "unapprove" | "reject" | "pay" | "unpay";
 const ACTIONS: { id: Action; label: string; from: VoucherStatus; icon: string; primary?: boolean }[] = [
   { id: "submit", label: "결재상신", from: "draft", icon: "ri-send-plane-line" },
   { id: "approve", label: "결재완료", from: "submitted", icon: "ri-checkbox-circle-line", primary: true },
   { id: "reject", label: "반려(작성으로)", from: "submitted", icon: "ri-arrow-go-back-line" },
   { id: "pay", label: "지급처리", from: "approved", icon: "ri-bank-card-line", primary: true },
+  { id: "unapprove", label: "결재취소", from: "approved", icon: "ri-arrow-go-back-line" },
   { id: "unpay", label: "지급취소", from: "paid", icon: "ri-arrow-go-back-line" },
 ];
 type Draft = { id?: string; status: VoucherStatus; linked: boolean; lock: string[]; date: string; payee: string; account: string; summary: string; currency: "KRW" | "JPY"; foreignAmount: string; amountKrw: string; payMethod: ExpenseVoucher["payMethod"]; bankInfo: string; payDueDate: string; memo: string };
@@ -30,7 +31,7 @@ const sids = (v: ExpenseVoucher) => [...new Set((v.links ?? []).map((l) => l.set
 const touchesLines = (id: Action) => id === "pay" || id === "unpay";
 
 /**
- * canApprove·canPay: 이 계정의 역할로 결재완료 / 지급처리·지급취소를 할 수 있는지(서버도 같은 검사를 한다).
+ * canApprove·canPay: 이 계정의 역할로 결재완료·결재취소 / 지급처리·지급취소를 할 수 있는지(서버도 같은 검사를 한다).
  * closed: 마감된 정산의 id. 그 정산에 묶인 결의서는 지급처리·지급취소·삭제를 잠그고 이유를 보여 준다(서버도 같은 이유로 거절한다).
  */
 export default function ExpenseBoard({ items, partners, codes, closed, today, canApprove, canPay }: { items: ExpenseVoucher[]; partners: Partner[]; codes: Record<string, string>; closed: string[]; today: string; canApprove: boolean; canPay: boolean }) {
@@ -71,13 +72,13 @@ export default function ExpenseBoard({ items, partners, codes, closed, today, ca
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const refresh = () => start(() => router.refresh());
   /** 역할이 모자라 누를 수 없는 단계면 그 이유 */
-  const blocked = (id: Action) => (id === "approve" && !canApprove ? whoCan("voucher.approve") : (id === "pay" || id === "unpay") && !canPay ? whoCan("voucher.pay") : "");
+  const blocked = (id: Action) => ((id === "approve" || id === "unapprove") && !canApprove ? whoCan("voucher.approve") : (id === "pay" || id === "unpay") && !canPay ? whoCan("voucher.pay") : "");
 
   async function run(a: (typeof ACTIONS)[number]) {
     const { ok: rows, held } = split(a, pickedRows);
     if (!rows.length) return;
     const sum = krw(rows.reduce((x, v) => x + v.amountKrw, 0));
-    const tail = a.id === "pay" ? `\n지급일 ${date} · 정산과 묶인 줄도 지급완료가 됩니다.` : a.id === "unpay" ? "\n정산과 묶인 줄은 지급요청으로 돌아갑니다." : "";
+    const tail = a.id === "pay" ? `\n지급일 ${date} · 정산과 묶인 줄도 지급완료가 됩니다.` : a.id === "unpay" ? "\n정산과 묶인 줄은 지급요청으로 돌아갑니다." : a.id === "unapprove" ? "\n결재상신 단계로 돌아갑니다. 정산과 묶인 줄은 지급요청 그대로입니다." : "";
     const heldTail = held.length ? `\n마감된 정산에 묶인 ${held.length}장은 빼고 처리합니다.` : "";
     if (!confirm(`${rows.length}장 · ${sum}원을 ${a.label} 처리할까요?${tail}${heldTail}`)) return;
     setBusy(true); setNote("");
@@ -141,7 +142,7 @@ export default function ExpenseBoard({ items, partners, codes, closed, today, ca
           <label className="flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">지급일 <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!h-8" /></label>
           {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
           {heldPicked.length > 0 && <span className="text-xs font-semibold text-[var(--admin-warning)]"><i className="ri-lock-line" /> {closedLockMessage(heldPicked.flatMap(lockOf), heldPicked.length)} (지급처리·지급취소 불가)</span>}
-          {(!canApprove || !canPay) && <span className="text-xs text-[var(--admin-text-soft)]"><i className="ri-lock-line" /> 결재완료·지급처리는 관리자가 합니다</span>}
+          {(!canApprove || !canPay) && <span className="text-xs text-[var(--admin-text-soft)]"><i className="ri-lock-line" /> 결재완료·결재취소·지급처리·지급취소는 관리자가 합니다</span>}
         </div>
         <div className="max-h-[68vh] overflow-auto">
           <table className="admin-table min-w-[1180px]">
@@ -177,7 +178,7 @@ export default function ExpenseBoard({ items, partners, codes, closed, today, ca
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-4" onClick={() => setDraft(null)}>
           <form onSubmit={save} className="card my-6 w-full max-w-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between"><h3 className="text-base font-bold">{draft.id ? "지출결의서 고치기" : "지출결의서 작성"} {draft.id && <span className={`ml-1 ${VOUCHER_CHIP[draft.status]}`}>{VOUCHER_STATUS_LABEL[draft.status]}</span>}</h3><button type="button" className="btn-ghost" onClick={() => setDraft(null)}>닫기</button></div>
-            {locked && <p className="rounded-lg bg-[var(--admin-surface-muted)] p-2.5 text-xs text-[var(--admin-text-muted)]">{VOUCHER_STATUS_LABEL[draft.status]} 단계라 지급 계좌·지급 예정일·메모만 고칠 수 있습니다. 금액을 고치려면 목록에서 ‘작성’ 단계로 되돌리세요.</p>}
+            {locked && <p className="rounded-lg bg-[var(--admin-surface-muted)] p-2.5 text-xs text-[var(--admin-text-muted)]">{VOUCHER_STATUS_LABEL[draft.status]} 단계라 지급 계좌·지급 예정일·메모만 고칠 수 있습니다. 금액을 고치거나 지우려면 목록에서 ‘작성’ 단계로 되돌리세요({VOUCHER_UNDO_PATH}).</p>}
             {draft.lock.length > 0 && <p className="rounded-lg bg-[var(--admin-warning-soft)] p-2.5 text-xs text-[var(--admin-warning)]"><i className="ri-lock-line" /> {closedLockMessage(draft.lock)} 그 전에는 지급처리·지급취소·삭제를 할 수 없습니다.</p>}
             {!locked && draft.linked && <p className="rounded-lg bg-[var(--admin-surface-muted)] p-2.5 text-xs text-[var(--admin-text-muted)]">정산 지급 항목으로 만든 결의서라 거래처·금액은 정산에서 정해집니다. 금액이 바뀌었으면 이 결의서를 지우고 지급 내역에서 다시 만드세요.</p>}
             <div className="grid gap-3 md:grid-cols-2">

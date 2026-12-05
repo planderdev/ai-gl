@@ -84,10 +84,10 @@ export const FEATURE_MODULES: FeatureModule[] = [
     id: "settlement", label: "정산관리", icon: "ri-calculator-line", summary: "예약 한 건마다 받은 돈과 거래처에 줄 돈을 맞춰 수익을 봅니다.",
     features: [
       { name: "정산 현황 · 등록", desc: "예약 한 건이 정산 한 건입니다. 조건으로 찾고, 원가표·출발일·인원을 넣어 정산을 등록합니다.", href: "/settlements" },
-      { name: "원가 가져오기", desc: "그 출발일의 원가를 원가표에서 가져와 호텔별·라운드별·차량·식비·항공 지급 항목으로 채웁니다.", href: "/settlements", tags: ["auto"] },
+      { name: "원가 가져오기", desc: "그 출발일의 원가를 원가표에서 가져와 호텔별·라운드별·차량·식비·항공 지급 항목으로 채웁니다. 다시 가져와도 같은 줄의 지급 상태와 결의서 묶음은 그대로입니다.", href: "/settlements", tags: ["auto"] },
       { name: "지급 항목 · 입금 내역", desc: "거래처·단가·인원·환율을 실제 금액으로 고치고, 계약금·잔금을 받은 대로 적습니다. 미수금과 수익이 바로 계산됩니다.", href: "/settlements" },
       { name: "정산확정 · 정산마감", desc: "확정하면 금액·거래처가 잠기고, 마감하면 전부 잠깁니다. 확정·마감과 그 취소는 관리자가 합니다.", href: "/settlements", perm: "settlement.stage" },
-      { name: "지급 내역", desc: "여러 예약의 지급 항목을 거래처별로 모아 지급요청·지급완료를 한꺼번에 처리합니다. 지출결의서에 올린 줄은 잠기고 결의서의 지급처리를 따라갑니다.", href: "/settlements/payables" },
+      { name: "지급 내역", desc: "여러 예약의 지급 항목을 거래처별로 모아 지급요청·지급완료를 한꺼번에 처리합니다. 지출결의서에 올린 줄은 잠기고 결의서의 지급처리를 따라갑니다. 그 줄과 정산은 결의서를 지우기 전에는 지울 수 없습니다.", href: "/settlements/payables" },
       { name: "입금 · 미수 · 환불 현황", desc: "기간별 입금 내역, 미수·완납·과납(담당자·지역·출발 월로 묶기), 취소 예약의 환불 요청·완료를 봅니다.", href: "/settlements/receipts" },
       { name: "수지계산서", desc: "정산 한 건을 한 줄로 놓고 항공·호텔·골프·차량·식비·보험·기타 경비를 칸으로 펼쳐 봅니다.", href: "/settlements/statement", perm: "profit.view", gated: true },
       { name: "수익 현황", desc: "출발 월·지역·상품별 판매·경비·수익과 수익률을 봅니다.", href: "/settlements/report", perm: "profit.view", gated: true },
@@ -99,7 +99,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
     id: "accounting", label: "회계관리", icon: "ri-bank-line", summary: "거래처에 보낼 돈(결의 → 결재 → 지급)과 통장에 들어온 돈을 정산과 이어서 처리합니다.",
     features: [
       { name: "지출결의서", desc: "작성 → 결재상신 → 결재완료 → 지급완료 순서로 넘깁니다. 금액·거래처는 작성 단계에서만 고칩니다.", href: "/expenses" },
-      { name: "결재완료 · 지급처리", desc: "결재완료와 지급처리·지급취소는 관리자가 합니다. 지급처리하면 묶인 정산 줄도 그 날짜로 지급완료가 됩니다. 마감된 정산에 묶인 결의서는 정산 마감을 취소한 뒤에 처리합니다.", href: "/expenses", perm: "voucher.approve" },
+      { name: "결재완료 · 지급처리", desc: "결재완료·결재취소와 지급처리·지급취소는 관리자가 합니다. 지급처리하면 묶인 정산 줄도 그 날짜로 지급완료가 됩니다. 잘못 넘겼으면 지급취소 → 결재취소 → 반려 순서로 되돌립니다. 마감된 정산에 묶인 결의서는 정산 마감을 취소한 뒤에 처리합니다.", href: "/expenses", perm: "voucher.approve" },
       { name: "지급 내역에서 결의서 만들기", desc: "보낼 정산 줄을 고르면 거래처·화폐별로 결의서가 한 장씩 만들어지고, 거래처에 적어 둔 지급 계좌가 따라옵니다.", href: "/settlements/payables", tags: ["auto"] },
       { name: "은행 입금", desc: "통장에 들어온 돈을 한 건씩 적거나, 인터넷뱅킹 화면·엑셀에서 여러 줄을 복사해 한 번에 올립니다.", href: "/deposits" },
       { name: "입금 · 정산 연결", desc: "입금을 미수가 있는 정산에 연결하면 그 정산의 입금 내역에 들어갑니다. 한 입금을 여러 정산에 나눌 수 있습니다.", href: "/deposits" },
@@ -165,7 +165,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
     id: "security", label: "계정 · 보안", icon: "ri-shield-keyhole-line", summary: "허용한 계정만 로그인하고, 돈과 관련된 처리는 관리자만 하도록 나눕니다.",
     features: [
       { name: "로그인", desc: "허용한 계정만 비밀번호로 로그인합니다. 계정마다 개별 비밀번호를 둘 수 있습니다." },
-      { name: "관리자 · 담당자 역할", desc: "결재완료·지급처리, 정산확정·마감, 수익 화면, 로그인 이력, 기준정보 수정은 관리자만 합니다. 화면에서 숨기는 것과 별개로 서버에서 막습니다." },
+      { name: "관리자 · 담당자 역할", desc: "결재완료·결재취소·지급처리, 정산확정·마감, 수익 화면, 로그인 이력, 기준정보 수정은 관리자만 합니다. 화면에서 숨기는 것과 별개로 서버에서 막습니다." },
       { name: "단계 잠금", desc: "확정·마감된 정산과 결재가 올라간 결의서는 금액·거래처를 고칠 수 없습니다." },
       { name: "로그인 이력", desc: "누가 언제 어디서 로그인했는지와 실패한 시도를 봅니다. 비밀번호는 남기지 않습니다.", href: "/logs/logins", perm: "logs.view", gated: true },
       { name: "고객 정보 보호", desc: "고객 화면과 고객 문서에는 원가·마진·내부 메모를 싣지 않고, 예약 화면은 예약번호와 휴대폰 번호가 맞아야 열립니다." },

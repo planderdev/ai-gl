@@ -6,7 +6,7 @@ import { buildContext, products } from "@/lib/products/service";
 import { getSettings } from "@/lib/masters/service";
 import type { SglBooking } from "@/lib/sgl/bookings";
 import { assertCan, type Actor } from "@/lib/auth/roles";
-import { lineKey, linkedLockMessage, voucherCodeByLine } from "@/lib/expenses/labels";
+import { lineKey, linkedLockMessage, linkedRemoveMessage, voucherCodeByLine } from "@/lib/expenses/labels";
 import { linesFromCost, salePerPersonOf, totalsOf } from "./calc";
 
 /**
@@ -105,15 +105,32 @@ export async function createSettlement(input: SettlementInput): Promise<Settleme
 export type SettlementPatch = Partial<Pick<Settlement, "customerName" | "productName" | "region" | "departDate" | "nights" | "people" | "saleAmount" | "exchangeRate" | "manager" | "memo" | "confirmed" | "closed">> & { lines?: SettlementLine[]; receipts?: SettlementReceipt[] };
 const PAY_FIELDS = ["payStatus", "payRequestDate", "payDate", "memo", "timing"] as const;
 
+/** 이 정산의 줄 가운데 지출결의서에 묶인 줄: 줄 id → 결의번호(화면과 같은 계산 — `voucherCodeByLine` · `lineKey`) */
+async function linkedCodeOf(settlementId: string, lines: SettlementLine[]) {
+  const voucherOf = voucherCodeByLine(await vouchers().list());
+  return new Map(lines.flatMap((l) => { const code = voucherOf.get(lineKey({ settlementId, lineId: l.id })); return code ? [[l.id, code] as const] : []; }));
+}
+/**
+ * 지출결의서에 묶인 줄은 결의서가 있는 동안 없어지면 안 된다(결의서의 `links` 가 없는 줄을 가리키게 된다).
+ * before 에 있던 묶인 줄이 after 에 없으면 SettlementError(409). what 은 이유 문구의 종류(줄 지우기 · 원가 가져오기)
+ */
+function assertLinkedKept(linked: Map<string, string>, after: SettlementLine[], what: "line" | "reload") {
+  const left = new Set(after.map((l) => l.id));
+  const gone = [...linked].filter(([id]) => !left.has(id)).map(([, code]) => code);
+  if (gone.length) throw new SettlementError(linkedRemoveMessage(gone, what));
+}
 /**
  * 지출결의서에 묶인 줄의 지급 상태·요청일·지급일은 결의서로만 바뀐다 → 정산을 저장할 때는 보낸 값과 상관없이 지금 값을 지킨다.
  * (거절하지 않고 지키는 이유: 화면은 줄을 통째로 보내므로, 열어 둔 사이에 결의서가 지급처리되면 손대지 않은 저장도 예전 값을 싣고 온다)
  * 금액·거래처·직후불·비고는 여기서 잠그지 않는다. 화면(정산 상세)은 같은 계산으로 그 세 칸을 잠근다.
+ * 묶인 줄을 빼고 보낸 저장은 거절한다(assertLinkedKept).
  */
 async function keepLinkedPay(settlementId: string, before: SettlementLine[], after: SettlementLine[]): Promise<SettlementLine[]> {
-  const voucherOf = voucherCodeByLine(await vouchers().list());
+  const linked = await linkedCodeOf(settlementId, before);
+  if (!linked.size) return after;
+  assertLinkedKept(linked, after, "line");
   const old = new Map(before.map((l) => [l.id, l]));
-  return after.map((l) => { const o = old.get(l.id); return o && voucherOf.has(lineKey({ settlementId, lineId: l.id })) ? { ...l, payStatus: o.payStatus, payRequestDate: o.payRequestDate, payDate: o.payDate } : l; });
+  return after.map((l) => { const o = old.get(l.id); return o && linked.has(l.id) ? { ...l, payStatus: o.payStatus, payRequestDate: o.payRequestDate, payDate: o.payDate } : l; });
 }
 
 /**
@@ -122,7 +139,7 @@ async function keepLinkedPay(settlementId: string, before: SettlementLine[], aft
  * - 정산확정: 입금 내역·담당자·메모와 줄의 지급 정보(상태·요청일·지급일·직후불·비고)만. 확정취소·마감은 가능
  * - 마감: 마감취소만
  * 단계가 실제로 바뀌는 요청(확정·확정취소·마감·마감취소)은 actor 의 역할을 검사한다. actor 없이 부르면 단계를 바꿀 수 없다(입금 연결 같은 내부 호출용).
- * 어느 단계든 지출결의서에 묶인 줄의 지급 상태·요청일·지급일은 바꾸지 않는다(keepLinkedPay).
+ * 어느 단계든 지출결의서에 묶인 줄의 지급 상태·요청일·지급일은 바꾸지 않고, 그 줄을 빼고 보낸 저장은 409 로 거절한다(keepLinkedPay).
  */
 export async function updateSettlement(id: string, patch: SettlementPatch, actor?: Actor | null): Promise<Settlement | null> {
   const cur = await getSettlement(id);
@@ -175,7 +192,8 @@ export async function setStage(ids: string[], action: "confirm" | "unconfirm" | 
 
 /**
  * 원가표에서 항목을 다시 가져온다(정산중일 때만). 직접 넣은 줄은 그대로 두고, 원가에서 온 줄만 새로 만든다.
- * 구분·거래처·내역이 같은 줄은 지급 정보(상태·날짜·직후불·비고)를 이어받는다.
+ * 구분·거래처·내역이 같은 줄은 **줄 id** 와 지급 정보(상태·날짜·직후불·비고)를 이어받는다(id 가 바뀌면 지출결의서의 묶음이 끊긴다).
+ * 같은 줄이 여러 개면 결의서에 묶인 줄부터 순서대로 하나씩 짝짓는다. 지출결의서에 묶인 줄이 새 원가에 없으면 409 로 거절한다.
  */
 export async function reloadCost(id: string): Promise<Settlement | null> {
   const cur = await getSettlement(id);
@@ -185,17 +203,27 @@ export async function reloadCost(id: string): Promise<Settlement | null> {
   const cost = await costOf(cur.productId, cur.departDate, cur.people);
   if (!cost) throw new SettlementError("원가표를 찾지 못했습니다");
   const key = (l: SettlementLine) => [l.category, l.supplier, l.item].join("|");
-  const old = new Map(cur.lines.filter((l) => l.source === "cost").map((l) => [key(l), l]));
-  const fresh = cost.lines.map((l) => { const o = old.get(key(l)); return o ? { ...l, timing: o.timing, payStatus: o.payStatus, payRequestDate: o.payRequestDate, payDate: o.payDate, memo: o.memo ?? l.memo } : l; });
-  return store().upsert(tidy({ ...cur, exchangeRate: cost.product.exchangeRate, productName: cost.product.name, region: cost.product.region, nights: cost.product.nights, returnDate: addDays(cur.departDate, cost.product.nights), lines: [...fresh, ...cur.lines.filter((l) => l.source !== "cost")], updatedAt: nowIso() }));
+  const linked = await linkedCodeOf(id, cur.lines);
+  const old = new Map<string, SettlementLine[]>();
+  for (const l of cur.lines) if (l.source === "cost") old.set(key(l), [...(old.get(key(l)) ?? []), l]);
+  for (const same of old.values()) same.sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id))); // 같은 줄이 여럿이면 결의서에 묶인 줄부터 짝짓는다
+  const fresh = cost.lines.map((l) => { const o = old.get(key(l))?.shift(); return o ? { ...l, id: o.id, timing: o.timing, payStatus: o.payStatus, payRequestDate: o.payRequestDate, payDate: o.payDate, memo: o.memo ?? l.memo } : l; });
+  const lines = [...fresh, ...cur.lines.filter((l) => l.source !== "cost")];
+  assertLinkedKept(linked, lines, "reload");
+  return store().upsert(tidy({ ...cur, exchangeRate: cost.product.exchangeRate, productName: cost.product.name, region: cost.product.region, nights: cost.product.nights, returnDate: addDays(cur.departDate, cost.product.nights), lines, updatedAt: nowIso() }));
 }
 
-/** 확정된 정산을 지우는 것은 확정을 푸는 것과 같으므로 같은 권한을 본다 */
+/**
+ * 확정된 정산을 지우는 것은 확정을 푸는 것과 같으므로 같은 권한을 본다.
+ * 지출결의서에 묶인 줄이 있는 정산은 지우지 않는다(409) — 결의서를 먼저 지워야 한다.
+ */
 export async function removeSettlement(id: string, actor?: Actor | null) {
   const cur = await store().get(id);
   if (!cur) return false;
   if (cur.closed) throw new SettlementError("마감된 정산은 지울 수 없습니다. 먼저 마감을 취소하세요.");
   if (cur.confirmed) assertCan(actor, "settlement.stage");
+  const linked = await linkedCodeOf(id, cur.lines ?? []);
+  if (linked.size) throw new SettlementError(linkedRemoveMessage([...linked.values()], "settlement"));
   await store().remove(id);
   return true;
 }
