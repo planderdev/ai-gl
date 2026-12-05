@@ -1,12 +1,13 @@
 import ExcelJS from "exceljs";
 import { decodeId, fail, handle } from "@/lib/api";
-import { collectionById, type CollectionDef, type ColumnDef } from "@/lib/cms/schema";
+import { collectionById, optionLabel, type CollectionDef, type ColumnDef } from "@/lib/cms/schema";
 import { listItems } from "@/lib/cms/service";
 
 function cell(c: CollectionDef, col: ColumnDef, v: unknown) {
   if (Array.isArray(v)) return v.join(", ");
   if (col.type === "boolean") return v ? "예" : "";
-  if (col.type === "status") return c.statusOptions?.find(([k]) => k === String(v))?.[1] ?? String(v ?? "");
+  // 목록 화면과 같은 라벨(결제 수단 · 결제 상태 등 선택 칸은 저장 코드 대신 한글)
+  if (col.type === "status" || col.type == null || col.type === "text") return optionLabel(c, col.key, v);
   return v == null ? "" : String(v);
 }
 

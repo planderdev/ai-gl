@@ -4,7 +4,7 @@ import { CATEGORY_LABEL, lineForeign, lineKrw } from "@/lib/settlements/calc";
 import { listSettlements, payLines } from "@/lib/settlements/service";
 import { listPartners } from "@/lib/partners/service";
 import { assertCan, type Actor, type Permission } from "@/lib/auth/roles";
-import { VOUCHER_STATUS_LABEL } from "./labels";
+import { closedLinksOf, closedLockMessage, VOUCHER_STATUS_LABEL } from "./labels";
 export * from "./labels";
 
 /**
@@ -12,9 +12,13 @@ export * from "./labels";
  * 진행: 작성 → 결재상신 → 결재완료 → 지급완료. 금액·거래처는 ‘작성’ 단계에서만 고칠 수 있다(setStatus·updateVoucher 가 지킨다).
  * 결재완료·지급처리·지급취소는 관리자만 한다(setVoucherStatus 가 역할을 검사한다).
  * 지급 내역에서 고른 줄로 만든 결의서는 정산 줄과 묶여, 지급완료로 넘기면 그 줄도 지급완료가 된다.
+ * 마감된 정산은 줄을 바꿀 수 없으므로, 그런 정산에 묶인 결의서는 지급처리·지급취소·삭제를 하지 않는다(결의서와 정산 줄이 서로 어긋나지 않게).
  */
 const store = () => collection<ExpenseVoucher>("expense-vouchers");
 export class ExpenseError extends Error {}
+
+/** 마감된 정산: id → 정산번호 */
+const closedSettlements = async () => new Map((await listSettlements()).filter((s) => s.closed).map((s) => [s.id, s.code] as const));
 
 export const listVouchers = async () => (await store().list()).sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code));
 export const getVoucher = (id: string) => store().get(id);
@@ -55,6 +59,11 @@ export async function removeVoucher(id: string) {
   const cur = await store().get(id);
   if (!cur) return false;
   if (cur.status !== "draft") throw new ExpenseError("작성 단계의 결의서만 지울 수 있습니다. 먼저 ‘작성’으로 되돌리세요.");
+  if (cur.links?.length) {
+    // 지우면 묶인 줄을 미지급으로 되돌려야 하는데, 마감된 정산의 줄은 바꿀 수 없다
+    const closed = await closedSettlements(), lock = closedLinksOf(cur, closed);
+    if (lock.length) throw new ExpenseError(closedLockMessage(lock.map((x) => closed.get(x)!)));
+  }
   await store().remove(id);
   if (cur.links?.length) await payLines(cur.links, { payStatus: "unpaid" }); // 지급요청으로 올려 둔 줄을 되돌린다
   return true;
@@ -67,17 +76,27 @@ const FLOW: Record<VoucherAction, { from: VoucherStatus; to: VoucherStatus }> = 
 };
 /** 역할이 있어야 넘길 수 있는 단계. 결재상신·반려(작성으로 되돌리기)는 누구나 한다 */
 const ACTION_PERM: Partial<Record<VoucherAction, Permission>> = { approve: "voucher.approve", pay: "voucher.pay", unpay: "voucher.pay" };
-/** 여러 장을 한 번에 다음 단계로. 지금 단계가 맞지 않는 결의서는 건너뛴다. 결재완료·지급처리·지급취소는 권한이 없으면 ForbiddenError */
+/**
+ * 여러 장을 한 번에 다음 단계로. 지금 단계가 맞지 않는 결의서는 건너뛴다. 결재완료·지급처리·지급취소는 권한이 없으면 ForbiddenError.
+ * 지급처리·지급취소는 묶인 정산 줄도 함께 바꾸므로, 마감된 정산에 묶인 결의서는 넘기지 않는다(`locked`, 이유는 `lockedReason`).
+ * 그 때문에 한 장도 넘기지 못했으면 ExpenseError(409)로 이유를 돌려준다.
+ */
 export async function setVoucherStatus(ids: string[], action: VoucherAction, actor: Actor | null, date?: string) {
   const perm = ACTION_PERM[action];
   if (perm) assertCan(actor, perm);
   const user = actor?.name || "관리자";
   const want = new Set(ids), flow = FLOW[action], now = nowIso(), day = date ?? now.slice(0, 10);
+  const touchesLines = action === "pay" || action === "unpay";
+  const closed = touchesLines ? await closedSettlements() : new Map<string, string>();
   const changed: ExpenseVoucher[] = [];
+  const lockedCodes: string[] = [], lockedBy: string[] = [];
   let skipped = 0;
   for (const v of await store().list()) {
     if (!want.has(v.id)) continue;
     if (v.status !== flow.from) { skipped++; continue; }
+    // 결의서만 넘어가고 정산 줄은 그대로 남는 일이 없게, 마감된 정산에 묶인 결의서는 통째로 건너뛴다
+    const lock = closedLinksOf(v, closed);
+    if (lock.length) { skipped++; lockedCodes.push(v.code); lockedBy.push(...lock.map((x) => closed.get(x)!)); continue; }
     const next: ExpenseVoucher = { ...v, status: flow.to, updatedAt: now };
     if (action === "submit") next.submittedAt = now;
     if (action === "approve") { next.approver = user; next.approvedAt = now; }
@@ -86,14 +105,16 @@ export async function setVoucherStatus(ids: string[], action: VoucherAction, act
     if (action === "unpay") next.payDate = undefined;
     changed.push(tidy(next));
   }
+  const lockedReason = lockedCodes.length ? closedLockMessage(lockedBy, lockedCodes.length) : undefined;
+  if (!changed.length && lockedReason) throw new ExpenseError(lockedReason);
   if (changed.length) await store().upsertMany(changed);
   // 묶인 정산 줄: 지급완료 → 지급완료, 지급취소 → 지급요청
   let lines = 0, lineSkipped = 0;
-  if (action === "pay" || action === "unpay") {
+  if (touchesLines) {
     const refs = changed.flatMap((v) => v.links ?? []);
     if (refs.length) { const r = await payLines(refs, { payStatus: action === "pay" ? "paid" : "requested", date: day }); lines = r.updated; lineSkipped = r.skipped; }
   }
-  return { updated: changed.length, skipped, lines, lineSkipped };
+  return { updated: changed.length, skipped, lines, lineSkipped, locked: lockedCodes.length, ...(lockedReason ? { lockedCodes, lockedReason } : {}) };
 }
 
 /** 거래처 등록부의 지급 계좌(이름이 같은 거래처) */

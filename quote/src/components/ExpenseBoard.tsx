@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import type { ExpenseVoucher, VoucherStatus } from "@/types";
-import { ACCOUNTS, PAY_METHOD_LABEL, VOUCHER_CHIP, VOUCHER_STATUSES, VOUCHER_STATUS_LABEL } from "@/lib/expenses/labels";
+import { ACCOUNTS, closedLinksOf, closedLockMessage, PAY_METHOD_LABEL, VOUCHER_CHIP, VOUCHER_STATUSES, VOUCHER_STATUS_LABEL } from "@/lib/expenses/labels";
 import { krw } from "@/lib/format";
 import { whoCan } from "@/lib/auth/roles";
 
@@ -17,7 +17,7 @@ const ACTIONS: { id: Action; label: string; from: VoucherStatus; icon: string; p
   { id: "pay", label: "지급처리", from: "approved", icon: "ri-bank-card-line", primary: true },
   { id: "unpay", label: "지급취소", from: "paid", icon: "ri-arrow-go-back-line" },
 ];
-type Draft = { id?: string; status: VoucherStatus; linked: boolean; date: string; payee: string; account: string; summary: string; currency: "KRW" | "JPY"; foreignAmount: string; amountKrw: string; payMethod: ExpenseVoucher["payMethod"]; bankInfo: string; payDueDate: string; memo: string };
+type Draft = { id?: string; status: VoucherStatus; linked: boolean; lock: string[]; date: string; payee: string; account: string; summary: string; currency: "KRW" | "JPY"; foreignAmount: string; amountKrw: string; payMethod: ExpenseVoucher["payMethod"]; bankInfo: string; payDueDate: string; memo: string };
 const num = (v: string) => Number(v.replace(/[^\d.-]/g, "")) || 0;
 const monthLabel = (ym: string) => `${ym.slice(2, 4)}년 ${Number(ym.slice(5, 7))}월`;
 const Field = ({ label, hint, wide, children }: { label: string; hint?: string; wide?: boolean; children: ReactNode }) => (
@@ -26,8 +26,14 @@ const Field = ({ label, hint, wide, children }: { label: string; hint?: string; 
 
 const sids = (v: ExpenseVoucher) => [...new Set((v.links ?? []).map((l) => l.settlementId))];
 
-/** canApprove·canPay: 이 계정의 역할로 결재완료 / 지급처리·지급취소를 할 수 있는지(서버도 같은 검사를 한다) */
-export default function ExpenseBoard({ items, partners, codes, today, canApprove, canPay }: { items: ExpenseVoucher[]; partners: Partner[]; codes: Record<string, string>; today: string; canApprove: boolean; canPay: boolean }) {
+/** 지급처리·지급취소는 묶인 정산 줄도 함께 바꾼다 → 마감된 정산에 묶인 결의서에는 할 수 없다 */
+const touchesLines = (id: Action) => id === "pay" || id === "unpay";
+
+/**
+ * canApprove·canPay: 이 계정의 역할로 결재완료 / 지급처리·지급취소를 할 수 있는지(서버도 같은 검사를 한다).
+ * closed: 마감된 정산의 id. 그 정산에 묶인 결의서는 지급처리·지급취소·삭제를 잠그고 이유를 보여 준다(서버도 같은 이유로 거절한다).
+ */
+export default function ExpenseBoard({ items, partners, codes, closed, today, canApprove, canPay }: { items: ExpenseVoucher[]; partners: Partner[]; codes: Record<string, string>; closed: string[]; today: string; canApprove: boolean; canPay: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
@@ -41,6 +47,15 @@ export default function ExpenseBoard({ items, partners, codes, today, canApprove
   const [draft, setDraft] = useState<Draft | null>(null);
   const [err, setErr] = useState("");
 
+  const closedSet = useMemo(() => new Set(closed), [closed]);
+  /** 이 결의서가 묶인 마감 정산의 번호(없으면 빈 목록) */
+  const lockOf = (v: ExpenseVoucher) => closedLinksOf(v, closedSet).map((id) => codes[id] ?? "정산");
+  /** 이 단계 버튼으로 넘길 수 있는 결의서와, 정산 마감 때문에 빠지는 결의서 */
+  const split = (a: (typeof ACTIONS)[number], rows: ExpenseVoucher[]) => {
+    const at = rows.filter((v) => v.status === a.from);
+    const held = touchesLines(a.id) ? at.filter((v) => lockOf(v).length) : [];
+    return { ok: at.filter((v) => !held.includes(v)), held };
+  };
   const months = useMemo(() => [...new Set(items.map((v) => v.date.slice(0, 7)))].sort().reverse(), [items]);
   const accounts = useMemo(() => [...new Set([...ACCOUNTS, ...items.map((v) => v.account)])], [items]);
   const shown = useMemo(() => {
@@ -50,6 +65,8 @@ export default function ExpenseBoard({ items, partners, codes, today, canApprove
   }, [items, q, status, month, account]);
   const total = shown.reduce((a, v) => a + v.amountKrw, 0);
   const pickedRows = shown.filter((v) => picked.has(v.id));
+  /** 고른 것 가운데 정산 마감 때문에 지급처리·지급취소를 할 수 없는 결의서 */
+  const heldPicked = pickedRows.filter((v) => (v.status === "approved" || v.status === "paid") && lockOf(v).length);
   const allPicked = shown.length > 0 && shown.every((v) => picked.has(v.id));
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const refresh = () => start(() => router.refresh());
@@ -57,22 +74,23 @@ export default function ExpenseBoard({ items, partners, codes, today, canApprove
   const blocked = (id: Action) => (id === "approve" && !canApprove ? whoCan("voucher.approve") : (id === "pay" || id === "unpay") && !canPay ? whoCan("voucher.pay") : "");
 
   async function run(a: (typeof ACTIONS)[number]) {
-    const rows = pickedRows.filter((v) => v.status === a.from);
+    const { ok: rows, held } = split(a, pickedRows);
     if (!rows.length) return;
     const sum = krw(rows.reduce((x, v) => x + v.amountKrw, 0));
     const tail = a.id === "pay" ? `\n지급일 ${date} · 정산과 묶인 줄도 지급완료가 됩니다.` : a.id === "unpay" ? "\n정산과 묶인 줄은 지급요청으로 돌아갑니다." : "";
-    if (!confirm(`${rows.length}장 · ${sum}원을 ${a.label} 처리할까요?${tail}`)) return;
+    const heldTail = held.length ? `\n마감된 정산에 묶인 ${held.length}장은 빼고 처리합니다.` : "";
+    if (!confirm(`${rows.length}장 · ${sum}원을 ${a.label} 처리할까요?${tail}${heldTail}`)) return;
     setBusy(true); setNote("");
     const res = await fetch("/api/expenses/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: rows.map((v) => v.id), action: a.id, ...(a.id === "pay" ? { date } : {}) }) });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
-    setNote(res.ok ? `${a.label}: ${j.updated}장 처리${j.lines ? ` · 정산 줄 ${j.lines}줄 반영` : ""}${j.lineSkipped ? ` · 마감된 정산 ${j.lineSkipped}줄은 건너뜀` : ""}` : `실패: ${j.error ?? res.statusText}`);
+    setNote(res.ok ? `${a.label}: ${j.updated}장 처리${j.lines ? ` · 정산 줄 ${j.lines}줄 반영` : ""}${j.locked ? ` · ${j.locked}장은 건너뜀 — ${j.lockedReason}` : ""}${j.lineSkipped ? ` · 마감된 정산 ${j.lineSkipped}줄은 건너뜀` : ""}` : `실패: ${j.error ?? res.statusText}`);
     if (res.ok) { setPicked(new Set()); refresh(); }
   }
 
   const open = (v?: ExpenseVoucher) => { setErr(""); setDraft(v
-    ? { id: v.id, status: v.status, linked: !!v.links?.length, date: v.date, payee: v.payee, account: v.account, summary: v.summary, currency: v.currency, foreignAmount: v.foreignAmount ? String(v.foreignAmount) : "", amountKrw: String(v.amountKrw), payMethod: v.payMethod, bankInfo: v.bankInfo ?? "", payDueDate: v.payDueDate ?? "", memo: v.memo ?? "" }
-    : { status: "draft", linked: false, date: today, payee: "", account: "기타", summary: "", currency: "KRW", foreignAmount: "", amountKrw: "", payMethod: "transfer", bankInfo: "", payDueDate: "", memo: "" }); };
+    ? { id: v.id, status: v.status, linked: !!v.links?.length, lock: lockOf(v), date: v.date, payee: v.payee, account: v.account, summary: v.summary, currency: v.currency, foreignAmount: v.foreignAmount ? String(v.foreignAmount) : "", amountKrw: String(v.amountKrw), payMethod: v.payMethod, bankInfo: v.bankInfo ?? "", payDueDate: v.payDueDate ?? "", memo: v.memo ?? "" }
+    : { status: "draft", linked: false, lock: [], date: today, payee: "", account: "기타", summary: "", currency: "KRW", foreignAmount: "", amountKrw: "", payMethod: "transfer", bankInfo: "", payDueDate: "", memo: "" }); };
   const D = <K extends keyof Draft>(k: K) => (e: { target: { value: string } }) => setDraft((d) => (d ? { ...d, [k]: e.target.value } : d));
   const locked = !!draft && draft.status !== "draft";
   function pickPayee(name: string) {
@@ -117,11 +135,12 @@ export default function ExpenseBoard({ items, partners, codes, today, canApprove
         </div>
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-2 text-sm">
           <b>{pickedRows.length}장 선택</b>{pickedRows.length > 0 && <span className="tabular-nums text-[var(--admin-text-muted)]">{krw(pickedRows.reduce((a, v) => a + v.amountKrw, 0))}원</span>}
-          {ACTIONS.map((a) => { const n = pickedRows.filter((v) => v.status === a.from).length, why = blocked(a.id); return (
-            <button key={a.id} type="button" className={`admin-btn admin-btn--xs ${a.primary && !why ? "admin-btn--primary" : "admin-btn--light"}`} disabled={busy || !n || !!why} onClick={() => run(a)} title={why || `${VOUCHER_STATUS_LABEL[a.from]} 단계의 결의서에만 적용됩니다`}><i className={why ? "ri-lock-line" : a.icon} /> {a.label}{n && !why ? ` ${n}` : ""}</button>
+          {ACTIONS.map((a) => { const { ok, held } = split(a, pickedRows), n = ok.length, why = blocked(a.id) || (!n && held.length ? closedLockMessage(held.flatMap(lockOf), held.length) : ""); return (
+            <button key={a.id} type="button" className={`admin-btn admin-btn--xs ${a.primary && !why ? "admin-btn--primary" : "admin-btn--light"}`} disabled={busy || !n || !!why} onClick={() => run(a)} title={why || `${VOUCHER_STATUS_LABEL[a.from]} 단계의 결의서에만 적용됩니다${held.length ? ` · 마감된 정산에 묶인 ${held.length}장은 빼고 처리합니다` : ""}`}><i className={why ? "ri-lock-line" : a.icon} /> {a.label}{n && !why ? ` ${n}` : ""}</button>
           ); })}
           <label className="flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">지급일 <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!h-8" /></label>
           {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
+          {heldPicked.length > 0 && <span className="text-xs font-semibold text-[var(--admin-warning)]"><i className="ri-lock-line" /> {closedLockMessage(heldPicked.flatMap(lockOf), heldPicked.length)} (지급처리·지급취소 불가)</span>}
           {(!canApprove || !canPay) && <span className="text-xs text-[var(--admin-text-soft)]"><i className="ri-lock-line" /> 결재완료·지급처리는 관리자가 합니다</span>}
         </div>
         <div className="max-h-[68vh] overflow-auto">
@@ -134,11 +153,11 @@ export default function ExpenseBoard({ items, partners, codes, today, canApprove
               {shown.map((v) => (
                 <tr key={v.id}>
                   <td><input type="checkbox" checked={picked.has(v.id)} onChange={() => toggle(v.id)} aria-label={`${v.code} 고르기`} /></td>
-                  <td className="whitespace-nowrap"><span className={VOUCHER_CHIP[v.status]}>{VOUCHER_STATUS_LABEL[v.status]}</span></td>
+                  <td className="whitespace-nowrap"><span className={VOUCHER_CHIP[v.status]}>{VOUCHER_STATUS_LABEL[v.status]}</span>{lockOf(v).length > 0 && <span className="mt-1 block text-[11px] text-[var(--admin-text-soft)]" title={`${closedLockMessage(lockOf(v))} 그 전에는 지급처리·지급취소·삭제를 할 수 없습니다.`}><i className="ri-lock-line" /> 정산 마감</span>}</td>
                   <td className="whitespace-nowrap tabular-nums">{v.date.slice(2)}</td>
                   <td className="whitespace-nowrap"><button type="button" className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]" onClick={() => open(v)}>{v.code}</button></td>
                   <td className="min-w-32 max-w-52 font-semibold text-[var(--admin-text-strong)]">{v.payee}</td>
-                  <td className="min-w-52 max-w-80">{v.summary}{v.links?.length ? <span className="mt-0.5 flex flex-wrap gap-x-1.5">{sids(v).slice(0, 4).map((id) => <Link key={id} href={`/settlements/${id}`} className="text-xs text-[var(--admin-primary)] hover:underline">{codes[id] ?? "정산"}</Link>)}{sids(v).length > 4 && <span className="text-xs text-[var(--admin-text-soft)]">외 {sids(v).length - 4}건</span>}</span> : null}{v.memo && <span className="block text-xs text-[var(--admin-text-muted)]">{v.memo}</span>}</td>
+                  <td className="min-w-52 max-w-80">{v.summary}{v.links?.length ? <span className="mt-0.5 flex flex-wrap gap-x-1.5">{sids(v).slice(0, 4).map((id) => <Link key={id} href={`/settlements/${id}`} className="text-xs text-[var(--admin-primary)] hover:underline" title={closedSet.has(id) ? "마감된 정산" : undefined}>{codes[id] ?? "정산"}{closedSet.has(id) && <i className="ri-lock-line ml-0.5" aria-label="마감" />}</Link>)}{sids(v).length > 4 && <span className="text-xs text-[var(--admin-text-soft)]">외 {sids(v).length - 4}건</span>}</span> : null}{v.memo && <span className="block text-xs text-[var(--admin-text-muted)]">{v.memo}</span>}</td>
                   <td className="whitespace-nowrap">{v.account}</td>
                   <td className="num whitespace-nowrap">{v.currency === "JPY" && v.foreignAmount ? `¥${krw(v.foreignAmount)}` : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
                   <td className="num font-semibold text-[var(--admin-text-strong)]">{krw(v.amountKrw)}</td>
@@ -159,6 +178,7 @@ export default function ExpenseBoard({ items, partners, codes, today, canApprove
           <form onSubmit={save} className="card my-6 w-full max-w-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between"><h3 className="text-base font-bold">{draft.id ? "지출결의서 고치기" : "지출결의서 작성"} {draft.id && <span className={`ml-1 ${VOUCHER_CHIP[draft.status]}`}>{VOUCHER_STATUS_LABEL[draft.status]}</span>}</h3><button type="button" className="btn-ghost" onClick={() => setDraft(null)}>닫기</button></div>
             {locked && <p className="rounded-lg bg-[var(--admin-surface-muted)] p-2.5 text-xs text-[var(--admin-text-muted)]">{VOUCHER_STATUS_LABEL[draft.status]} 단계라 지급 계좌·지급 예정일·메모만 고칠 수 있습니다. 금액을 고치려면 목록에서 ‘작성’ 단계로 되돌리세요.</p>}
+            {draft.lock.length > 0 && <p className="rounded-lg bg-[var(--admin-warning-soft)] p-2.5 text-xs text-[var(--admin-warning)]"><i className="ri-lock-line" /> {closedLockMessage(draft.lock)} 그 전에는 지급처리·지급취소·삭제를 할 수 없습니다.</p>}
             {!locked && draft.linked && <p className="rounded-lg bg-[var(--admin-surface-muted)] p-2.5 text-xs text-[var(--admin-text-muted)]">정산 지급 항목으로 만든 결의서라 거래처·금액은 정산에서 정해집니다. 금액이 바뀌었으면 이 결의서를 지우고 지급 내역에서 다시 만드세요.</p>}
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="결의일"><input type="date" required value={draft.date} onChange={D("date")} disabled={locked} className="w-full" /></Field>
@@ -178,7 +198,7 @@ export default function ExpenseBoard({ items, partners, codes, today, canApprove
             {err && <p className="text-sm text-red-600">{err}</p>}
             <div className="flex items-center gap-2">
               <button className="btn" disabled={busy}>{busy ? "저장 중…" : draft.id ? "저장" : "작성"}</button>
-              {draft.id && draft.status === "draft" && <button type="button" className="admin-btn admin-btn--danger admin-btn--xs ml-auto" disabled={busy} onClick={remove}><i className="ri-delete-bin-line" /> 지우기</button>}
+              {draft.id && draft.status === "draft" && <button type="button" className="admin-btn admin-btn--danger admin-btn--xs ml-auto" disabled={busy || draft.lock.length > 0} title={draft.lock.length ? closedLockMessage(draft.lock) : undefined} onClick={remove}><i className="ri-delete-bin-line" /> 지우기</button>}
             </div>
           </form>
         </div>

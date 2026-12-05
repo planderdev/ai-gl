@@ -13,6 +13,22 @@ const toInput = (f: FieldDef, v: unknown): string => {
   return String(v);
 };
 
+/**
+ * 선택 칸: 저장 코드(pending · bank …) 대신 라벨을 보여 주고, 고르면 코드를 저장한다(목록 화면과 같은 라벨).
+ * 선택지에 없는 값이 이미 들어 있으면(예전 데이터 등) 지우지 않고 그 값을 선택지로 함께 보여 준다.
+ */
+function SelectField({ f, value, onChange }: { f: FieldDef; value: string; onChange: (v: string) => void }) {
+  const options = f.options ?? [];
+  const known = options.some(([val]) => val === value);
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full">
+      {!options.some(([val]) => val === "") && <option value="">선택 안 함</option>}
+      {value !== "" && !known && <option value={value}>{value} (목록에 없는 값)</option>}
+      {options.map(([val, lab]) => <option key={val} value={val}>{lab}</option>)}
+    </select>
+  );
+}
+
 /** 섹션·필드 정의로 폼을 그리는 공용 에디터 (컬렉션 문서 / 설정 탭 공용) */
 export function FieldGrid({ sections, value, onChange }: { sections: SectionDef[]; value: Rec; onChange: (k: string, v: unknown) => void }) {
   const [showPw, setShowPw] = useState(false);
@@ -31,17 +47,13 @@ export function FieldGrid({ sections, value, onChange }: { sections: SectionDef[
                   {f.type === "boolean" ? (
                     <span className="inline-flex items-center gap-2"><input type="checkbox" checked={v === true || v === 1 || v === "1"} onChange={(e) => onChange(f.name, e.target.checked)} /> <span className="text-[var(--admin-text-muted)]">{v === true || v === 1 || v === "1" ? "사용" : "미사용"}</span></span>
                   ) : f.type === "select" ? (
-                    <>
-                      <input list={`opts-${f.name}`} value={toInput(f, v)} onChange={(e) => onChange(f.name, e.target.value)} className="w-full" placeholder="선택 또는 입력" />
-                      <datalist id={`opts-${f.name}`}>{f.options?.map(([val, lab]) => <option key={val} value={val}>{lab}</option>)}</datalist>
-                      {f.options && <span className="admin-help mt-0.5 block">{f.options.map(([val, lab]) => `${val}=${lab}`).join(" · ")}</span>}
-                    </>
+                    <SelectField f={f} value={toInput(f, v)} onChange={(x) => onChange(f.name, x)} />
                   ) : ["textarea", "html", "list", "json"].includes(f.type) ? (
                     <textarea rows={f.type === "json" ? 6 : f.type === "html" ? 8 : 4} value={toInput(f, v)} onChange={(e) => onChange(f.name, e.target.value)} className={`w-full ${f.type === "json" ? "font-mono text-xs" : ""}`} />
                   ) : (
                     <input type={f.type === "password" && !showPw ? "password" : f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "datetime" ? "datetime-local" : "text"} value={toInput(f, v)} onChange={(e) => onChange(f.name, e.target.value)} className="w-full" readOnly={f.readonly} />
                   )}
-                  {f.help && f.type !== "select" && <span className="admin-help mt-0.5 block">{f.help}</span>}
+                  {f.help && <span className="admin-help mt-0.5 block">{f.help}</span>}
                 </label>
               );
             })}

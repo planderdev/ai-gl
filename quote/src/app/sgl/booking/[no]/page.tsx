@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { decodeId } from "@/lib/api";
 import { getBooking, isPayable, verifyBookingToken } from "@/lib/sgl/bookings";
 import { guardSite } from "@/lib/sgl/access";
-import { findPackage, loadCatalog } from "@/lib/sgl/catalog";
-import { addDaysIso, BOOKING_STATUS_LABEL, dateKo, PAY_METHOD_LABEL, sized, won, type PayMethod } from "@/lib/sgl/config";
+import { findPackage, loadCatalog, saleTypeOfSheet } from "@/lib/sgl/catalog";
+import { addDaysIso, arrangeScope, BOOKING_STATUS_LABEL, dateKo, PAY_METHOD_LABEL, sized, won, type PayMethod } from "@/lib/sgl/config";
 import { PaymentPanel } from "../../_ui/Forms";
 import { Icon } from "../../_ui/icons";
 
@@ -24,6 +24,8 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const catalog = await loadCatalog();
   const { config } = catalog;
   const pkg = findPackage(catalog, String(b.product_group_id ?? ""));
+  // 현지착 상품은 항공을 고객이 직접 준비한다 → 안내 문구에서 항공을 뺀다
+  const scope = arrangeScope(await saleTypeOfSheet(catalog, String(b.product_id ?? "")));
   const payable = isPayable(b);
   const paid = b.payment_status === "paid";
   const cancelled = b.status === "cancelled";
@@ -32,7 +34,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const chosen = payable && (method === "bank" || method === "onsite");
   const balance = paid ? Math.max(0, b.total_price - b.payment_amount) : 0;
   const title = cancelled ? "취소된 예약입니다" : b.status === "confirmed" ? "예약이 확정되었습니다" : paid ? "결제가 완료되었습니다" : method === "bank" ? "입금을 기다리고 있어요" : method === "onsite" ? "현장 결제로 신청되었습니다" : "예약이 접수되었습니다";
-  const lead = cancelled ? "문의가 있으시면 고객센터로 연락해 주세요." : b.status === "confirmed" ? "항공·골프장·숙소 예약이 모두 끝났습니다. 출발 전 담당자가 최종 안내를 드립니다." : paid ? "담당자가 항공·골프장·숙소를 확인한 뒤 예약 확정을 안내해 드립니다." : method === "bank" ? "아래 계좌로 입금하시면 확인 후 결제 완료로 바뀝니다." : method === "onsite" ? "담당자가 확인 후 연락드립니다." : "결제를 마치면 담당자가 예약 확정을 안내해 드립니다.";
+  const lead = cancelled ? "문의가 있으시면 고객센터로 연락해 주세요." : b.status === "confirmed" ? `${scope ? `${scope} 예약이` : "예약 준비가"} 모두 끝났습니다. 출발 전 담당자가 최종 안내를 드립니다.` : paid ? `담당자가 ${scope ? `${scope}를` : "예약 내용을"} 확인한 뒤 예약 확정을 안내해 드립니다.` : method === "bank" ? "아래 계좌로 입금하시면 확인 후 결제 완료로 바뀝니다." : method === "onsite" ? "담당자가 확인 후 연락드립니다." : "결제를 마치면 담당자가 예약 확정을 안내해 드립니다.";
   const panel = <PaymentPanel no={b.id} k={k} total={b.total_price} deposit={deposit} methods={config.methods} tossClientKey={config.tossClientKey} defaultName={b.depositor_name || b.customer_name} balanceDueDays={config.balanceDueDays} tel={config.tel} current={{ method, plan: b.payment_plan }} />;
 
   return (

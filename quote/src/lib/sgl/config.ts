@@ -143,6 +143,12 @@ export const cancelPolicy = (cfg: Pick<SglConfig, "cancel" | "notice">): string[
   cfg.notice.refund, cfg.notice.noshow, cfg.notice.weather, cfg.notice.extra,
 ].filter(Boolean);
 
+/**
+ * 담당자가 예약해 드리는 범위(안내 문구용). 현지착(항공 불포함)은 항공을 고객이 직접 준비하므로 항공을 뺀다.
+ * 판매 유형을 모르면(원가표가 지워진 예약 · 관리자가 직접 넣은 예약) 빈 문자열 → 문구에서 범위를 적지 않는다.
+ */
+export const arrangeScope = (type: SaleType | null | undefined) => (type === "air" ? "항공·골프장·숙소" : type === "land" ? "골프장·숙소" : "");
+
 export const BOOKING_STATUS_LABEL: Record<string, string> = { pending: "결제 대기", paid: "결제 완료", confirmed: "예약 확정", cancelled: "취소" };
 export const PAY_METHOD_LABEL: Record<PayMethod, string> = { card: "카드 결제", bank: "무통장 입금", onsite: "현장 결제" };
 

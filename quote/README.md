@@ -126,7 +126,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 
 - **고객에게 나가는 문서라 원가·마진·거래처 지급 금액은 싣지 않는다.** `tripDocument()` 는 행사(`listTrips()`)의 판매금액·입금액·미수만 읽고, 정산의 지급 줄·원가·내부 메모·담당자·고객 연락처는 읽지 않는다. 금액은 다시 계산하지 않는다.
 - **예약 확정서**(`?doc=confirm`, 기본): 예약번호 · 예약 상태 · 예약자 · 인원 · 출발·귀국일 · 상품명 / 일정 요약(항공 · 숙박 · 골프) / 결제 내역(판매금액 · 입금액 · 잔금, 잔금이 남았으면 입금 계좌 · 잔금 기한) / 포함 · 불포함 사항 / 안내 사항(예약 · 결제 · 취소·환불).
-- **여행 일정표**(`?doc=itinerary`): 출발일부터 귀국일까지 하루 한 묶음. 항공편(항공 포함 상품만) · 골프 라운드 · 그날 숙박. 날짜별 라운드·숙박은 `arrangementsOf()` 에서, 티오프 시간·메모는 `round-notes` 에서 가져온다. 티오프가 비어 있으면 ‘티오프 미정’. 메모는 기본으로 실리고, 수배용 메모처럼 고객에게 보이면 안 되는 내용이면 화면의 ‘메모 빼기’(`&memo=off`)로 빼고 인쇄한다.
+- **여행 일정표**(`?doc=itinerary`): 출발일부터 귀국일까지 하루 한 묶음. 항공편(항공 포함 상품만) · 골프 라운드 · 그날 숙박. 날짜별 라운드·숙박은 `arrangementsOf()` 에서, 티오프 시간·메모는 `round-notes` 에서 가져온다. 티오프가 비어 있으면 ‘티오프 미정’. 현지착 상품은 오는 편이 없어 귀국일 줄이 통째로 비므로 그날에 ‘귀국’이라고만 적는다(편명·시간은 지어내지 않고 비운다. 항공 포함 상품은 오는 편이 그 줄이다). 메모는 기본으로 실리고, 수배용 메모처럼 고객에게 보이면 안 되는 내용이면 화면의 ‘메모 빼기’(`&memo=off`)로 빼고 인쇄한다.
 - 제목은 예약 상태가 **예약확정**일 때만 ‘예약 확정서’이고, 그 전(예약대기 · 입금대기 등)에는 ‘예약 확인서’로 나간다. **취소된 예약은 문서를 만들지 않는다.**
 - 상품명은 고객이 본 이름을 쓴다: 예약의 상품명 → 상품군의 고객용 이름 · 일정(예: 3박 4일 72홀) → 행사의 상품명 순. 원가표(시트) 이름은 내부용이라 앞의 둘이 없을 때만 쓰인다. 패키지 그린피처럼 원가 계산용으로 만든 가상 골프장은 ‘○○ 지역 골프장’으로 적는다.
 - 포함·불포함·일정 문구는 고객 사이트와 같은 함수(`publicOutline` · `cancelPolicy`)로 만든다. 고객 사이트(`/sgl`)와 문서의 안내가 서로 달라지지 않게 하기 위해서다.
@@ -148,6 +148,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 금액·거래처는 작성 단계에서만 고친다. 그 뒤에는 지급 계좌·지급 예정일·메모만(위반은 409). 작성 단계의 결의서만 지울 수 있다.
 - **지급 내역 → 결의서**: `createVouchersFromLines` 가 고른 정산 줄을 거래처·화폐별로 한 장씩 묶고(`links`), 그 줄을 지급요청으로 올린다. 이미 묶인 줄·지급완료 줄·마감된 정산의 줄은 건너뛴다. 지급 계좌는 기준정보 › 거래처에서 이름이 같은 거래처의 계좌를 가져온다.
 - 지급완료로 넘기면 묶인 정산 줄도 `payLines` 로 지급완료(그 지급일)가 되고, 지급취소하면 지급요청으로 돌아간다. 묶인 결의서를 지우면 줄은 미지급으로 돌아간다.
+- **마감된 정산에 묶인 결의서**는 지급처리·지급취소·삭제를 하지 않는다(마감된 정산은 줄을 바꿀 수 없어, 결의서만 바뀌고 정산 줄은 그대로 남기 때문). `setVoucherStatus` 가 그런 결의서를 건너뛰고(`skipped` 에 포함) `locked`(장수) · `lockedCodes` · `lockedReason`(이유 문구)으로 알려 주며, 그 때문에 한 장도 넘기지 못했으면 409 + 이유(“마감된 정산(S-…)에 묶인 결의서입니다. 먼저 정산 마감을 취소하세요.”)를 돌려준다. 삭제도 409. 화면(`/expenses`)은 같은 계산(`labels.ts` 의 `closedLinksOf`)으로 그 결의서에 ‘정산 마감’을 표시하고 지급처리·지급취소·지우기 버튼을 잠근 채 이유를 보여 준다. 결재상신·결재완료·반려는 정산 줄을 바꾸지 않으므로 마감과 상관없이 된다.
 
 ### 은행 입금 (`src/lib/deposits/`, `/deposits`)
 - `BankDeposit`(컬렉션 `bank-deposits`): 입금일 · 은행 · 입금자 · 금액 · 구분(예약 입금 / 기타 입금) · `matches`(연결한 정산).
@@ -166,7 +167,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 |---|---|---|
 | GET · POST | `/api/expenses` | 결의서 목록 / 작성 `{ date, payee, summary, amountKrw, account?, currency?, foreignAmount?, payMethod?, bankInfo?, payDueDate?, memo? }` |
 | PATCH · DELETE | `/api/expenses/[id]` | 고치기(보낸 칸만) / 지우기(작성 단계만) |
-| POST | `/api/expenses/status` | `{ ids, action: submit \| approve \| reject \| pay \| unpay, date? }` 일괄 단계 변경 |
+| POST | `/api/expenses/status` | `{ ids, action: submit \| approve \| reject \| pay \| unpay, date? }` 일괄 단계 변경 → `{ updated, skipped, lines, lineSkipped, locked, lockedCodes?, lockedReason? }`. `pay` · `unpay` 는 마감된 정산에 묶인 결의서를 건너뛰고, 넘긴 것이 없으면 409 |
 | POST | `/api/expenses/from-lines` | `{ lines: [{ settlementId, lineId }], date? }` 정산 줄 → 거래처별 결의서 |
 | GET · POST | `/api/deposits` | 입금 목록 / 등록 `{ rows: [{ date, depositor, amount, bank?, memo?, kind? }] }` |
 | PATCH · DELETE | `/api/deposits/[id]` | 고치기 / 지우기(연결 없는 입금만) |
@@ -268,6 +269,7 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 ## 관리자 메뉴(CMS) — 캐디스 PHP 관리자 이관 (`src/lib/cms/`, `/cms/*`)
 안이슬 팀장의 PHP 관리자(`admin/`)가 관리하던 메뉴를 같은 구조로 옮겼다: 상품관리(전체 상품/골프장·패키지 등록/호텔/국가·지역·테마·배지), 이벤트관리, 예약관리(목록·캘린더·등록), 고객관리, 콘텐츠관리(공지·FAQ·배너), 설정(기본·결제·취소환불·API).
 - 스키마 `src/lib/cms/schema.ts`: 컬렉션마다 목록 컬럼·검색 필드·상태·폼 섹션/필드를 정의(PHP form.php 의 라벨·옵션 기준). 새 컬렉션은 여기에 추가하면 목록/등록/수정 화면과 API(`/api/cms/<collection>`)가 자동으로 생긴다.
+- 선택 칸(결제 수단 · 결제 상태 등)은 저장 코드(`bank` · `pending`)가 아니라 라벨(무통장입금 · 결제대기)로 보여 준다: 목록 · 엑셀은 `optionLabel`, 수정 화면은 고르는 칸(`<select>`). 선택지에 없는 값이 이미 저장돼 있으면 지우지 않고 그대로 보여 준다. 목록의 검색 칸 안내는 `searchHint` 가 필드 이름 대신 라벨로 만든다(예: 예약번호 · 고객명 · 연락처 검색).
 - 데이터: `cms-<collection>` 컬렉션(로컬 `.data`, 운영 Blob). 최초 이관은 `npm run seed:cms`(저장소 루트의 `admin/data/*.json`, `admin/modules/product/data/products.json` → 컬렉션, `settings.json` → `cms-settings`). `--force` 로 덮어쓰기.
 - 이관 이후에는 이 화면이 원본이며 PHP 쪽 json 과 자동 동기화되지 않는다.
 

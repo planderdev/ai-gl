@@ -3,22 +3,24 @@ import { notFound } from "next/navigation";
 import PageHead from "@/components/PageHead";
 import CmsRowActions from "@/components/CmsRowActions";
 import { decodeId } from "@/lib/api";
-import { collectionById, type ColumnDef } from "@/lib/cms/schema";
+import { collectionById, optionsOf, searchHint, type ColumnDef } from "@/lib/cms/schema";
 import { isSeedItem, listItems } from "@/lib/cms/service";
 import { currentActor } from "@/lib/auth/access";
 import { can, whoCan } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
-function Cell({ col, v, statusOptions }: { col: ColumnDef; v: unknown; statusOptions?: [string, string][] }) {
+/** options: 그 칸의 선택지. 있으면 저장 코드(bank · pending …) 대신 라벨을 보여 준다 */
+function Cell({ col, v, options }: { col: ColumnDef; v: unknown; options?: [string, string][] }) {
   if (v == null || v === "") return <span className="text-[var(--admin-text-soft)]">-</span>;
+  const lab = options?.find(([k]) => k === String(v))?.[1] ?? String(v);
   switch (col.type) {
-    case "status": { const lab = statusOptions?.find(([k]) => k === String(v))?.[1] ?? String(v); const s = String(v); const cls = /publish|active|confirmed|published|visible|paid|joined|^1$/.test(s) ? "admin-chip--success" : /draft|pending|scheduled|lead|^new$/.test(s) ? "admin-chip--warning" : /hidden|cancel|inactive|soldout|^0$/.test(s) ? "admin-chip--danger" : "admin-chip--gray"; return <span className={`admin-chip ${cls}`}>{lab}</span>; }
+    case "status": { const s = String(v); const cls = /publish|active|confirmed|published|visible|paid|joined|^1$/.test(s) ? "admin-chip--success" : /draft|pending|scheduled|lead|^new$/.test(s) ? "admin-chip--warning" : /hidden|cancel|inactive|soldout|^0$/.test(s) ? "admin-chip--danger" : "admin-chip--gray"; return <span className={`admin-chip ${cls}`}>{lab}</span>; }
     case "money": return <span className="num">{Number(v).toLocaleString("ko-KR")}</span>;
     case "number": return <span className="num">{String(v)}</span>;
     case "boolean": return v === true || v === 1 || v === "1" ? <i className="ri-checkbox-circle-fill text-[var(--admin-success)]" /> : <i className="ri-checkbox-blank-circle-line text-[var(--admin-text-soft)]" />;
     case "date": return <span className="text-[var(--admin-text-muted)]">{String(v).slice(0, 16)}</span>;
-    default: return <span>{String(v).slice(0, 80)}</span>;
+    default: return <span>{lab.slice(0, 80)}</span>;
   }
 }
 
@@ -39,7 +41,7 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
       <section className="admin-card">
         <div className="admin-card__head">
           <form className="flex flex-wrap items-center gap-2 text-sm">
-            <input name="q" defaultValue={q} placeholder={`${c.searchFields.slice(0, 3).join("/")} 검색`} className="w-56" />
+            <input name="q" defaultValue={q} placeholder={searchHint(c)} aria-label="검색" className="w-56" />
             {c.statusOptions && <select name="status" defaultValue={status}><option value="">상태 전체</option>{c.statusOptions.map(([k, lab]) => <option key={k} value={k}>{lab}</option>)}</select>}
             <button className="admin-btn admin-btn--light admin-btn--xs">조회</button>
             {(q || status) && <Link href={`/cms/${c.id}`} className="text-xs text-[var(--admin-text-muted)] underline">초기화</Link>}
@@ -54,7 +56,7 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
                 <tr key={it.id}>
                   {c.columns.map((col, i) => (
                     <td key={col.key} className={col.type === "number" || col.type === "money" ? "num" : ""}>
-                      {i === 0 ? <Link href={`/cms/${c.id}/${encodeURIComponent(it.id)}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{String(it[col.key] ?? it[c.titleField] ?? it.id)}</Link> : <Cell col={col} v={it[col.key]} statusOptions={c.statusOptions} />}
+                      {i === 0 ? <Link href={`/cms/${c.id}/${encodeURIComponent(it.id)}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{String(it[col.key] ?? it[c.titleField] ?? it.id)}</Link> : <Cell col={col} v={it[col.key]} options={optionsOf(c, col.key)} />}
                     </td>
                   ))}
                   <td className="num"><CmsRowActions collectionId={c.id} id={it.id} singular={c.singular} deletable={!isSeedItem(c, it.id)} readOnly={readOnly} /></td>

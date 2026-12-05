@@ -99,7 +99,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
     id: "accounting", label: "회계관리", icon: "ri-bank-line", summary: "거래처에 보낼 돈(결의 → 결재 → 지급)과 통장에 들어온 돈을 정산과 이어서 처리합니다.",
     features: [
       { name: "지출결의서", desc: "작성 → 결재상신 → 결재완료 → 지급완료 순서로 넘깁니다. 금액·거래처는 작성 단계에서만 고칩니다.", href: "/expenses" },
-      { name: "결재완료 · 지급처리", desc: "결재완료와 지급처리·지급취소는 관리자가 합니다. 지급처리하면 묶인 정산 줄도 그 날짜로 지급완료가 됩니다.", href: "/expenses", perm: "voucher.approve" },
+      { name: "결재완료 · 지급처리", desc: "결재완료와 지급처리·지급취소는 관리자가 합니다. 지급처리하면 묶인 정산 줄도 그 날짜로 지급완료가 됩니다. 마감된 정산에 묶인 결의서는 정산 마감을 취소한 뒤에 처리합니다.", href: "/expenses", perm: "voucher.approve" },
       { name: "지급 내역에서 결의서 만들기", desc: "보낼 정산 줄을 고르면 거래처·화폐별로 결의서가 한 장씩 만들어지고, 거래처에 적어 둔 지급 계좌가 따라옵니다.", href: "/settlements/payables", tags: ["auto"] },
       { name: "은행 입금", desc: "통장에 들어온 돈을 한 건씩 적거나, 인터넷뱅킹 화면·엑셀에서 여러 줄을 복사해 한 번에 올립니다.", href: "/deposits" },
       { name: "입금 · 정산 연결", desc: "입금을 미수가 있는 정산에 연결하면 그 정산의 입금 내역에 들어갑니다. 한 입금을 여러 정산에 나눌 수 있습니다.", href: "/deposits" },

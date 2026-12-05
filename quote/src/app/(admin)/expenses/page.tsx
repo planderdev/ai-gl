@@ -25,7 +25,7 @@ export default async function ExpensesPage() {
       <PageHead
         crumb="회계관리"
         title="지출결의서"
-        desc={<>거래처에 보낼 돈을 결의서 한 장으로 올리고 <b>작성 → 결재상신 → 결재완료 → 지급완료</b> 순서로 넘깁니다. 행사 경비는 <Link href="/settlements/payables" className="underline">정산관리 › 지급 내역</Link>에서 줄을 골라 ‘결의서 만들기’를 누르면 거래처별로 한 장씩 만들어지고, 지급완료로 넘기면 그 줄도 함께 지급완료가 됩니다. 임차료처럼 행사와 무관한 지출은 여기서 직접 적습니다.</>}
+        desc={<>거래처에 보낼 돈을 결의서 한 장으로 올리고 <b>작성 → 결재상신 → 결재완료 → 지급완료</b> 순서로 넘깁니다. 행사 경비는 <Link href="/settlements/payables" className="underline">정산관리 › 지급 내역</Link>에서 줄을 골라 ‘결의서 만들기’를 누르면 거래처별로 한 장씩 만들어지고, 지급완료로 넘기면 그 줄도 함께 지급완료가 됩니다. 마감된 정산에 묶인 결의서는 정산 마감을 취소한 뒤에 지급처리·지급취소할 수 있습니다. 임차료처럼 행사와 무관한 지출은 여기서 직접 적습니다.</>}
         stats={[
           { label: "전체", value: `${items.length}장` },
           { label: `작성 ${count("draft")}장`, value: krw(sum("draft")) },
@@ -35,7 +35,7 @@ export default async function ExpensesPage() {
         ]}
         actions={<AccountingTabs current="expenses" />}
       />
-      <ExpenseBoard canApprove={can(actor?.role, "voucher.approve")} canPay={can(actor?.role, "voucher.pay")} items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
+      <ExpenseBoard canApprove={can(actor?.role, "voucher.approve")} canPay={can(actor?.role, "voucher.pay")} items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} closed={settlements.filter((s) => s.closed).map((s) => s.id)} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
     </>
   );
 }

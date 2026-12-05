@@ -85,8 +85,8 @@ export const COLLECTIONS: CollectionDef[] = [
   },
   {
     id: "bookings", label: "예약 목록", singular: "예약", titleField: "customer_name", searchFields: ["id", "customer_name", "customer_phone", "product_title"], statusField: "status", statusOptions: BOOKING_STATUS,
-    desc: "고객 사이트(/sgl)에서 접수된 예약과 관리자가 직접 등록한 예약입니다. 무통장 입금을 확인하면 결제 상태를 '결제완료'로, 항공·골프장 예약까지 끝나면 상태를 '예약확정'으로 바꾸세요. 고객의 예약 조회 화면에 바로 반영됩니다.",
-    columns: [{ key: "id", label: "예약번호", width: "150px" }, { key: "customer_name", label: "고객" }, { key: "product_title", label: "상품" }, { key: "date", label: "출발일", type: "date" }, { key: "people", label: "인원", type: "number" }, { key: "total_price", label: "금액", type: "money" }, { key: "payment_method", label: "결제 수단" }, { key: "payment_status", label: "결제" }, { key: "status", label: "상태", type: "status" }, { key: "created_at", label: "접수", type: "date" }],
+    desc: "고객 사이트(/sgl)에서 접수된 예약과 관리자가 직접 등록한 예약입니다. 무통장 입금을 확인하면 결제 상태를 '결제완료'로, 골프장·숙소 예약(항공 포함 상품은 항공까지)이 끝나면 상태를 '예약확정'으로 바꾸세요. 고객의 예약 조회 화면에 바로 반영됩니다.",
+    columns: [{ key: "id", label: "예약번호", width: "150px" }, { key: "customer_name", label: "고객" }, { key: "product_title", label: "상품" }, { key: "date", label: "출발일", type: "date" }, { key: "people", label: "인원", type: "number" }, { key: "total_price", label: "금액", type: "money" }, { key: "payment_method", label: "결제 수단" }, { key: "payment_status", label: "결제", type: "status" }, { key: "status", label: "상태", type: "status" }, { key: "created_at", label: "접수", type: "date" }],
     defaults: { status: "pending", payment_method: "card", payment_status: "pending", people: 1, refund_status: "none", status_logs: [] }, sortBy: { key: "created_at", dir: "desc" }, source: "admin/data/bookings.json",
     perRecord: true, legacySingle: true, exportable: true,
     sections: [
@@ -235,6 +235,18 @@ COLLECTIONS.push(
 
 export const collectionById = (id: string) => COLLECTIONS.find((c) => c.id === id);
 export const allFields = (c: CollectionDef) => c.sections.flatMap((s) => s.fields);
+/**
+ * 저장 코드(bank · pending …) 대신 보여 줄 선택지. 상태 칸은 statusOptions, 그 밖에는 수정 화면의 그 칸 선택지를 쓴다.
+ * 목록 · 엑셀 · 수정 화면이 같은 라벨을 쓰게 한 곳에서 찾는다.
+ */
+export const optionsOf = (c: CollectionDef, key: string): [string, string][] | undefined => (key === c.statusField && c.statusOptions) || allFields(c).find((f) => f.name === key)?.options;
+/** 값의 한글 라벨. 선택지에 없는 값(예전 데이터 등)은 그대로 돌려준다 */
+export const optionLabel = (c: CollectionDef, key: string, v: unknown) => optionsOf(c, key)?.find(([k]) => k === String(v))?.[1] ?? String(v ?? "");
+/** 목록 검색 칸 안내: 찾는 칸의 이름을 필드 이름 대신 화면 라벨로(예: 예약번호 · 고객명 · 연락처 검색) */
+export function searchHint(c: CollectionDef) {
+  const labels = c.searchFields.map((k) => allFields(c).find((f) => f.name === k)?.label ?? c.columns.find((col) => col.key === k)?.label).filter((x): x is string => !!x);
+  return labels.length ? `${[...new Set(labels)].slice(0, 3).join(" · ")} 검색` : "검색";
+}
 
 /** 설정 탭(admin/pages/setting/*.php) — settings.json 의 평면 키 */
 export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] }[] = [

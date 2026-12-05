@@ -2,7 +2,7 @@
  * SGL 고객 사이트(/sgl)에 보여 줄 상품 카탈로그. 관리자의 상품군·원가표·단가·설정에서 만든다.
  * 고객에게는 판매가만 내려보낸다(원가·마진·운임 내역은 이 파일 밖으로 나가지 않는다).
  */
-import type { Product, ProductGroup, QuoteRow } from "@/types";
+import type { Product, ProductGroup, QuoteRow, SaleType } from "@/types";
 import { getSiteSettings } from "@/lib/cms/service";
 import { airlineName } from "@/lib/format";
 import { golfCourses, hotels } from "@/lib/masters/service";
@@ -163,6 +163,17 @@ export const findPackage = (c: Catalog, id: string) => c.packages.find((p) => p.
 export function findSheet(c: Catalog, sheetId: string) {
   for (const pkg of c.packages) { const sheet = pkg.sheets.find((s) => s.id === sheetId); if (sheet) return { pkg, sheet }; }
   return null;
+}
+/**
+ * 예약한 원가표의 판매 유형(항공 포함 · 현지착). 판매 기간이 끝나 카탈로그에서 빠진 원가표도 찾는다.
+ * 판매 유형만 돌려준다(원가·운임은 싣지 않는다). 원가표가 없으면 null.
+ */
+export async function saleTypeOfSheet(c: Catalog, sheetId: string): Promise<SaleType | null> {
+  if (!sheetId) return null;
+  const hit = findSheet(c, sheetId);
+  if (hit) return hit.sheet.saleType;
+  const p = await products().get(sheetId).catch(() => null);
+  return p ? saleTypeOf(p) : null;
 }
 /** 예약 시 서버가 다시 계산하는 가격(화면에서 보낸 금액은 믿지 않는다) */
 export function findDeparture(c: Catalog, sheetId: string, date: string) {

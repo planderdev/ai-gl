@@ -7,6 +7,7 @@ import { decodeId } from "@/lib/api";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
 import { hrefOf, oneOf, str } from "@/lib/period";
+import { arrangeScope } from "@/lib/sgl/config";
 import { findTrip, tripDocument, type TripDoc } from "@/lib/trips/docs";
 import { DOC_KINDS, DOC_LABEL, docHref, fullDay, shortDay, type DocKind } from "@/lib/trips/labels";
 import { TRIP_STATUS_LABEL, type TripStatus } from "@/lib/trips/service";
@@ -52,7 +53,7 @@ export default async function BookingDocPage({ params, searchParams }: PageProps
             {!cancelled && <PrintButton />}
           </>}
         />
-        {!cancelled && kind === "confirm" && t.status !== "confirmed" && <p className={warn}><i className="ri-error-warning-line" /> 아직 ‘{TRIP_STATUS_LABEL[t.status]}’ 상태라 문서 제목이 ‘예약 확인서’로 나옵니다. 항공·골프장·숙소 예약까지 끝나 상태를 ‘예약확정’으로 바꾸면 ‘예약 확정서’가 됩니다.</p>}
+        {!cancelled && kind === "confirm" && t.status !== "confirmed" && <p className={warn}><i className="ri-error-warning-line" /> 아직 ‘{TRIP_STATUS_LABEL[t.status]}’ 상태라 문서 제목이 ‘예약 확인서’로 나옵니다. {arrangeScope(d.outline?.saleType) || "골프장·숙소"} 예약까지 끝나 상태를 ‘예약확정’으로 바꾸면 ‘예약 확정서’가 됩니다.</p>}
         {!cancelled && !d.linked && <p className={warn}><i className="ri-error-warning-line" /> 원가표와 이어지지 않은 예약이라 일정과 포함·불포함 사항을 채우지 못했습니다(빈칸으로 나옵니다). {t.bookingId ? <>예약의 <Link href={t.href} className="font-bold underline">상품(원가표) ID</Link>를 채우면 나타납니다.</> : "원가표에서 만든 정산이면 자동으로 채워집니다."}</p>}
         {!cancelled && d.linked && !t.departDate && <p className={warn}><i className="ri-error-warning-line" /> 출발일이 없어 일정을 만들지 못했습니다.</p>}
         {!cancelled && kind === "confirm" && d.missing.length > 0 && <p className={note}><i className="ri-information-line" /> 설정이 비어 있어 문서에 빈칸으로 나가는 항목이 있습니다 — {d.missing.join(" / ")}. <Link href="/cms/settings/payment" className="font-bold underline">결제 설정 열기</Link></p>}
@@ -168,7 +169,7 @@ function ItineraryDoc({ d }: { d: TripDoc }) {
                     {i === 0 && <td rowSpan={rows.length} className="doc-table__day">{day.n}일차</td>}
                     {i === 0 && <td rowSpan={rows.length} className="doc-table__date">{shortDay(day.date)}</td>}
                     <td className="doc-table__time">{e ? e.time || (e.kind === "golf" ? <span className="doc-muted">티오프 미정</span> : "") : ""}</td>
-                    <td>{e && <><b><i className={e.kind === "flight" ? "ri-plane-line" : "ri-flag-2-line"} /> {e.title}</b><span className="doc-table__detail">{e.detail}</span>{e.memo && <span className="doc-table__memo">{e.memo}</span>}</>}</td>
+                    <td>{e && <><b><i className={e.kind === "flight" ? "ri-plane-line" : e.kind === "return" ? "ri-home-4-line" : "ri-flag-2-line"} /> {e.title}</b>{e.detail && <span className="doc-table__detail">{e.detail}</span>}{e.memo && <span className="doc-table__memo">{e.memo}</span>}</>}</td>
                     {i === 0 && <td rowSpan={rows.length} className="doc-table__stay">{day.stay}</td>}
                   </tr>
                 ))}
