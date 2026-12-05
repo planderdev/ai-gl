@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { PayStatus, PayTiming, Settlement, SettlementCategory, SettlementLine, SettlementReceipt } from "@/types";
-import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, PAY_STATUSES, RECEIPT_METHOD_LABEL, STAGE_LABEL, TIMING_LABEL, lineForeign, lineKrw, newLineId, paidLockMessage, paidRemoveMessage, stageOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
+import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, PAY_STATUSES, RECEIPT_METHOD_LABEL, STAGE_LABEL, TIMING_LABEL, lineForeign, lineKrw, newLineId, paidEditMessage, paidLockMessage, paidRemoveMessage, stageOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
 import { krw } from "@/lib/format";
 import { docHref } from "@/lib/trips/labels";
 import { lineKey, linkedLockMessage, linkedRemoveMessage } from "@/lib/expenses/labels";
@@ -54,6 +54,7 @@ const Field = ({ label, children, wide, hint }: { label: string; children: React
  * 묶인 줄은 지울 수 없고, 묶인 줄이 있는 정산도 지울 수 없다(서버가 같은 이유로 거절한다) → ‘이 줄 지우기’·‘정산 삭제’를 미리 잠근다.
  * canPay: 이 계정의 역할로 줄을 지급완료로 바꾸거나 지급완료를 되돌릴 수 있는지(`line.pay`). 없으면 ‘지급완료’ 선택과 지급일자 칸, 저장된 값이 지급완료인 줄의 지급 칸을 잠근다(서버도 같은 검사를 한다).
  * 지급완료된 줄을 지우는 것도 지급완료를 되돌리는 일이라, canPay 가 없으면 그 줄의 ‘이 줄 지우기’와 그런 줄이 있는 정산의 ‘정산 삭제’도 잠근다.
+ * 지급완료된 줄의 내용(구분·거래처·내역·화폐·단가·수량·환율·원화합계)도 canPay 가 없으면 잠그고, 인원·기준 환율을 바꿀 때 그 줄은 따라 바꾸지 않는다(비고·직후불은 그대로 고친다).
  */
 export default function SettlementEditor({ initial, suppliers, managers = [], today, booking, hasProduct, canStage, canPay, voucherOf = {} }: { initial: Settlement; suppliers: string[]; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean; canStage: boolean; canPay: boolean; voucherOf?: Record<string, string> }) {
   const router = useRouter();
@@ -120,10 +121,12 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
 
   /* ---------- 편집 ---------- */
   const head = <K extends keyof Settlement>(k: K, v: Settlement[K]) => setS((x) => ({ ...x, [k]: v }));
+  /** 관리자가 아닌 계정에게 내용이 잠기는 줄(저장된 값이 지급완료). 인원·기준 환율을 바꿔도 이 줄은 따라 바꾸지 않는다 */
+  const bodyLocked = (l: SettlementLine) => !canPay && savedPaid.has(l.id);
   /** 인원을 바꾸면 수량이 예전 인원과 같던 줄도 따라 바뀐다 */
-  const setPeople = (n: number) => setS((x) => ({ ...x, people: n, lines: x.lines.map((l) => (l.qty === x.people ? { ...l, qty: n } : l)) }));
+  const setPeople = (n: number) => setS((x) => ({ ...x, people: n, lines: x.lines.map((l) => (l.qty === x.people && !bodyLocked(l) ? { ...l, qty: n } : l)) }));
   /** 기준 환율을 바꾸면 예전 기준 환율을 쓰던 엔화 줄도 따라 바뀐다 */
-  const setRate = (r: number) => setS((x) => ({ ...x, exchangeRate: r, lines: x.lines.map((l) => (l.currency === "JPY" && l.exchangeRate === x.exchangeRate ? { ...l, exchangeRate: r } : l)) }));
+  const setRate = (r: number) => setS((x) => ({ ...x, exchangeRate: r, lines: x.lines.map((l) => (l.currency === "JPY" && l.exchangeRate === x.exchangeRate && !bodyLocked(l) ? { ...l, exchangeRate: r } : l)) }));
   const setLine = (id: string, patch: Partial<SettlementLine>) => setS((x) => ({ ...x, lines: x.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
   const setPay = (l: SettlementLine, payStatus: PayStatus) => setLine(l.id, payStatus === "unpaid" ? { payStatus, payRequestDate: undefined, payDate: undefined } : payStatus === "requested" ? { payStatus, payRequestDate: l.payRequestDate || today, payDate: undefined } : { payStatus, payDate: l.payDate || today });
   const addLine = (category: SettlementCategory) => { const jpy = category === "hotel" || category === "golf"; setS((x) => ({ ...x, lines: [...x.lines, { id: newLineId(), category, supplier: "", item: "", currency: jpy ? "JPY" : "KRW", unitAmount: 0, qty: category === "income" ? 1 : x.people, exchangeRate: jpy ? x.exchangeRate : 1, timing: "deferred", payStatus: "unpaid", source: "manual" }] })); };
@@ -140,26 +143,28 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
 
   const lineRow = (l: SettlementLine) => {
     const income = l.category === "income", jpy = l.currency === "JPY";
-    const vcode = voucherOf[lineKey({ settlementId: s.id, lineId: l.id })], paidLocked = !canPay && savedPaid.has(l.id), payLocked = closed || !!vcode || paidLocked;
+    const vcode = voucherOf[lineKey({ settlementId: s.id, lineId: l.id })], paidLocked = bodyLocked(l), payLocked = closed || !!vcode || paidLocked;
     const payNote = vcode ? linkedLockMessage([vcode]) : paidLocked ? paidLockMessage() : undefined;
     /** 이 줄을 지울 수 없는 이유: 결의서에 묶인 줄, (관리자가 아닌데) 저장된 값이 지급완료인 줄 */
     const delNote = vcode ? linkedRemoveMessage([vcode]) : paidLocked ? paidRemoveMessage() : undefined;
+    /** 이 줄의 내용 칸을 고칠 수 있는가: 정산중이고, (관리자가 아닌데) 지급완료된 줄이 아닐 때 */
+    const bodyOpen = open && !paidLocked, bodyNote = open && paidLocked ? paidEditMessage() : undefined;
     return (
       <tr key={l.id} className={l.payStatus === "paid" && !income ? "bg-[color-mix(in_srgb,var(--admin-success-soft)_35%,transparent)]" : ""}>
-        <td className="td !text-left">
-          {open ? <select aria-label="구분" value={l.category} onChange={(e) => setLine(l.id, { category: e.target.value as SettlementCategory })} className="!h-7 !rounded-lg !px-1.5 !text-xs">{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select> : <span className="text-xs font-bold">{CATEGORY_LABEL[l.category]}</span>}
+        <td className="td !text-left" title={bodyNote}>
+          {bodyOpen ? <select aria-label="구분" value={l.category} onChange={(e) => setLine(l.id, { category: e.target.value as SettlementCategory })} className="!h-7 !rounded-lg !px-1.5 !text-xs">{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select> : <span className="text-xs font-bold">{CATEGORY_LABEL[l.category]}</span>}
           {l.source === "cost" && <i className="ri-links-line ml-1 text-[var(--admin-text-soft)]" title="원가표에서 가져온 줄" />}
         </td>
         <td className="td !text-left">{income ? <span className="text-[var(--admin-text-soft)]">-</span> : <select aria-label="직후불" disabled={closed} value={l.timing} onChange={(e) => setLine(l.id, { timing: e.target.value as PayTiming })} className="!h-7 !rounded-lg !px-1.5 !text-xs">{TIMINGS.map((x) => <option key={x} value={x}>{TIMING_LABEL[x]}</option>)}</select>}</td>
-        <td className="td !text-left"><TextCell label="지출거래처" list="stl-suppliers" disabled={!open} value={l.supplier} onChange={(v) => setLine(l.id, { supplier: v })} className="!w-52" placeholder={income ? "거래처" : "호텔·골프장·업체"} /></td>
-        <td className="td !text-left"><TextCell label="지출항목" disabled={!open} value={l.item} onChange={(v) => setLine(l.id, { item: v })} className="!w-64" placeholder="내역" /></td>
-        <td className="td !text-center">{open ? <select aria-label="화폐" value={l.currency} onChange={(e) => { const c = e.target.value as "KRW" | "JPY"; setLine(l.id, { currency: c, exchangeRate: c === "JPY" ? s.exchangeRate : 1 }); }} className="!h-7 !rounded-lg !px-1.5 !text-xs"><option value="KRW">KRW</option><option value="JPY">JPY</option></select> : l.currency}</td>
-        <td className="td"><NumCell label="단가" disabled={!open} value={l.unitAmount} onChange={(v) => setLine(l.id, { unitAmount: v ?? 0 })} className="!w-24" /></td>
-        <td className="td"><NumCell label="인원(수량)" disabled={!open} value={l.qty} onChange={(v) => setLine(l.id, { qty: Math.max(0, v ?? 0) })} className="!w-14" digits={2} /></td>
-        <td className="td">{jpy ? <NumCell label="환율" disabled={!open} value={l.exchangeRate} onChange={(v) => setLine(l.id, { exchangeRate: v && v > 0 ? v : s.exchangeRate })} className="!w-14" digits={4} /> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
+        <td className="td !text-left" title={bodyNote}><TextCell label="지출거래처" list="stl-suppliers" disabled={!bodyOpen} value={l.supplier} onChange={(v) => setLine(l.id, { supplier: v })} className="!w-52" placeholder={income ? "거래처" : "호텔·골프장·업체"} /></td>
+        <td className="td !text-left" title={bodyNote}><TextCell label="지출항목" disabled={!bodyOpen} value={l.item} onChange={(v) => setLine(l.id, { item: v })} className="!w-64" placeholder="내역" /></td>
+        <td className="td !text-center" title={bodyNote}>{bodyOpen ? <select aria-label="화폐" value={l.currency} onChange={(e) => { const c = e.target.value as "KRW" | "JPY"; setLine(l.id, { currency: c, exchangeRate: c === "JPY" ? s.exchangeRate : 1 }); }} className="!h-7 !rounded-lg !px-1.5 !text-xs"><option value="KRW">KRW</option><option value="JPY">JPY</option></select> : l.currency}</td>
+        <td className="td" title={bodyNote}><NumCell label="단가" disabled={!bodyOpen} value={l.unitAmount} onChange={(v) => setLine(l.id, { unitAmount: v ?? 0 })} className="!w-24" /></td>
+        <td className="td" title={bodyNote}><NumCell label="인원(수량)" disabled={!bodyOpen} value={l.qty} onChange={(v) => setLine(l.id, { qty: Math.max(0, v ?? 0) })} className="!w-14" digits={2} /></td>
+        <td className="td" title={bodyNote}>{jpy ? <NumCell label="환율" disabled={!bodyOpen} value={l.exchangeRate} onChange={(v) => setLine(l.id, { exchangeRate: v && v > 0 ? v : s.exchangeRate })} className="!w-14" digits={4} /> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
         <td className="td">{jpy ? `¥${fmt(lineForeign(l))}` : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
-        <td className="td">
-          <NumCell label="원화합계" disabled={!open} value={l.amountKrw} placeholder={fmt(lineKrw({ ...l, amountKrw: undefined }))} onChange={(v) => setLine(l.id, { amountKrw: v })} className={`!w-28 !font-bold ${l.amountKrw != null ? "bg-orange-50 text-orange-900" : "placeholder:text-[var(--admin-text-strong)] placeholder:opacity-100"}`} />
+        <td className="td" title={bodyNote}>
+          <NumCell label="원화합계" disabled={!bodyOpen} value={l.amountKrw} placeholder={fmt(lineKrw({ ...l, amountKrw: undefined }))} onChange={(v) => setLine(l.id, { amountKrw: v })} className={`!w-28 !font-bold ${l.amountKrw != null ? "bg-orange-50 text-orange-900" : "placeholder:text-[var(--admin-text-strong)] placeholder:opacity-100"}`} />
         </td>
         <td className="td !text-left">{income ? <span className="text-[var(--admin-text-soft)]">-</span> : <><select aria-label="지급상태" disabled={payLocked} title={payNote} value={l.payStatus} onChange={(e) => setPay(l, e.target.value as PayStatus)} className={`!h-7 !rounded-full !border-0 !py-0 !pl-2.5 !pr-6 !text-xs font-bold ${PAY_CHIP[l.payStatus]}`}>{PAY_STATUSES.map((p) => <option key={p} value={p} disabled={!canPay && p === "paid" && l.payStatus !== "paid"}>{PAY_LABEL[p]}</option>)}</select>{vcode && <Link href="/expenses" className="mt-0.5 block whitespace-nowrap text-[11px] text-[var(--admin-primary)] hover:underline" title={linkedLockMessage([vcode])}><i className="ri-lock-line" /> {vcode}</Link>}</>}</td>
         <td className="td !text-left">{income ? null : <input type="date" aria-label="지급요청일" disabled={payLocked} title={payNote} value={l.payRequestDate ?? ""} onChange={(e) => setLine(l.id, { payRequestDate: e.target.value || undefined })} className="cell-input !w-[7.5rem] !text-left" />}</td>
@@ -197,7 +202,7 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
         {msg && <span className={`text-sm ${msg.ok ? "text-[var(--admin-success)]" : "text-red-600"}`}>{msg.text}</span>}
         {dirty && !msg && <span className="text-sm text-[var(--admin-warning)]">저장하지 않은 변경이 있습니다</span>}
         {!canStage && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("settlement.stage")}><i className="ri-lock-line" /> 확정·마감은 관리자가 합니다</span>}
-        {!canPay && !closed && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("line.pay")}><i className="ri-lock-line" /> 지급완료 처리와 되돌리기는 관리자가 합니다</span>}
+        {!canPay && !closed && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("line.pay")}><i className="ri-lock-line" /> 지급완료 처리와 되돌리기, 지급완료된 줄의 수정·삭제는 관리자가 합니다</span>}
         {!closed && (open || canStage) && <span className="ml-auto" title={removeNote || undefined}><button type="button" className="btn-ghost" disabled={busy || !!removeNote} onClick={remove}><i className={removeNote ? "ri-lock-line" : "ri-delete-bin-line"} /> 정산 삭제</button></span>}
       </div>
       {booking && <p className={`rounded-xl px-3 py-2 text-sm ${booking.cancelled ? "bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]" : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"}`}><i className={booking.cancelled ? "ri-error-warning-line" : "ri-global-line"} /> 고객 사이트 예약 <Link href={`/cms/bookings/${booking.id}`} className="font-bold underline">{booking.id}</Link> {booking.cancelled ? "이 취소되었습니다. 환불·취소 수수료를 반영한 뒤 정산을 정리하세요." : "에서 만들어진 정산입니다. 예약의 결제 금액은 입금 내역에 자동으로 맞춰집니다."}</p>}
