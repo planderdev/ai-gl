@@ -1,4 +1,4 @@
-import type { Settlement, SettlementLine, SettlementReceipt } from "@/types";
+import type { ExpenseVoucher, Settlement, SettlementLine, SettlementReceipt } from "@/types";
 import { collection, newId, nowIso, recordCollection } from "@/lib/store/collection";
 import { addDays } from "@/lib/pricing/date";
 import { computeRow } from "@/lib/pricing/engine";
@@ -6,6 +6,7 @@ import { buildContext, products } from "@/lib/products/service";
 import { getSettings } from "@/lib/masters/service";
 import type { SglBooking } from "@/lib/sgl/bookings";
 import { assertCan, type Actor } from "@/lib/auth/roles";
+import { lineKey, linkedLockMessage, voucherCodeByLine } from "@/lib/expenses/labels";
 import { linesFromCost, salePerPersonOf, totalsOf } from "./calc";
 
 /**
@@ -14,6 +15,8 @@ import { linesFromCost, salePerPersonOf, totalsOf } from "./calc";
  */
 const store = () => collection<Settlement>("settlements");
 const bookings = () => recordCollection<SglBooking>("cms-bookings");
+/** 지출결의서는 읽기만 한다(줄이 결의서에 묶였는지 확인). 쓰는 곳은 `expenses/service.ts` 한 곳이다 */
+const vouchers = () => collection<ExpenseVoucher>("expense-vouchers");
 
 /** 단계 잠금·연결 누락처럼 요청이 틀린 경우. API 는 409 로 돌려준다 */
 export class SettlementError extends Error {}
@@ -184,10 +187,22 @@ export async function removeSettlement(id: string, actor?: Actor | null) {
   return true;
 }
 
-/** 여러 정산의 줄을 한 번에 지급 처리(지급 내역 화면). 마감된 정산의 줄은 건너뛴다 */
-export async function payLines(refs: { settlementId: string; lineId: string }[], patch: { payStatus: SettlementLine["payStatus"]; date?: string }) {
+/**
+ * 여러 정산의 줄을 한 번에 지급 처리. 마감된 정산의 줄은 건너뛴다(`skipped`).
+ * 지출결의서에 묶인 줄은 결의서로만 지급 상태를 바꾼다(결의서 단계와 줄의 지급 상태가 어긋나지 않게).
+ * 지급 내역처럼 결의서 밖에서 부르면 묶인 줄을 건너뛰고 `linked`(줄 수) · `linkedCodes`(결의번호) · `linkedReason`(이유 문구)으로 알려 주며,
+ * 그 때문에 한 줄도 바꾸지 못했으면 SettlementError(409)로 이유를 돌려준다.
+ * 결의서 쪽 호출(지급처리·지급취소·결의서 삭제·결의서 만들기)만 `{ fromVoucher: true }` 로 묶인 줄을 바꾼다. API 요청 값으로 이 옵션을 받지 않는다.
+ */
+export async function payLines(refs: { settlementId: string; lineId: string }[], patch: { payStatus: SettlementLine["payStatus"]; date?: string }, opts: { fromVoucher?: boolean } = {}) {
+  const voucherOf = opts.fromVoucher ? new Map<string, string>() : voucherCodeByLine(await vouchers().list());
   const bySettlement = new Map<string, Set<string>>();
-  for (const r of refs) bySettlement.set(r.settlementId, new Set([...(bySettlement.get(r.settlementId) ?? []), r.lineId]));
+  const linkedKeys = new Set<string>(), linkedBy = new Set<string>();
+  for (const r of refs) {
+    const code = voucherOf.get(lineKey(r));
+    if (code) { linkedKeys.add(lineKey(r)); linkedBy.add(code); continue; }
+    bySettlement.set(r.settlementId, new Set([...(bySettlement.get(r.settlementId) ?? []), r.lineId]));
+  }
   const changed: Settlement[] = [];
   let updated = 0, skipped = 0;
   const now = nowIso();
@@ -206,8 +221,11 @@ export async function payLines(refs: { settlementId: string; lineId: string }[],
     });
     changed.push(tidy({ ...s, lines, updatedAt: now }));
   }
+  const linked = linkedKeys.size, linkedCodes = [...linkedBy].sort();
+  const linkedReason = linked ? linkedLockMessage(linkedCodes, linked) : undefined;
+  if (!updated && linkedReason) throw new SettlementError(linkedReason);
   if (changed.length) await store().upsertMany(changed);
-  return { updated, skipped };
+  return { updated, skipped, linked, ...(linkedReason ? { linkedCodes, linkedReason } : {}) };
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;

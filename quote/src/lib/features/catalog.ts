@@ -87,7 +87,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "원가 가져오기", desc: "그 출발일의 원가를 원가표에서 가져와 호텔별·라운드별·차량·식비·항공 지급 항목으로 채웁니다.", href: "/settlements", tags: ["auto"] },
       { name: "지급 항목 · 입금 내역", desc: "거래처·단가·인원·환율을 실제 금액으로 고치고, 계약금·잔금을 받은 대로 적습니다. 미수금과 수익이 바로 계산됩니다.", href: "/settlements" },
       { name: "정산확정 · 정산마감", desc: "확정하면 금액·거래처가 잠기고, 마감하면 전부 잠깁니다. 확정·마감과 그 취소는 관리자가 합니다.", href: "/settlements", perm: "settlement.stage" },
-      { name: "지급 내역", desc: "여러 예약의 지급 항목을 거래처별로 모아 지급요청·지급완료를 한꺼번에 처리합니다.", href: "/settlements/payables" },
+      { name: "지급 내역", desc: "여러 예약의 지급 항목을 거래처별로 모아 지급요청·지급완료를 한꺼번에 처리합니다. 지출결의서에 올린 줄은 잠기고 결의서의 지급처리를 따라갑니다.", href: "/settlements/payables" },
       { name: "입금 · 미수 · 환불 현황", desc: "기간별 입금 내역, 미수·완납·과납(담당자·지역·출발 월로 묶기), 취소 예약의 환불 요청·완료를 봅니다.", href: "/settlements/receipts" },
       { name: "수지계산서", desc: "정산 한 건을 한 줄로 놓고 항공·호텔·골프·차량·식비·보험·기타 경비를 칸으로 펼쳐 봅니다.", href: "/settlements/statement", perm: "profit.view", gated: true },
       { name: "수익 현황", desc: "출발 월·지역·상품별 판매·경비·수익과 수익률을 봅니다.", href: "/settlements/report", perm: "profit.view", gated: true },

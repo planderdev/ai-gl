@@ -4,9 +4,13 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import type { PayStatus, Settlement } from "@/types";
 import { CATEGORY_LABEL, COST_CATEGORIES, PAY_LABEL, PAY_STATUSES, STAGE_LABEL, TIMING_LABEL, payablesOf, type PayableRow } from "@/lib/settlements/calc";
+import { linkedLockMessage } from "@/lib/expenses/labels";
 import { krw } from "@/lib/format";
 
-/** 지급 내역: 모든 정산의 지급 항목을 거래처·상태로 모아 보고, 고른 줄을 한 번에 지급요청·지급완료 처리한다 */
+/**
+ * 지급 내역: 모든 정산의 지급 항목을 거래처·상태로 모아 보고, 고른 줄을 한 번에 지급요청·지급완료 처리한다.
+ * voucherOf: 줄(`정산 id:줄 id`) → 묶인 지출결의서 번호. 묶인 줄은 결의서로만 지급 상태를 바꾸므로 여기서는 고를 수 없다(서버의 payLines 도 같은 계산으로 건너뛴다).
+ */
 type Filters = { q: string; status: string; category: string; supplier: string; month: string; timing: string };
 const NONE: Filters = { q: "", status: "", category: "", supplier: "", month: "", timing: "" };
 const PAY_CHIP: Record<PayStatus, string> = { unpaid: "admin-chip admin-chip--gray", requested: "admin-chip admin-chip--warning", paid: "admin-chip admin-chip--success" };
@@ -14,6 +18,7 @@ const monthLabel = (ym: string) => `${ym.slice(2, 4)}년 ${Number(ym.slice(5, 7)
 const keyOf = (p: PayableRow) => `${p.settlementId}:${p.line.id}`;
 const NO_SUPPLIER = "(거래처 미지정)";
 const PAGE = 200;
+const CLOSED_NOTE = "마감된 정산의 줄은 바꿀 수 없습니다.";
 
 export default function PayableBoard({ items, today, voucherOf = {} }: { items: Settlement[]; today: string; voucherOf?: Record<string, string> }) {
   const router = useRouter();
@@ -45,8 +50,13 @@ export default function PayableBoard({ items, today, voucherOf = {} }: { items: 
     return [...m.entries()].sort((a, b) => b[1].krw - a[1].krw);
   }, [all, f]);
   const sum = shown.reduce((a, p) => ({ krw: a.krw + p.krw, jpy: a.jpy + p.foreign }), { krw: 0, jpy: 0 });
-  const shownKeys = shown.map(keyOf);
-  const pickedRows = shown.filter((p) => picked.has(keyOf(p)));
+  /** 이 줄이 묶인 지출결의서 번호(없으면 빈 값) */
+  const voucherCode = (p: PayableRow) => voucherOf[keyOf(p)] ?? "";
+  /** 고를 수 없는 이유: 마감된 정산의 줄, 지출결의서에 묶인 줄 */
+  const lockNote = (p: PayableRow) => (p.stage === "closed" ? CLOSED_NOTE : voucherCode(p) ? linkedLockMessage([voucherCode(p)]) : "");
+  const shownKeys = shown.filter((p) => !lockNote(p)).map(keyOf);
+  const linkedShown = shown.filter((p) => voucherCode(p)).length;
+  const pickedRows = shown.filter((p) => picked.has(keyOf(p)) && !lockNote(p));
   const pickedSum = pickedRows.reduce((a, p) => ({ krw: a.krw + p.krw, jpy: a.jpy + p.foreign }), { krw: 0, jpy: 0 });
   const allPicked = shownKeys.length > 0 && shownKeys.every((k) => picked.has(k));
   const filtered = JSON.stringify(f) !== JSON.stringify(NONE);
@@ -54,22 +64,23 @@ export default function PayableBoard({ items, today, voucherOf = {} }: { items: 
   const toggle = (k: string) => setPicked((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   async function pay(payStatus: PayStatus) {
-    const rows = pickedRows.filter((p) => p.stage !== "closed");
-    if (!rows.length) { setNote("마감된 정산의 줄은 바꿀 수 없습니다."); return; }
+    const rows = pickedRows; // 마감된 정산의 줄과 결의서에 묶인 줄은 고를 수 없어 여기 들어오지 않는다
+    if (!rows.length) return;
     const label = payStatus === "unpaid" ? "미지급으로 되돌리기" : `${PAY_LABEL[payStatus]}(${date})`;
     if (!confirm(`고른 ${rows.length}줄 · ${krw(rows.reduce((a, p) => a + p.krw, 0))}원을 ${label} 처리할까요?`)) return;
     setBusy(true); setNote("");
     const res = await fetch("/api/settlements/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: rows.map((p) => ({ settlementId: p.settlementId, lineId: p.line.id })), payStatus, ...(payStatus === "unpaid" ? {} : { date }) }) });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
-    setNote(res.ok ? `${label}: ${j.updated}줄 처리${j.skipped ? ` · 마감된 정산 ${j.skipped}줄은 건너뜀` : ""}` : `실패: ${j.error ?? res.statusText}`);
-    if (res.ok) { setPicked(new Set()); start(() => router.refresh()); }
+    setNote(res.ok ? `${label}: ${j.updated}줄 처리${j.skipped ? ` · 마감된 정산 ${j.skipped}줄은 건너뜀` : ""}${j.linked ? ` · ${j.linked}줄은 건너뜀 — ${j.linkedReason}` : ""}` : `실패: ${j.error ?? res.statusText}`);
+    // 409: 화면을 연 뒤에 줄이 결의서에 묶였다 → 새로 읽어 잠금을 보여 준다
+    if (res.ok || res.status === 409) { setPicked(new Set()); start(() => router.refresh()); }
   }
 
   /** 고른 줄을 거래처별 지출결의서로 올린다(줄은 지급요청이 된다) */
   async function makeVouchers() {
-    const rows = pickedRows.filter((p) => p.stage !== "closed" && p.line.payStatus !== "paid" && !voucherOf[keyOf(p)]);
-    if (!rows.length) { setNote("결의서로 올릴 줄이 없습니다. 지급완료·마감된 줄과 이미 결의서에 묶인 줄은 빠집니다."); return; }
+    const rows = pickedRows.filter((p) => p.line.payStatus !== "paid");
+    if (!rows.length) { setNote("결의서로 올릴 줄이 없습니다. 지급완료된 줄은 빠집니다."); return; }
     const suppliers = new Set(rows.map((p) => `${p.line.supplier || NO_SUPPLIER}|${p.line.currency}`)).size;
     if (!confirm(`고른 ${rows.length}줄 · ${krw(rows.reduce((a, p) => a + p.krw, 0))}원으로 지출결의서 ${suppliers}장(거래처별)을 만들까요?\n결의일 ${date} · 줄은 지급요청으로 바뀝니다.`)) return;
     setBusy(true); setNote("");
@@ -115,6 +126,7 @@ export default function PayableBoard({ items, today, voucherOf = {} }: { items: 
           <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={() => pay("unpaid")}>미지급으로</button>
           <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={makeVouchers} title="고른 줄을 거래처별 지출결의서로 올립니다"><i className="ri-file-paper-2-line" /> 결의서 만들기</button>
           <Link href="/expenses" className="text-xs text-[var(--admin-primary)] hover:underline">지출결의서 보기</Link>
+          {linkedShown > 0 && <span className="text-xs text-[var(--admin-text-muted)]"><i className="ri-lock-line" /> 결의서에 묶인 {linkedShown}줄은 지출결의서에서 지급처리·지급취소합니다</span>}
           {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
         </div>
         <div className="max-h-[68vh] overflow-auto">
@@ -124,10 +136,10 @@ export default function PayableBoard({ items, today, voucherOf = {} }: { items: 
               <th>지급상태</th><th>출발일</th><th>정산 · 예약자</th><th>지출거래처</th><th>구분</th><th>지출항목</th><th className="num">인원</th><th className="num">외화합계</th><th className="num">원화합계</th><th>요청일 · 지급일</th>
             </tr></thead>
             <tbody>
-              {shown.slice(0, limit).map((p) => { const l = p.line, k = keyOf(p); return (
+              {shown.slice(0, limit).map((p) => { const l = p.line, k = keyOf(p), lock = lockNote(p), vcode = voucherCode(p); return (
                 <tr key={k}>
-                  <td><input type="checkbox" checked={picked.has(k)} onChange={() => toggle(k)} disabled={p.stage === "closed"} aria-label={`${l.supplier} ${l.item} 고르기`} /></td>
-                  <td className="whitespace-nowrap"><span className={PAY_CHIP[l.payStatus]}>{PAY_LABEL[l.payStatus]}</span><span className="ml-1.5 text-xs text-[var(--admin-text-muted)]">{TIMING_LABEL[l.timing]}</span>{voucherOf[k] && <Link href="/expenses" className="block text-xs text-[var(--admin-primary)] hover:underline" title="이 줄이 묶인 지출결의서">{voucherOf[k]}</Link>}</td>
+                  <td title={lock || undefined}><input type="checkbox" checked={!lock && picked.has(k)} onChange={() => toggle(k)} disabled={!!lock} aria-label={`${l.supplier} ${l.item} 고르기`} /></td>
+                  <td className="whitespace-nowrap"><span className={PAY_CHIP[l.payStatus]}>{PAY_LABEL[l.payStatus]}</span><span className="ml-1.5 text-xs text-[var(--admin-text-muted)]">{TIMING_LABEL[l.timing]}</span>{vcode && <Link href="/expenses" className="block text-xs text-[var(--admin-primary)] hover:underline" title={linkedLockMessage([vcode])}><i className="ri-lock-line" /> {vcode}</Link>}</td>
                   <td className="whitespace-nowrap tabular-nums">{p.departDate.slice(2)}</td>
                   <td className="min-w-44 max-w-64"><Link href={`/settlements/${p.settlementId}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{p.code}</Link><span className="ml-1.5 text-xs text-[var(--admin-text-muted)]">{p.customerName}{p.stage !== "open" ? ` · ${STAGE_LABEL[p.stage]}` : ""}</span><span className="block truncate text-xs text-[var(--admin-text-soft)]" title={p.productName}>{p.productName}</span></td>
                   <td className="min-w-32 max-w-52 font-semibold text-[var(--admin-text-strong)]">{l.supplier || <span className="font-normal text-[var(--admin-text-soft)]">미지정</span>}</td>
