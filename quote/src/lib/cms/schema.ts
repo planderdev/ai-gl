@@ -245,7 +245,7 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
   ] },
   { id: "payment", label: "결제 설정", sections: [
     { title: "결제 수단 사용 여부", fields: [b("payment_card_enabled", "카드결제"), b("payment_bank_enabled", "무통장입금"), b("payment_onsite_enabled", "현장결제"), b("payment_partial_enabled", "부분결제")] },
-    { title: "무통장입금 계좌 정보", fields: [t("bank_name", "은행명"), t("bank_holder", "예금주"), t("bank_account", "계좌번호")] },
+    { title: "무통장입금 계좌 정보", fields: [t("bank_name", "은행명"), t("bank_holder", "예금주"), t("bank_account", "계좌번호"), b("doc_bank_enabled", "예약 문서에 계좌 표시", { help: "켜면 예약 확정서의 ‘입금 계좌’ 칸에 위 계좌가 인쇄됩니다. 실제 입금 계좌인지 확인한 뒤 켜세요. 꺼 두면 빈칸으로 나옵니다." })] },
     { title: "예약금 정책", fields: [sel("deposit_policy_type", "예약금 정책", [["fixed", "고정 금액"], ["percent", "비율"], ["none", "사용 안함"]]), n("deposit_amount", "예약금 금액"), n("deposit_percent", "예약금 비율(%)"), sel("deposit_unit", "고정 예약금 기준", [["per_person", "1인당"], ["per_booking", "예약 1건당"]]), n("sgl_balance_due_days", "잔금 기한(출발 며칠 전)", { help: "비우면 30일" }), n("sgl_bank_deadline_hours", "무통장 입금 기한(시간)", { help: "비우면 24시간" }), ta("payment_notice", "결제 안내 문구", { help: "고객 사이트(/sgl)는 '부분결제'를 켜야 예약금만 먼저 결제할 수 있습니다. 끄면 전액 결제만 받습니다. 카드결제는 서버에 토스페이먼츠 키(TOSS_CLIENT_KEY, TOSS_SECRET_KEY)가 있어야 열립니다." })] },
   ] },
   { id: "cancellation", label: "취소/환불 설정", sections: [

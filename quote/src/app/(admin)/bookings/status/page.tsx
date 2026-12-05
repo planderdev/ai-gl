@@ -2,6 +2,7 @@ import Link from "next/link";
 import PageHead from "@/components/PageHead";
 import BookingTabs from "@/components/BookingTabs";
 import { listTrips, totalTrips, TRIP_STATUS_CHIP, TRIP_STATUS_LABEL, TRIP_STATUSES } from "@/lib/trips/service";
+import { docHref } from "@/lib/trips/labels";
 import { dayLabel, inPeriod, md, oneOf, periodOf, shiftDays, str } from "@/lib/period";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
@@ -31,7 +32,7 @@ export default async function BookingStatusPage({ searchParams }: PageProps<"/bo
       <PageHead
         crumb="예약관리"
         title="예약 현황"
-        desc="예약관리의 예약과 정산 등록으로 만든 행사를 한 표로 모았습니다. 정산이 붙은 예약은 판매금액·입금액을 정산의 값(입금 내역 합계)으로 보여 주고, 취소 건은 합계에서 뺍니다."
+        desc="예약관리의 예약과 정산 등록으로 만든 행사를 한 표로 모았습니다. 정산이 붙은 예약은 판매금액·입금액을 정산의 값(입금 내역 합계)으로 보여 주고, 취소 건은 합계에서 뺍니다. 줄 끝의 ‘확정서 · 일정표’로 고객에게 보낼 문서를 엽니다."
         stats={[
           { label: "예약(취소 제외)", value: `${g.count}건 · ${g.people}명` },
           { label: "판매금액", value: krw(g.sale) },
@@ -54,8 +55,8 @@ export default async function BookingStatusPage({ searchParams }: PageProps<"/bo
           <span className="text-xs text-[var(--admin-text-muted)]">{list.length}건{noDate ? ` · 출발일 없는 예약 ${noDate}건은 예약일 기준에서만 보입니다` : ""}</span>
         </div>
         <div className="admin-card__body admin-card__body--flush max-h-[72vh] overflow-auto">
-          <table className="admin-table min-w-[1280px]">
-            <thead className="sticky top-0 z-10"><tr><th>상태</th><th>출발 ~ 귀국</th><th>예약번호</th><th>상품 · 예약자</th><th className="num">인원</th><th className="num">판매금액</th><th className="num">입금액</th><th className="num">미수</th><th>접수 경로</th><th>예약일</th><th>정산</th></tr></thead>
+          <table className="admin-table min-w-[1380px]">
+            <thead className="sticky top-0 z-10"><tr><th>상태</th><th>출발 ~ 귀국</th><th>예약번호</th><th>상품 · 예약자</th><th className="num">인원</th><th className="num">판매금액</th><th className="num">입금액</th><th className="num">미수</th><th>접수 경로</th><th>예약일</th><th>정산</th><th>문서</th></tr></thead>
             <tbody>
               {list.map((t) => { const d = t.departDate ? daysBetween(today, t.departDate) : null; const off = t.status === "cancelled"; return (
                 <tr key={t.key} className={off ? "opacity-60" : ""}>
@@ -70,11 +71,12 @@ export default async function BookingStatusPage({ searchParams }: PageProps<"/bo
                   <td className="whitespace-nowrap text-[var(--admin-text-muted)]">{t.channel}</td>
                   <td className="whitespace-nowrap tabular-nums text-[var(--admin-text-muted)]">{t.bookedAt ? t.bookedAt.slice(2) : "-"}</td>
                   <td className="whitespace-nowrap">{t.settlementId ? <Link href={`/settlements/${t.settlementId}`} className="text-[var(--admin-primary)] hover:underline">{t.settlementCode}</Link> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
+                  <td className="whitespace-nowrap">{off ? <span className="text-[var(--admin-text-soft)]">-</span> : <span className="flex gap-1"><Link href={docHref(t.key)} className="admin-btn admin-btn--light admin-btn--xs" title="예약 확정서 열기(인쇄 · PDF)"><i className="ri-file-list-3-line" /> 확정서</Link><Link href={docHref(t.key, "itinerary")} className="admin-btn admin-btn--light admin-btn--xs" title="여행 일정표 열기(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link></span>}</td>
                 </tr>
               ); })}
-              {!list.length && <tr><td colSpan={11} className="py-10 text-center text-[var(--admin-text-muted)]">{all.length ? "이 기간에 해당하는 예약이 없습니다. 기간이나 기준일을 바꿔 보세요." : "아직 예약이 없습니다."}</td></tr>}
+              {!list.length && <tr><td colSpan={12} className="py-10 text-center text-[var(--admin-text-muted)]">{all.length ? "이 기간에 해당하는 예약이 없습니다. 기간이나 기준일을 바꿔 보세요." : "아직 예약이 없습니다."}</td></tr>}
             </tbody>
-            {list.length > 0 && <tfoot><tr className="bg-[var(--admin-surface-muted)] font-bold"><td colSpan={4} className="px-3.5 py-3 text-sm">합계 {g.count}건{g.cancelCount ? ` (취소 ${g.cancelCount}건 제외)` : ""}</td><td className="num px-3.5">{g.people}</td><td className="num px-3.5">{krw(g.sale)}</td><td className="num px-3.5">{krw(g.paid)}</td><td className="num px-3.5">{krw(g.receivable)}</td><td colSpan={3} /></tr></tfoot>}
+            {list.length > 0 && <tfoot><tr className="bg-[var(--admin-surface-muted)] font-bold"><td colSpan={4} className="px-3.5 py-3 text-sm">합계 {g.count}건{g.cancelCount ? ` (취소 ${g.cancelCount}건 제외)` : ""}</td><td className="num px-3.5">{g.people}</td><td className="num px-3.5">{krw(g.sale)}</td><td className="num px-3.5">{krw(g.paid)}</td><td className="num px-3.5">{krw(g.receivable)}</td><td colSpan={4} /></tr></tfoot>}
           </table>
         </div>
       </section>

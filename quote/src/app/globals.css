@@ -97,6 +97,70 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .cell-input:hover { border-color: var(--admin-border-strong); }
 .cell-input:focus { outline: none; border-color: var(--admin-primary); background: var(--admin-surface); box-shadow: var(--admin-input-focus-ring); }
 
+/* ---------- 예약 문서(확정서 · 일정표): 화면에서는 A4 종이 모양, 인쇄하면 문서만 나온다 ---------- */
+.doc-sheet { width: 210mm; max-width: 100%; min-height: 297mm; margin: 0 auto; padding: 13mm 14mm; display: flex; flex-direction: column; gap: 3.4mm; background: #fff; border: 1px solid var(--admin-border); border-radius: var(--radius-8); box-shadow: var(--shadow-card); color: var(--admin-text-strong); font-size: 9.2pt; line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; padding-bottom: 3.5mm; border-bottom: 2px solid var(--admin-text-strong); }
+.doc-brand { font-size: 16pt; font-weight: var(--font-weight-extrabold); letter-spacing: 0.02em; line-height: 1.1; }
+.doc-company { margin-top: 1mm; font-size: 9pt; color: var(--admin-text-muted); }
+.doc-head__title { text-align: right; }
+.doc-head__title h1 { font-size: 19pt; font-weight: var(--font-weight-extrabold); letter-spacing: -0.02em; line-height: 1.15; }
+.doc-head__title p { margin-top: 1mm; font-size: 9pt; color: var(--admin-text-muted); }
+.doc-lead { font-size: 9.8pt; }
+.doc-section { break-inside: avoid; }
+.doc-section--flow { break-inside: auto; }
+.doc-section h2 { display: flex; align-items: center; gap: 2mm; margin-bottom: 1.6mm; font-size: 10pt; font-weight: var(--font-weight-extrabold); break-after: avoid; }
+.doc-section h2::before { content: ""; width: 3px; height: 3.6mm; border-radius: 2px; background: var(--admin-primary); }
+.doc-kv { width: 100%; border-collapse: collapse; border-top: 1px solid var(--admin-border-strong); }
+.doc-kv th, .doc-kv td { padding: 1.3mm 3mm; border-bottom: 1px solid var(--admin-border); text-align: left; vertical-align: top; }
+.doc-kv th { width: 24mm; background: var(--admin-surface-muted); color: var(--admin-text-muted); font-weight: var(--font-weight-bold); white-space: nowrap; }
+.doc-kv td { font-weight: var(--font-weight-semibold); }
+.doc-kv--tight { margin-top: 2mm; }
+.doc-lines li + li { margin-top: 0.5mm; }
+.doc-tag { display: inline-block; min-width: 13mm; margin-right: 1.5mm; color: var(--admin-text-muted); font-weight: var(--font-weight-bold); }
+.doc-pay { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--admin-border-strong); border-radius: 2mm; overflow: hidden; }
+.doc-pay > div { padding: 2.2mm 4mm; border-left: 1px solid var(--admin-border); }
+.doc-pay > div:first-child { border-left: 0; }
+.doc-pay span { display: block; font-size: 8pt; font-weight: var(--font-weight-bold); color: var(--admin-text-muted); }
+.doc-pay b { display: inline-block; margin-top: 0.2mm; font-size: 12pt; font-weight: var(--font-weight-extrabold); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.doc-pay em { margin-left: 2mm; font-size: 8.5pt; font-style: normal; font-weight: var(--font-weight-bold); color: var(--admin-text-muted); }
+.doc-pay .is-key { background: var(--admin-primary-soft); }
+.doc-pay .is-key b { color: var(--admin-primary); }
+.doc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.doc-list { padding-left: 4.5mm; list-style: disc; }
+.doc-list li + li { margin-top: 0.3mm; }
+.doc-notice { font-size: 8.5pt; color: var(--admin-text-muted); break-inside: auto; }
+.doc-notice > div { break-inside: avoid; }
+.doc-notice h2 { color: var(--admin-text-strong); }
+.doc-notice h3 { margin-top: 1.2mm; font-size: 8.5pt; font-weight: var(--font-weight-bold); color: var(--admin-text-strong); }
+.doc-notice li { white-space: pre-line; }
+.doc-small { margin-top: 2mm; font-size: 8.5pt; color: var(--admin-text-muted); }
+.doc-muted { color: var(--admin-text-soft); font-weight: var(--font-weight-medium); }
+.doc-table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--admin-border-strong); }
+.doc-table th { padding: 1.6mm 3mm; background: var(--admin-surface-muted); border-bottom: 1px solid var(--admin-border-strong); color: var(--admin-text-muted); font-size: 9pt; font-weight: var(--font-weight-bold); text-align: left; white-space: nowrap; }
+.doc-table td { padding: 2mm 3mm; border-bottom: 1px solid var(--admin-border); vertical-align: top; }
+.doc-table tbody { break-inside: avoid; }
+.doc-table tbody tr:not(:last-child) > td:not([rowspan]) { border-bottom-color: var(--admin-border-soft); }
+.doc-table td b i { margin-right: 0.6mm; font-weight: 400; color: var(--admin-primary); }
+.doc-table__day { width: 15mm; font-weight: var(--font-weight-extrabold); white-space: nowrap; }
+.doc-table__date { width: 23mm; font-weight: var(--font-weight-semibold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.doc-table__time { width: 21mm; font-weight: var(--font-weight-bold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.doc-table__stay { width: 48mm; font-weight: var(--font-weight-semibold); }
+.doc-table__detail, .doc-table__memo { display: block; font-size: 8.5pt; color: var(--admin-text-muted); }
+.doc-table__memo { white-space: pre-line; }
+.doc-table__empty { height: 30mm; }
+.doc-foot { margin-top: auto; padding-top: 2.6mm; border-top: 1px solid var(--admin-border-strong); font-size: 8pt; line-height: 1.55; color: var(--admin-text-muted); break-inside: avoid; break-before: avoid; }
+.doc-foot b { color: var(--admin-text-strong); }
+@media screen and (max-width: 640px) { .doc-sheet { min-height: 0; padding: 6mm 5mm; } .doc-two { grid-template-columns: 1fr; } .doc-head { flex-direction: column; align-items: flex-start; } .doc-head__title { text-align: left; } }
+@media print {
+  body:has(.doc-sheet) { background: #fff; }
+  body:has(.doc-sheet) .admin-header, body:has(.doc-sheet) .admin-sidebar, .doc-noprint { display: none !important; }
+  body:has(.doc-sheet) .admin-layout { display: block; min-height: 0; }
+  body:has(.doc-sheet) .admin-content { display: block; max-width: none; padding: 0; }
+  /* 쪽 나눔이 브라우저마다 고르게 되도록 인쇄할 때는 flex 를 풀고 간격을 margin 으로 준다 */
+  .doc-sheet { display: block; width: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .doc-sheet > * + * { margin-top: 3.4mm; }
+}
+
 @media (max-width: 1024px) { .admin-sidebar { display: none; } .admin-content { padding: var(--space-16); } .admin-page-head { padding: var(--space-20); } }
 
 /* ---------- 로그인 (admin/assets/css/login.css) ---------- */

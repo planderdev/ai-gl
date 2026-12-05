@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { PayStatus, PayTiming, Settlement, SettlementCategory, SettlementLine, SettlementReceipt } from "@/types";
 import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, PAY_STATUSES, RECEIPT_METHOD_LABEL, STAGE_LABEL, TIMING_LABEL, lineForeign, lineKrw, newLineId, stageOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
 import { krw } from "@/lib/format";
+import { docHref } from "@/lib/trips/labels";
 import { STAGE_CHIP } from "./SettlementBoard";
 
 /**
@@ -170,6 +171,8 @@ export default function SettlementEditor({ initial, suppliers, managers = [], to
         {stage === "confirmed" && <><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("확정을 취소하고 다시 고칠 수 있게 할까요?") && save({ confirmed: false }, "확정을 취소했습니다")}>확정취소</button><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={closeStage}><i className="ri-lock-line" /> 정산마감</button></>}
         {closed && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("마감을 취소할까요? 정산확정 단계로 돌아갑니다.") && save({ closed: false }, "마감을 취소했습니다")}><i className="ri-lock-unlock-line" /> 마감취소</button>}
         <a href={`/api/settlements/${s.id}/export`} download className="admin-btn admin-btn--light" title={dirty ? "저장한 내용 기준으로 만들어집니다" : undefined}><i className="ri-file-excel-2-line" /> 정산서</a>
+        <Link href={docHref(s.id)} target="_blank" className="admin-btn admin-btn--light" title="고객에게 보낼 예약 확정서를 새 탭에서 엽니다(인쇄 · PDF). 저장한 내용 기준"><i className="ri-file-list-3-line" /> 확정서</Link>
+        <Link href={docHref(s.id, "itinerary")} target="_blank" className="admin-btn admin-btn--light" title="고객에게 보낼 여행 일정표를 새 탭에서 엽니다(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link>
         {msg && <span className={`text-sm ${msg.ok ? "text-[var(--admin-success)]" : "text-red-600"}`}>{msg.text}</span>}
         {dirty && !msg && <span className="text-sm text-[var(--admin-warning)]">저장하지 않은 변경이 있습니다</span>}
         {!closed && <button type="button" className="btn-ghost ml-auto" disabled={busy} onClick={remove}><i className="ri-delete-bin-line" /> 정산 삭제</button>}

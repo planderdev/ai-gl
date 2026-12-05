@@ -136,6 +136,13 @@ export function depositOf(total: number, people: number, cfg: Pick<SglConfig, "d
   return raw > 0 && raw < total ? raw : null;
 }
 
+/** 취소·환불 안내 줄(고객 사이트의 상품·예약 화면과 관리자의 예약 문서가 같은 문구를 쓴다). 설정에 없는 줄은 빠진다 */
+export const cancelPolicy = (cfg: Pick<SglConfig, "cancel" | "notice">): string[] => [
+  cfg.cancel.freeDays > 0 ? `출발 ${cfg.cancel.freeDays}일 전까지는 수수료 없이 취소할 수 있습니다.` : "",
+  cfg.cancel.feePercent > 0 ? `그 이후 취소는 결제 금액의 ${cfg.cancel.feePercent}%가 수수료로 부과됩니다.` : "",
+  cfg.notice.refund, cfg.notice.noshow, cfg.notice.weather, cfg.notice.extra,
+].filter(Boolean);
+
 export const BOOKING_STATUS_LABEL: Record<string, string> = { pending: "결제 대기", paid: "결제 완료", confirmed: "예약 확정", cancelled: "취소" };
 export const PAY_METHOD_LABEL: Record<PayMethod, string> = { card: "카드 결제", bank: "무통장 입금", onsite: "현장 결제" };
 

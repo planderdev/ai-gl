@@ -1,0 +1,14 @@
+import { weekdayLabel } from "@/lib/pricing/date";
+
+/** 예약 문서의 종류·주소·날짜 표기. 클라이언트 컴포넌트(정산 상세)에서도 쓰므로 저장소를 읽는 모듈을 가져오지 않는다 */
+export const DOC_KINDS = ["confirm", "itinerary"] as const;
+export type DocKind = (typeof DOC_KINDS)[number];
+export const DOC_LABEL: Record<DocKind, string> = { confirm: "예약 확정서", itinerary: "여행 일정표" };
+/** key = 예약번호 또는 정산 id */
+export const docHref = (key: string, doc: DocKind = "confirm") => `/bookings/docs/${encodeURIComponent(key)}${doc === "confirm" ? "" : `?doc=${doc}`}`;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** 2026-12-18 → "2026년 12월 18일 (금)" */
+export const fullDay = (iso: string) => (DAY.test(iso) ? `${Number(iso.slice(0, 4))}년 ${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일 (${weekdayLabel(iso)})` : "");
+/** 2026-12-18 → "12/18 (금)" */
+export const shortDay = (iso: string) => (DAY.test(iso) ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))} (${weekdayLabel(iso)})` : "");

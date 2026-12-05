@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { guardSite } from "@/lib/sgl/access";
 import { findDeparture, loadCatalog } from "@/lib/sgl/catalog";
-import { addDaysIso, dateKo, depositOf, sized, won } from "@/lib/sgl/config";
+import { addDaysIso, cancelPolicy, dateKo, depositOf, sized, won } from "@/lib/sgl/config";
 import { BookForm } from "../_ui/Forms";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function BookPage({ searchParams }: Props) {
   const people = Math.min(config.maxPax, Math.max(config.minPax, Math.round(Number(one(sp.pax))) || config.minPax));
   const total = dep.p * people;
   const deposit = depositOf(total, people, config);
-  const cancel = [config.cancel.freeDays > 0 ? `출발 ${config.cancel.freeDays}일 전까지는 수수료 없이 취소할 수 있습니다.` : "", config.cancel.feePercent > 0 ? `그 이후 취소는 결제 금액의 ${config.cancel.feePercent}%가 수수료로 부과됩니다.` : "", config.notice.refund, config.notice.noshow, config.notice.weather, config.notice.extra].filter(Boolean);
+  const cancel = cancelPolicy(config);
 
   return (
     <div className="sgl-page">

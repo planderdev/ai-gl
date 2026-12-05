@@ -18,6 +18,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 고객 사이트(`/sgl`)는 `src/lib/sgl/catalog.ts` 가 만든 `Public*` 데이터만 화면에 넘긴다. 원가·마진·운임을 고객 화면이나 공개 API 응답에 싣지 않는다. 금액은 예약 시 서버가 다시 계산한다.
 - 정산(`src/lib/settlements/`)은 원가표를 읽기만 한다. 줄 합계·수익 계산은 `calc.ts` 의 순수 함수(`lineKrw`·`totalsOf`·`linesFromCost`)만 고치고, 단계 잠금(정산중 → 정산확정 → 정산마감)은 `service.ts` 의 `updateSettlement` 한 곳에서 지킨다.
 - 조회 화면(예약 현황·실적·라운딩·입금·미수·환불·수지계산서·고객 분석)은 `src/lib/trips/` 의 `listTrips()` 와 정산을 **읽기만** 한다. 새 조회 화면도 여기서 읽고, 화면에서 금액을 다시 계산하지 않는다.
+- 예약 문서(`src/lib/trips/docs.ts`, `/bookings/docs/[key]`)는 **고객에게 나가는 문서**다. 행사(Trip)의 판매·입금·미수만 싣고, 정산의 지급 줄·원가·마진·내부 메모·담당자·연락처는 읽지 않는다. 포함·불포함·취소 안내는 고객 사이트와 같은 함수(`publicOutline`·`cancelPolicy`)로 만들고, 계좌·기한처럼 설정에 없는 값은 지어내지 않고 빈칸으로 둔다(입금 계좌는 ‘예약 문서에 계좌 표시’를 켜야 인쇄).
 - 지출결의서(`src/lib/expenses/`)의 단계(작성 → 결재상신 → 결재완료 → 지급완료)는 `setVoucherStatus` 한 곳에서만 넘긴다. 정산 줄의 지급 상태는 반드시 `payLines` 로 바꾼다.
 - 은행 입금(`src/lib/deposits/`)은 정산의 입금 내역을 `updateSettlement` 로만 고친다(마감 잠금을 그대로 따른다). 입금 줄 id 는 `rc_dp_` 로 시작한다.
 - 화면(클라이언트 컴포넌트)에서 쓰는 라벨·계산은 `labels.ts` 에 둔다. `service.ts` 는 저장소를 읽으므로 클라이언트에서 가져오지 않는다.

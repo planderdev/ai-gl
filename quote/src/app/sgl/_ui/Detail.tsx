@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { addDaysIso, airportName, dateKo, depositOf, sized, won, type PublicPackage, type PublicSheet, type SglConfig } from "@/lib/sgl/config";
+import { addDaysIso, airportName, cancelPolicy, dateKo, depositOf, sized, won, type PublicPackage, type PublicSheet, type SglConfig } from "@/lib/sgl/config";
 import Calendar from "./Calendar";
 import { LandingPhoto } from "./Chrome";
 import { Icon, type IconName } from "./icons";
@@ -64,7 +64,7 @@ export default function Detail({ pkg, config, initial }: { pkg: PublicPackage; c
   const last = sheet.departures.at(-1)?.d;
   const consultHref = `/sgl/consult?package=${encodeURIComponent(pkg.id)}&sheet=${encodeURIComponent(sheet.id)}${date ? `&date=${date}` : ""}&pax=${pax}`;
   const days = itinerary(sheet);
-  const policy = [config.cancel.freeDays > 0 ? `출발 ${config.cancel.freeDays}일 전까지는 수수료 없이 취소할 수 있습니다.` : "", config.cancel.feePercent > 0 ? `그 이후 취소는 결제 금액의 ${config.cancel.feePercent}%가 수수료로 부과됩니다.` : "", config.notice.refund, config.notice.noshow, config.notice.weather, config.notice.extra].filter(Boolean);
+  const policy = cancelPolicy(config);
 
   return (
     <>

@@ -75,9 +75,12 @@ function publicDeparture(row: QuoteRow, p: Product, rule: PriceRule, bookableFro
 const short = (name: string) => name.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
 const totalHoles = (p: Product) => p.golfPlan.reduce((a, b) => a + b, 0);
 
-function publicSheet(p: Product, rows: QuoteRow[], rule: PriceRule, ctx: { hotelsById: Map<string, { name: string }>; coursesById: Parameters<typeof roundsOf>[1]; today: string; bookableFrom: string }): PublicSheet {
-  const departures = rows.filter((r) => r.date > ctx.today).map((r) => publicDeparture(r, p, rule, ctx.bookableFrom));
-  const open = departures.filter((d) => d.s === "o" && d.p != null).map((d) => d.p as number);
+type OutlineCtx = { hotelsById: Map<string, { name: string }>; coursesById: Parameters<typeof roundsOf>[1] };
+/**
+ * 고객에게 안내하는 일정·포함·불포함. 고객 사이트와 관리자의 예약 문서(확정서·일정표)가 같은 문구를 쓴다.
+ * 원가·마진·운임은 담지 않는다.
+ */
+export function publicOutline(p: Product, ctx: OutlineCtx): Omit<PublicSheet, "id" | "minPrice" | "departures"> {
   const type = saleTypeOf(p);
   // 패키지 그린피(golf-pkg-…)는 원가 계산용 가상 골프장이라 고객에게는 지역 골프장으로만 안내한다
   const rounds = roundsOf(p, ctx.coursesById).map((r) => ({ day: r.day, holes: r.holes, course: r.courseId.startsWith("golf-pkg-") || r.courseName === "-" ? `${p.region} 지역 골프장` : r.courseName, ...(r.style ? { style: r.style } : {}) }));
@@ -90,17 +93,23 @@ function publicSheet(p: Product, rows: QuoteRow[], rule: PriceRule, ctx: { hotel
     ...(p.extras ?? []).map((e) => e.label),
   ];
   return {
-    id: p.id, label: `${p.nights}박 ${p.nights + 1}일 · ${totalHoles(p)}홀`, nights: p.nights, holes: totalHoles(p), saleType: type, paxBasis: p.paxBasis ?? null,
+    label: `${p.nights}박 ${p.nights + 1}일 · ${totalHoles(p)}홀`, nights: p.nights, holes: totalHoles(p), saleType: type, paxBasis: p.paxBasis ?? null,
     outbound: p.outbound, inbound: p.inbound,
     stay: stayText(p, ctx.hotelsById as never), stays: staysOf(p).map((s, k) => ({ hotel: hotelNames[k], nights: s.nights })), rounds, includes,
     excludes: [...(type === "land" ? ["항공권 (현지 합류 상품)"] : []), "여행자 보험 · 개인 경비", "포함 사항에 없는 식사"],
     note: type === "land" ? `${airlineName(p.airline)} ${p.outbound.flightNo} / ${p.inbound.flightNo} 편에 맞춘 일정입니다. 항공권은 직접 준비하시거나 상담 시 함께 요청하실 수 있습니다.` : "",
-    minPrice: open.length ? Math.min(...open) : null,
-    departures,
   };
 }
 
+function publicSheet(p: Product, rows: QuoteRow[], rule: PriceRule, ctx: OutlineCtx & { today: string; bookableFrom: string }): PublicSheet {
+  const departures = rows.filter((r) => r.date > ctx.today).map((r) => publicDeparture(r, p, rule, ctx.bookableFrom));
+  const open = departures.filter((d) => d.s === "o" && d.p != null).map((d) => d.p as number);
+  return { id: p.id, ...publicOutline(p, ctx), minPrice: open.length ? Math.min(...open) : null, departures };
+}
+
 const defaultTitle = (g: ProductGroup) => g.name.replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim() || g.name;
+/** 고객에게 보이는 상품 이름: 상품군의 고객용 이름, 없으면 상품군 이름에서 괄호(항공편 등)를 뺀 것 */
+export const publicTitleOf = (g: ProductGroup) => str(g.publicTitle, defaultTitle(g));
 
 export interface Catalog { config: SglConfig; packages: PublicPackage[]; builtAt: number }
 
@@ -128,7 +137,7 @@ async function build(): Promise<Catalog> {
     const i = packages.length;
     const gallery = g.publicGallery?.length ? g.publicGallery : [0, 1, 2].map((k) => GALLERY_PHOTOS[(i + k) % GALLERY_PHOTOS.length]);
     packages.push({
-      id: g.id, title: str(g.publicTitle, defaultTitle(g)), region: g.region, regionEn: info.en, area: info.area, country: g.country, airline: g.airline ? airlineName(g.airline) : "",
+      id: g.id, title: publicTitleOf(g), region: g.region, regionEn: info.en, area: info.area, country: g.country, airline: g.airline ? airlineName(g.airline) : "",
       summary: str(g.summary, `${sheets[0].stay} · ${sheets[0].rounds.map((r) => r.course).filter((c, k, a) => a.indexOf(c) === k).join(" · ")}`),
       description: str(g.publicDescription), highlights: g.publicHighlights ?? [],
       image: str(g.publicImage, CARD_PHOTOS[i % CARD_PHOTOS.length]), gallery,

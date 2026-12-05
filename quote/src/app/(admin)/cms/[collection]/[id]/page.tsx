@@ -5,6 +5,7 @@ import PageHead from "@/components/PageHead";
 import { decodeId } from "@/lib/api";
 import { collectionById } from "@/lib/cms/schema";
 import { getItem, isSeedItem } from "@/lib/cms/service";
+import { docHref } from "@/lib/trips/labels";
 
 export const dynamic = "force-dynamic";
 export default async function CmsEditPage({ params, searchParams }: PageProps<"/cms/[collection]/[id]">) {
@@ -20,7 +21,10 @@ export default async function CmsEditPage({ params, searchParams }: PageProps<"/
   const title = item ? String(item[c.titleField] ?? id) : `새 ${c.singular}${typeof sp.type === "string" ? ` (${sp.type === "golf_course" ? "골프장" : "패키지"})` : ""}`;
   return (
     <>
-      <PageHead crumb={c.label} title={title} desc={item ? `${c.singular} #${id} 수정` : `${c.singular} 등록`} actions={<Link href={`/cms/${c.id}`} className="admin-btn admin-btn--light"><i className="ri-arrow-left-line" /> 목록</Link>} />
+      <PageHead crumb={c.label} title={title} desc={item ? `${c.singular} #${id} 수정` : `${c.singular} 등록`} actions={<>
+        {c.id === "bookings" && item && item.status !== "cancelled" && <><Link href={docHref(id)} className="admin-btn admin-btn--light" title="고객에게 보낼 예약 확정서(인쇄 · PDF). 저장한 내용 기준"><i className="ri-file-list-3-line" /> 확정서</Link><Link href={docHref(id, "itinerary")} className="admin-btn admin-btn--light" title="고객에게 보낼 여행 일정표(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link></>}
+        <Link href={`/cms/${c.id}`} className="admin-btn admin-btn--light"><i className="ri-arrow-left-line" /> 목록</Link>
+      </>} />
       <CmsForm collection={c} item={initial ?? (Object.keys(defaults).length ? { ...defaults, __new: true } : null)} key={id} />
     </>
   );
