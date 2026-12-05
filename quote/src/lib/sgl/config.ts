@@ -175,8 +175,12 @@ export function formatPhone(v: string) {
   const mid = d.length === 11 ? 7 : 6;
   return `${d.slice(0, 3)}-${d.slice(3, mid)}-${d.slice(mid)}`;
 }
-/** 동의 문구를 바꾸면 함께 올린다 */
-export const SGL_CONSENT_VERSION = "2026-11-22.1";
+/**
+ * 동의 문구를 바꾸면 함께 올린다. 예약·상담 접수 때 `consent_version` 으로 남는다.
+ * - 2026-12-06.1: 예약·취소 규정의 "담당자가 …를 확인해 확정" 문구가 판매 유형을 따른다(현지착은 항공을 뺀 "골프장·숙소").
+ * - 2026-11-22.1: 처음 문구(판매 유형과 관계없이 "항공·골프장·숙소").
+ */
+export const SGL_CONSENT_VERSION = "2026-12-06.1";
 
 const AIRPORTS: Record<string, string> = { ICN: "인천", GMP: "김포", PUS: "부산", TAK: "다카마쓰", MYJ: "마쓰야마", KKJ: "기타큐슈", OIT: "오이타", FUK: "후쿠오카", KMI: "미야자키", CTS: "삿포로", NRT: "도쿄 나리타", HND: "도쿄 하네다", KIX: "오사카 간사이", TPE: "타이베이", CEB: "세부" };
 export const airportName = (code: string) => (AIRPORTS[code] ? `${AIRPORTS[code]}(${code})` : code);

@@ -45,7 +45,7 @@ export default async function BookingDocPage({ params, searchParams }: PageProps
     <>
       <div className="doc-noprint flex flex-col gap-4">
         <PageHead
-          crumb="예약관리"
+          crumb="상담/예약"
           title="예약 문서"
           desc={<><Link href="/bookings/status" className="font-bold text-[var(--admin-primary)]"><i className="ri-arrow-left-line" /> 예약 현황</Link> · <Link href={t.href} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{t.code}</Link>{t.settlementId && t.bookingId ? <> · 정산 <Link href={`/settlements/${t.settlementId}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{t.settlementCode}</Link></> : null} · {t.productName || "상품명 없음"}. 고객에게 보내는 문서라 원가·마진·거래처 지급 금액은 싣지 않습니다.{cancelled ? "" : " ‘인쇄 · PDF 저장’을 누르면 아래 종이만 인쇄됩니다."}</>}
           actions={<>

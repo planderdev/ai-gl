@@ -26,7 +26,7 @@ export default async function RefundsPage({ searchParams }: PageProps<"/settleme
   return (
     <>
       <PageHead
-        crumb="정산관리"
+        crumb="상담/예약"
         title="환불 현황"
         desc="취소된 예약과 환불 진행 상황입니다. 환불 상태·금액·환불일은 예약번호를 눌러 예약 상세의 ‘취소 / 환불’ 칸에 적습니다. 정산이 붙은 예약은 환불한 만큼 정산의 ‘판매·입금’에 음수 입금을 넣어 입금액을 맞추세요."
         stats={[

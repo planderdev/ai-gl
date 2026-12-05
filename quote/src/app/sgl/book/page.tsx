@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { guardSite } from "@/lib/sgl/access";
 import { findDeparture, loadCatalog } from "@/lib/sgl/catalog";
-import { addDaysIso, cancelPolicy, dateKo, depositOf, sized, won } from "@/lib/sgl/config";
+import { addDaysIso, arrangeScope, cancelPolicy, dateKo, depositOf, sized, won } from "@/lib/sgl/config";
 import { BookForm } from "../_ui/Forms";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +35,7 @@ export default async function BookPage({ searchParams }: Props) {
         <div className="sgl-two">
           <section className="sgl-panel">
             <h2 className="sgl-h3">예약자 정보</h2>
-            <BookForm sheetId={sheet.id} date={dep.d} people={people} tel={config.tel} cancelSummary={cancel} />
+            <BookForm sheetId={sheet.id} date={dep.d} people={people} tel={config.tel} cancelSummary={cancel} scope={arrangeScope(sheet.saleType)} />
           </section>
           <aside className="sgl-panel">
             <div className="sgl-sum-photo" style={{ backgroundImage: `url("${sized(pkg.image, 700)}")` }} />

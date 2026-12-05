@@ -18,7 +18,7 @@ export interface Feature {
 }
 export interface FeatureModule { id: string; label: string; icon: string; summary: string; features: Feature[] }
 
-export const FEATURES_AS_OF = "2026-12-05";
+export const FEATURES_AS_OF = "2026-12-06";
 
 /** 문의부터 분석까지 일이 흘러가는 순서(각 단계는 모듈로 이어진다) */
 export const FLOW: { label: string; module: string }[] = [
@@ -28,12 +28,14 @@ export const FLOW: { label: string; module: string }[] = [
 
 export const FEATURE_MODULES: FeatureModule[] = [
   {
-    id: "dashboard", label: "대시보드", icon: "ri-dashboard-line", summary: "오늘 챙길 일과 출발 현황을 첫 화면에서 봅니다.",
+    id: "dashboard", label: "대시보드", icon: "ri-dashboard-line", summary: "월별 출발, 예약 인원, 공지, 오늘 챙길 일, 새 문의와 예약을 첫 화면에서 봅니다.",
     features: [
       { name: "오늘의 할 일", desc: "상담 중인 문의, 결제를 기다리는 예약, 곧 출발하는 예약, 미수가 남은 예약, 환불할 취소 예약, 결재·지급을 기다리는 결의서를 건수로 보여 주고, 누르면 그 화면으로 갑니다.", href: "/" },
-      { name: "월별 출발 현황", desc: "이번 달부터 6개월 동안 달마다 출발하는 예약을 봅니다(취소 제외).", href: "/" },
-      { name: "상품 · 운임 수집 현황", desc: "등록된 상품군·원가표 수와 항공 운임 수집 요청의 진행 상태를 봅니다.", href: "/" },
-      { name: "사내 공지", desc: "기준정보에 올린 ‘게시’ 상태의 사내 공지가 첫 화면에 나옵니다.", href: "/cms/staff-notices" },
+      { name: "월별 출발 현황", desc: "그 해 1~12월에 출발하는 예약의 판매금액과 인원을 그래프로 봅니다(취소 제외). 달을 누르면 그 달의 예약 현황으로 갑니다.", href: "/" },
+      { name: "예약 현황", desc: "오늘 · 이번 달 · 올해에 예약한 인원과 건수, 오늘 출발 · 오늘 귀국 · 여행 중인 예약을 봅니다.", href: "/" },
+      { name: "최근 문의 · 최근 예약", desc: "새로 들어온 문의(모든 채널)와 예약(관리자 등록 · 고객 사이트)을 첫 화면에서 봅니다.", href: "/" },
+      { name: "상품 · 운임 수집 현황", desc: "등록된 원가표와 항공 운임 수집 요청의 진행 상태를 봅니다.", href: "/" },
+      { name: "사내 공지", desc: "부가정보에 올린 ‘게시’ 상태의 사내 공지가 첫 화면에 나옵니다.", href: "/cms/staff-notices" },
     ],
   },
   {
@@ -70,18 +72,19 @@ export const FEATURE_MODULES: FeatureModule[] = [
     ],
   },
   {
-    id: "booking", label: "예약관리", icon: "ri-calendar-check-line", summary: "예약을 등록하고, 기간별 현황과 골프장·호텔 수배, 고객에게 보낼 문서를 다룹니다.",
+    id: "booking", label: "예약", icon: "ri-calendar-check-line", summary: "예약을 등록하고, 기간별 현황과 골프장·호텔 수배, 고객에게 보낼 문서를 다룹니다.",
     features: [
       { name: "예약 목록 · 등록", desc: "예약을 한 건씩 등록하고 예약 상태·결제 상태를 고칩니다. 고객 사이트에서 들어온 예약도 여기에 쌓입니다.", href: "/cms/bookings" },
       { name: "예약 캘린더", desc: "날짜별 예약을 달력에서 보고, 예약을 누르면 상세로 갑니다.", href: "/cms/bookings/calendar" },
       { name: "예약 현황", desc: "출발일이나 예약일 기간으로 예약을 모아 인원·판매금액·입금·미수 합계를 봅니다.", href: "/bookings/status" },
+      { name: "예약 한 건 상세 탭", desc: "예약 현황에서 줄을 누르면 표 아래에 그 예약의 판매요금 · 예약 일행 · 입금/환불 · 지급 항목 · 라운딩/숙박 · 변경 이력이 탭으로 열립니다. 화면을 옮기지 않고 한 건의 돈과 일정을 함께 봅니다.", href: "/bookings/status" },
       { name: "라운딩 · 숙박 현황", desc: "원가표의 일정으로 날짜별 골프장 라운딩과 호텔 숙박을 뽑고, 티오프 시간과 메모를 적어 둡니다.", href: "/bookings/rounds", tags: ["auto"] },
       { name: "실적 현황", desc: "예약일·출발일·취소일 기준으로 월별·지역별·접수 경로별·상품별 건수와 금액을 봅니다.", href: "/bookings/performance" },
       { name: "예약 확정서 · 여행 일정표", desc: "예약 한 건을 고객에게 보낼 문서로 열어 인쇄하거나 PDF 로 저장합니다. 원가·마진·거래처 지급 금액은 싣지 않습니다.", href: "/bookings/status", tags: ["print"] },
     ],
   },
   {
-    id: "settlement", label: "정산관리", icon: "ri-calculator-line", summary: "예약 한 건마다 받은 돈과 거래처에 줄 돈을 맞춰 수익을 봅니다.",
+    id: "settlement", label: "정산", icon: "ri-calculator-line", summary: "예약 한 건마다 받은 돈과 거래처에 줄 돈을 맞춰 수익을 봅니다.",
     features: [
       { name: "정산 현황 · 등록", desc: "예약 한 건이 정산 한 건입니다. 조건으로 찾고, 원가표·출발일·인원을 넣어 정산을 등록합니다.", href: "/settlements" },
       { name: "원가 가져오기", desc: "그 출발일의 원가를 원가표에서 가져와 호텔별·라운드별·차량·식비·항공 지급 항목으로 채웁니다. 다시 가져와도 같은 줄의 지급 상태와 결의서 묶음은 그대로입니다.", href: "/settlements", tags: ["auto"] },
@@ -96,7 +99,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
     ],
   },
   {
-    id: "accounting", label: "회계관리", icon: "ri-bank-line", summary: "거래처에 보낼 돈(결의 → 결재 → 지급)과 통장에 들어온 돈을 정산과 이어서 처리합니다.",
+    id: "accounting", label: "회계", icon: "ri-bank-line", summary: "거래처에 보낼 돈(결의 → 결재 → 지급)과 통장에 들어온 돈을 정산과 이어서 처리합니다.",
     features: [
       { name: "지출결의서", desc: "작성 → 결재상신 → 결재완료 → 지급완료 순서로 넘깁니다. 금액·거래처는 작성 단계에서만 고칩니다.", href: "/expenses" },
       { name: "결재완료 · 지급처리", desc: "결재완료·결재취소와 지급처리·지급취소는 관리자가 합니다. 지급처리하면 묶인 정산 줄도 그 날짜로 지급완료가 됩니다. 잘못 넘겼으면 지급취소 → 결재취소 → 반려 순서로 되돌립니다. 마감된 정산에 묶인 결의서는 정산 마감을 취소한 뒤에 처리합니다.", href: "/expenses", perm: "voucher.approve" },
@@ -107,7 +110,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
     ],
   },
   {
-    id: "customer", label: "고객관리", icon: "ri-user-3-line", summary: "고객 목록을 관리하고 예약·정산을 고객별로 묶어 분석합니다.",
+    id: "customer", label: "고객", icon: "ri-user-3-line", summary: "고객 목록을 관리하고 예약·정산을 고객별로 묶어 분석합니다.",
     features: [
       { name: "고객 목록 · 등록", desc: "고객의 연락처·등급·수신 동의·선호 목적지·운영 메모를 관리합니다.", href: "/cms/customers" },
       { name: "예약에서 고객 불러오기", desc: "예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약을 맞춥니다.", href: "/customers/analysis", tags: ["auto"] },
@@ -119,7 +122,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
     features: [
       { name: "상품 목록 · 검색", desc: "공개한 상품군이 출발일별 판매가와 함께 나옵니다. 원가·마진·운임 내역은 고객에게 내려가지 않습니다.", href: "/sgl", newTab: true, tags: ["public"] },
       { name: "상품 상세 · 가격 달력", desc: "일정과 인원을 고르고 날짜별 판매가를 달력에서 봅니다.", href: "/sgl", newTab: true, tags: ["public"] },
-      { name: "온라인 예약", desc: "예약할 때 서버가 그 날짜의 판매가를 다시 계산합니다. 예약은 예약관리에 쌓입니다.", href: "/sgl", newTab: true, tags: ["public"] },
+      { name: "온라인 예약", desc: "예약할 때 서버가 그 날짜의 판매가를 다시 계산합니다. 예약은 예약 목록에 쌓입니다.", href: "/sgl", newTab: true, tags: ["public"] },
       { name: "예약 조회 · 결제", desc: "예약번호와 휴대폰 번호로 예약을 찾고, 무통장입금·현장 결제를 신청합니다. 입금은 관리자가 확인해 결제완료로 바꿉니다.", href: "/sgl/lookup", newTab: true, tags: ["public"] },
       { name: "상담 신청", desc: "상담 폼으로 들어온 문의는 문의관리에 자동으로 들어옵니다.", href: "/sgl/consult", newTab: true, tags: ["public"] },
       { name: "공개 스위치 · 노출 설정", desc: "설정에서 사이트 공개를 켜고, 상품군마다 공개 여부·고객용 이름·사진·소개를 정합니다. 공개 전에는 로그인한 관리자만 미리 봅니다.", href: "/cms/settings/sgl" },
@@ -143,11 +146,11 @@ export const FEATURE_MODULES: FeatureModule[] = [
     ],
   },
   {
-    id: "base", label: "기준정보", icon: "ri-database-2-line", summary: "정산·결의서·대시보드가 읽어 쓰는 기준 자료입니다.",
+    id: "base", label: "인사 · 부가정보", icon: "ri-database-2-line", summary: "정산·결의서·대시보드가 읽어 쓰는 기준 자료(직원 · 부서 · 거래처 · 공지 · 안내 문구)입니다.",
     features: [
       { name: "거래처", desc: "호텔·골프장·랜드사·차량·항공 등 돈을 주고받는 곳과 지급 계좌·결제 조건을 적어 둡니다. 정산의 지출거래처, 결의서의 지급 계좌로 이어집니다.", href: "/cms/partners" },
       { name: "부서 · 직원", desc: "정산 담당자로 고를 직원과 부서를 적어 둡니다. 주민등록번호·집 주소·급여는 받지 않습니다.", href: "/cms/staff" },
-      { name: "기준정보 등록 · 수정", desc: "거래처·부서·직원은 누구나 보고, 등록·수정·삭제는 관리자가 합니다.", href: "/cms/partners", perm: "masters.write" },
+      { name: "거래처 · 부서 · 직원 등록 · 수정", desc: "거래처·부서·직원은 누구나 보고, 등록·수정·삭제는 관리자가 합니다.", href: "/cms/partners", perm: "masters.write" },
       { name: "사내 공지", desc: "직원에게 알릴 공지를 올리면 대시보드 첫 화면에 나옵니다.", href: "/cms/staff-notices" },
       { name: "안내 문구 템플릿", desc: "예약·입금·출발 안내처럼 자주 보내는 문구를 모아 두고 복사해 씁니다.", href: "/cms/message-templates" },
     ],
@@ -165,7 +168,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
     id: "security", label: "계정 · 보안", icon: "ri-shield-keyhole-line", summary: "허용한 계정만 로그인하고, 돈과 관련된 처리는 관리자만 하도록 나눕니다.",
     features: [
       { name: "로그인", desc: "허용한 계정만 비밀번호로 로그인합니다. 계정마다 개별 비밀번호를 둘 수 있습니다." },
-      { name: "관리자 · 담당자 역할", desc: "결재완료·결재취소·지급처리, 정산확정·마감, 수익 화면, 로그인 이력, 기준정보 수정은 관리자만 합니다. 화면에서 숨기는 것과 별개로 서버에서 막습니다." },
+      { name: "관리자 · 담당자 역할", desc: "결재완료·결재취소·지급처리, 정산확정·마감, 수익 화면, 로그인 이력, 거래처·부서·직원 수정은 관리자만 합니다. 화면에서 숨기는 것과 별개로 서버에서 막습니다." },
       { name: "단계 잠금", desc: "확정·마감된 정산과 결재가 올라간 결의서는 금액·거래처를 고칠 수 없습니다." },
       { name: "로그인 이력", desc: "누가 언제 어디서 로그인했는지와 실패한 시도를 봅니다. 비밀번호는 남기지 않습니다.", href: "/logs/logins", perm: "logs.view", gated: true },
       { name: "고객 정보 보호", desc: "고객 화면과 고객 문서에는 원가·마진·내부 메모를 싣지 않고, 예약 화면은 예약번호와 휴대폰 번호가 맞아야 열립니다." },

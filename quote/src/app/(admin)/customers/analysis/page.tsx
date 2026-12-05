@@ -83,7 +83,7 @@ export default async function CustomerAnalysisPage({ searchParams }: PageProps<"
   return (
     <>
       <PageHead
-        crumb="고객관리"
+        crumb="고객"
         title="고객 분석"
         desc={<>예약과 정산을 고객별로 묶어 여행 횟수·지역·연령대별로 봅니다. 같은 고객은 연락처로 구분하고, 취소한 예약은 횟수와 금액에서 뺍니다. 연령대·성별은 <Link href="/cms/customers" className="underline">고객 목록</Link>에 생년월일·성별을 적은 고객만 나뉩니다.</>}
         stats={[

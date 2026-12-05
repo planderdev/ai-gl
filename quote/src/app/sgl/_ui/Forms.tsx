@@ -42,7 +42,8 @@ const Honeypot = ({ value, onChange }: { value: string; onChange: (v: string) =>
 const focusFirst = (prefix: string, errors: Errors) => { const k = Object.keys(errors).find((x) => errors[x]); if (k) document.getElementById(`${prefix}-${k}`)?.focus(); return !!k; };
 
 /* ---------- 예약 ---------- */
-export function BookForm({ sheetId, date, people, tel, cancelSummary }: { sheetId: string; date: string; people: number; tel: string; cancelSummary: string[] }) {
+/** scope: 담당자가 확인하는 수배 범위(`arrangeScope(판매 유형)` — 현지착은 항공이 빠진다). 동의 문구에 들어가므로 바꾸면 `SGL_CONSENT_VERSION` 을 올린다 */
+export function BookForm({ sheetId, date, people, tel, cancelSummary, scope }: { sheetId: string; date: string; people: number; tel: string; cancelSummary: string[]; scope: string }) {
   const [v, setV] = useState({ name: "", phone: "", email: "", companions: "", request: "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -89,7 +90,7 @@ export function BookForm({ sheetId, date, people, tel, cancelSummary }: { sheetI
       </Consent>
       <Consent id="book-termsConsent" checked={terms} onChange={(c) => { setTerms(c); setErrors((x) => ({ ...x, termsConsent: undefined })); }} error={errors.termsConsent} label={<><b>[필수]</b> 예약·취소 규정을 확인했습니다</>}>
         {cancelSummary.map((t) => <p key={t}>{t}</p>)}
-        <p>예약은 결제 후 담당자가 항공·골프장·숙소를 확인해 확정하며, 자리가 없으면 결제 금액을 전액 환불해 드립니다.</p>
+        <p>예약은 결제 후 담당자가 {scope ? `${scope}를` : "예약 내용을"} 확인해 확정하며, 자리가 없으면 결제 금액을 전액 환불해 드립니다.</p>
       </Consent>
       <Honeypot value={v.website} onChange={(w) => setV({ ...v, website: w })} />
       {formError && <p className="sgl-alert sgl-alert--bad" role="alert">{formError}</p>}

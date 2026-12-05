@@ -25,7 +25,7 @@ export default async function RoundsPage({ searchParams }: PageProps<"/bookings/
   return (
     <>
       <PageHead
-        crumb="예약관리"
+        crumb="상담/예약"
         title="라운딩·숙박 현황"
         desc="예약의 출발일을 원가표의 일정에 대입해 날짜별 골프장 라운딩과 호텔 숙박을 뽑았습니다. 골프장·호텔에 예약을 넣거나 확인할 때 쓰고, 티오프 시간과 메모는 칸에 적으면 저장됩니다. 취소된 예약은 빠집니다."
         stats={[

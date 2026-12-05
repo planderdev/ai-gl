@@ -25,7 +25,7 @@ export default async function FaresPage({ searchParams }: PageProps<"/fares">) {
   const paxSet = [...new Set(items.filter((f) => f.source === "crawler").map((f) => `${f.flightNo} ${paxOf(f)}`).filter(Boolean))].sort();
   return (
     <>
-    <PageHead crumb="항공 운임" title="항공 운임 (인디비)" desc={`편명·날짜별 1인 총액(세금 포함) 운임입니다. 크롤러는 지정한 인원(기본 4명)이 함께 탈 수 있는 좌석의 최저가를 가져오므로, 인원이 많을수록 값이 높아질 수 있습니다.${paxSet.length ? ` 현재 조회 기준: ${paxSet.join(", ")}` : ""}`} stats={[{ label: "조회 결과", value: items.length }, { label: "대기 요청", value: reqs.filter((r) => r.status === "pending").length }]} />
+    <PageHead crumb="상품/행사" title="항공 운임 (인디비)" desc={`편명·날짜별 1인 총액(세금 포함) 운임입니다. 크롤러는 지정한 인원(기본 4명)이 함께 탈 수 있는 좌석의 최저가를 가져오므로, 인원이 많을수록 값이 높아질 수 있습니다.${paxSet.length ? ` 현재 조회 기준: ${paxSet.join(", ")}` : ""}`} stats={[{ label: "조회 결과", value: items.length }, { label: "대기 요청", value: reqs.filter((r) => r.status === "pending").length }]} />
     <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
       <div className="space-y-4">
         <div className="card space-y-3">

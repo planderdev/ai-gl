@@ -38,7 +38,7 @@ export default async function ReceivablesPage({ searchParams }: PageProps<"/sett
   return (
     <>
       <PageHead
-        crumb="정산관리"
+        crumb="상담/예약"
         title="미수 현황"
         desc="미수금 = 판매금액 − 입금 합계. 출발일이 이 기간에 드는 정산을 미수·완납·과납으로 나눠 봅니다. 미수를 정리하려면 정산번호를 눌러 ‘판매·입금’ 탭에 입금을 넣거나, 은행 입금 화면에서 입금을 연결합니다."
         stats={[

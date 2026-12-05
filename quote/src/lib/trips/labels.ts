@@ -12,3 +12,9 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const fullDay = (iso: string) => (DAY.test(iso) ? `${Number(iso.slice(0, 4))}년 ${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일 (${weekdayLabel(iso)})` : "");
 /** 2026-12-18 → "12/18 (금)" */
 export const shortDay = (iso: string) => (DAY.test(iso) ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))} (${weekdayLabel(iso)})` : "");
+
+/** 예약 현황 › 고른 예약의 하단 상세 탭 */
+export const DETAIL_TABS = ["sale", "party", "money", "costs", "arrange", "log"] as const;
+export type DetailTab = (typeof DETAIL_TABS)[number];
+export const DETAIL_TAB_LABEL: Record<DetailTab, string> = { sale: "판매요금", party: "예약 일행", money: "입금 · 환불", costs: "지급 항목", arrange: "라운딩 · 숙박", log: "변경 이력" };
+export const REFUND_LABEL = { none: "없음", requested: "환불 요청", done: "환불 완료" } as const;

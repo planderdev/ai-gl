@@ -184,7 +184,7 @@ export default function ExpenseBoard({ items, partners, codes, closed, today, ca
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="결의일"><input type="date" required value={draft.date} onChange={D("date")} disabled={locked} className="w-full" /></Field>
               <Field label="사용계정"><input list="vch-accounts" value={draft.account} onChange={D("account")} disabled={locked} className="w-full" /></Field>
-              <Field label="거래처" hint="기준정보 › 거래처에 있으면 계좌가 따라옵니다"><input list="vch-partners" required value={draft.payee} onChange={(e) => pickPayee(e.target.value)} disabled={locked || draft.linked} className="w-full" /></Field>
+              <Field label="거래처" hint="부가정보 › 거래처에 있으면 계좌가 따라옵니다"><input list="vch-partners" required value={draft.payee} onChange={(e) => pickPayee(e.target.value)} disabled={locked || draft.linked} className="w-full" /></Field>
               <Field label="지급 방법"><select value={draft.payMethod} onChange={D("payMethod")} disabled={locked} className="w-full">{(Object.keys(PAY_METHOD_LABEL) as ExpenseVoucher["payMethod"][]).map((k) => <option key={k} value={k}>{PAY_METHOD_LABEL[k]}</option>)}</select></Field>
               <Field label="적요" wide><input required value={draft.summary} onChange={D("summary")} disabled={locked} className="w-full" placeholder="12월 사무실 임차료" /></Field>
               <Field label="화폐"><select value={draft.currency} onChange={D("currency")} disabled={locked || draft.linked} className="w-full"><option value="KRW">원화(KRW)</option><option value="JPY">엔화(JPY)</option></select></Field>

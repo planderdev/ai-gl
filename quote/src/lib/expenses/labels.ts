@@ -19,7 +19,7 @@ export const lineKey = (l: { settlementId: string; lineId: string }) => `${l.set
 export const voucherCodeByLine = (vouchers: Pick<ExpenseVoucher, "code" | "links">[]) => new Map(vouchers.flatMap((v) => (v.links ?? []).map((l) => [lineKey(l), v.code] as const)));
 /** 결의서에 묶여 있어 직접 바꾸지 못한 이유 문구. voucherCodes: 걸린 결의번호, lines: 걸린 줄 수 */
 export function linkedLockMessage(voucherCodes: string[], lines = 1) {
-  return `지출결의서${codeNames(voucherCodes, "장")}에 묶인 ${lines > 1 ? `${lines}줄` : "줄"}입니다. 지급 상태는 회계관리 › 지출결의서에서 바꾸세요(지급처리 · 지급취소 · 작성 단계의 결의서를 지우면 미지급).`;
+  return `지출결의서${codeNames(voucherCodes, "장")}에 묶인 ${lines > 1 ? `${lines}줄` : "줄"}입니다. 지급 상태는 회계 › 지출결의서에서 바꾸세요(지급처리 · 지급취소 · 작성 단계의 결의서를 지우면 미지급).`;
 }
 /**
  * 결의서에 묶인 줄이 없어지는 일을 막은 이유 문구(서버가 막고, 정산 상세 화면은 같은 계산으로 미리 잠근다).
@@ -30,7 +30,7 @@ export function linkedRemoveMessage(voucherCodes: string[], what: "line" | "relo
   const head = what === "settlement" ? `지출결의서${names}에 묶인 줄이 있어 이 정산을 지울 수 없습니다.`
     : what === "reload" ? `지출결의서${names}에 묶인 줄이 새 원가에는 없어(구분·거래처·내역이 달라짐) 원가를 다시 가져올 수 없습니다.`
     : `지출결의서${names}에 묶인 줄은 지울 수 없습니다.`;
-  return `${head} 먼저 회계관리 › 지출결의서에서 그 결의서를 작성 단계로 되돌려 지우세요(${VOUCHER_UNDO_PATH}).`;
+  return `${head} 먼저 회계 › 지출결의서에서 그 결의서를 작성 단계로 되돌려 지우세요(${VOUCHER_UNDO_PATH}).`;
 }
 
 /** 결의서가 묶인 정산 가운데 마감된 것의 id. 마감된 정산은 줄을 바꿀 수 없으므로, 그 결의서는 지급처리·지급취소·삭제를 하지 않는다(서버가 막고 화면은 같은 계산으로 미리 잠근다) */

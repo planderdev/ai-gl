@@ -16,7 +16,7 @@ const RULES: Record<Permission, { min: Role; what: string }> = {
   "settlement.stage": { min: "admin", what: "정산확정·정산마감(취소 포함)과 확정된 정산의 삭제는" },
   "profit.view": { min: "admin", what: "수익 현황·수지계산서는" },
   "logs.view": { min: "admin", what: "로그인 이력은" },
-  "masters.write": { min: "admin", what: "기준정보(거래처·부서·직원) 등록·수정·삭제는" },
+  "masters.write": { min: "admin", what: "거래처·부서·직원 등록·수정·삭제는" },
 };
 
 /** 요청한 사람. name 은 기록에 남기는 이름, note 는 관리자로 적혀 있는데도 적용하지 못한 이유 */

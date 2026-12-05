@@ -24,7 +24,7 @@ export default async function PartnerLedgerPage({ searchParams }: PageProps<"/pa
   return (
     <>
       <PageHead
-        crumb="회계관리"
+        crumb="회계"
         title="거래처별 지급 현황"
         desc={<>정산의 지급 항목을 지출거래처 이름으로 모았습니다. 거래처마다 지급 명세서(엑셀)를 내려받아 송금 전에 맞춰 볼 수 있습니다. 연락처·지급 계좌는 <Link href="/cms/partners" className="underline">기준정보 › 거래처</Link>에 같은 이름으로 적어 두면 함께 나옵니다.</>}
         stats={[
