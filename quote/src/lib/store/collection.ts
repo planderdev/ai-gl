@@ -73,6 +73,15 @@ export async function readDoc<T>(name: string, fallback: T): Promise<T> {
   try { return { ...fallback, ...(JSON.parse(await fs.readFile(path.join(resolveDataDir(), `${name}.json`), "utf8")) as T) }; }
   catch { return fallback; }
 }
+/**
+ * 단일 문서를 읽되 실패를 숨기지 않는다: 문서가 없으면 null, 읽지 못하면 던진다.
+ * `readDoc` 은 읽지 못해도 기본값을 돌려주므로, 그 값으로 무언가를 **지우는** 곳(로그인 이력 보관 기간)에서는 이쪽을 쓴다.
+ */
+export async function readDocStrict<T>(name: string): Promise<T | null> {
+  if (isBlobEnabled()) return blobReadJson<T>(name);
+  try { return JSON.parse(await fs.readFile(path.join(resolveDataDir(), `${name}.json`), "utf8")) as T; }
+  catch (e) { if ((e as NodeJS.ErrnoException)?.code === "ENOENT") return null; throw e; }
+}
 export async function writeDoc<T>(name: string, doc: T): Promise<T> {
   if (isBlobEnabled()) { await blobWriteJson(name, doc); return doc; }
   const file = path.join(resolveDataDir(), `${name}.json`);

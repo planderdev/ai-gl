@@ -71,10 +71,20 @@ export async function createItem(cid: string, input: Record<string, unknown>) {
   }
   return cmsStore(c).upsert(item);
 }
+/**
+ * 예약을 ‘취소’로 바꾼 저장이면 상태 변경 이력에 취소 기록을 남긴다(이관 전 PHP 관리자가 하던 일).
+ * 예약의 ‘취소일’ 칸이 비어 있을 때 환불 현황이 이 날짜(상태를 취소로 바꾼 날)로 취소 수수료를 계산한다. 수정일은 다른 칸을 고쳐도 바뀌어 쓰지 못한다.
+ */
+function logCancel(cur: CmsItem, next: CmsItem) {
+  if (next.status !== "cancelled" || cur.status === "cancelled") return;
+  next.status_logs = [...(Array.isArray(next.status_logs) ? next.status_logs : []), { status: "cancelled", label: "취소", changed_at: nowLocal().slice(0, 16) }];
+}
 export async function updateItem(cid: string, id: string, input: Record<string, unknown>) {
   const c = collectionById(cid); if (!c) return null;
   const cur = await getItem(c, id); if (!cur) return null;
-  return cmsStore(c).upsert({ ...cur, ...normalize(c, input), id, updated_at: nowLocal() });
+  const next: CmsItem = { ...cur, ...normalize(c, input), id, updated_at: nowLocal() };
+  if (c.id === "bookings") logCancel(cur, next);
+  return cmsStore(c).upsert(next);
 }
 export async function removeItem(cid: string, id: string) {
   const c = collectionById(cid); if (!c) return false;

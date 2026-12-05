@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import type { Inquiry, InquiryChannel, InquiryStatus } from "@/types";
-import { CHANNEL_LABEL, CHANNELS, STATUS_LABEL, STATUSES, mdLabel, type InquiryView } from "@/lib/inquiries/parse";
+import { CHANNEL_LABEL, CHANNELS, OPEN_STATUS, SOURCE_LABEL, STATUS_LABEL, STATUSES, isOpenInquiry, mdLabel, type InquiryView } from "@/lib/inquiries/parse";
 import { dayOf, isMonth, tripDateOf, tripMonthOf, weekdayOf, type CalendarBasis } from "@/lib/inquiries/calendar";
 import InquiryCalendar, { NO_DAY, Segmented } from "./InquiryCalendar";
 
@@ -13,7 +13,7 @@ const NONE: Filters = { q: "", channel: "", status: "", origin: "", dest: "", de
 type DaySel = { basis: CalendarBasis; day: string } | null;
 function match(q: InquiryView, x: Filters, sel: DaySel): boolean {
   if (x.channel && q.channel !== x.channel) return false;
-  if (x.status && q.status !== x.status) return false;
+  if (x.status && (x.status === OPEN_STATUS ? !isOpenInquiry(q) : q.status !== x.status)) return false; // ‘신규 · 상담중’은 두 상태를 함께 본다
   if (x.origin && !q.origins.includes(x.origin)) return false;
   if (x.dest && !q.destinations.includes(x.dest)) return false;
   if (x.depart) { const m = tripMonthOf(q); if (x.depart === "none" ? !!m : m !== x.depart) return false; }
@@ -179,7 +179,7 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--admin-border)] p-3">
           <input value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setLimit(PAGE); }} placeholder="이름 · 상품내용 · 비고 검색" className="w-56" aria-label="검색" />
           <select value={f.channel} onChange={(e) => set("channel", e.target.value)} aria-label="채널"><option value="">채널 전체</option>{CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABEL[c]}</option>)}</select>
-          <select value={f.status} onChange={(e) => set("status", e.target.value)} aria-label="상태"><option value="">상태 전체</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>
+          <select value={f.status} onChange={(e) => set("status", e.target.value)} aria-label="상태"><option value="">상태 전체</option><option value={OPEN_STATUS}>{STATUS_LABEL.new} · {STATUS_LABEL.in_progress}</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>
           <select value={f.origin} onChange={(e) => set("origin", e.target.value)} aria-label="출발지"><option value="">출발지 전체</option>{options.origins.map((o) => <option key={o} value={o}>{o} 출발</option>)}</select>
           <select value={f.dest} onChange={(e) => set("dest", e.target.value)} aria-label="목적지"><option value="">목적지 전체</option>{options.dests.map((o) => <option key={o} value={o}>{o}</option>)}</select>
           {/* 달력 보기에서는 달력이 그 기준의 달을 정하므로 같은 달 조건은 숨긴다 */}
@@ -197,7 +197,7 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
             <tbody>
               {shown.slice(0, limit).map((q) => (
                 <tr key={q.id} className="align-top">
-                  <td className="whitespace-nowrap"><span className="block tabular-nums text-[var(--admin-text-strong)]">{q.receivedDate ? mdLabel(q.receivedDate) : "-"}</span><span className="text-xs text-[var(--admin-text-muted)]">{CHANNEL_LABEL[q.channel]}{q.extraChannels?.length ? ` +${q.extraChannels.map((x) => CHANNEL_LABEL[x.channel]).join("·")}` : ""}</span></td>
+                  <td className="whitespace-nowrap"><span className="block tabular-nums text-[var(--admin-text-strong)]">{q.receivedDate ? mdLabel(q.receivedDate) : "-"}</span><span className="text-xs text-[var(--admin-text-muted)]">{CHANNEL_LABEL[q.channel]}{q.extraChannels?.length ? ` +${q.extraChannels.map((x) => CHANNEL_LABEL[x.channel]).join("·")}` : ""}</span>{SOURCE_LABEL[q.source] && <span className="admin-chip admin-chip--gray ml-1 !min-h-5 !px-1.5 !text-[11px]" title="문의폼에서 자동으로 접수된 문의입니다">{SOURCE_LABEL[q.source]}</span>}</td>
                   <td className="whitespace-nowrap"><button type="button" className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]" onClick={() => { setErr(""); setDraft(toDraft(q, today)); }}>{q.name || "(이름 없음)"}</button>{q.revisit && <span className="admin-chip admin-chip--success ml-1.5 !min-h-5 !px-1.5 !text-[11px]">재방문</span>}{q.phone && <span className="block text-xs text-[var(--admin-text-muted)]">{q.phone}</span>}</td>
                   <td className="whitespace-nowrap"><span className="block">{q.departText || (q.departIso ? mdLabel(q.departIso) : "-")}</span>{q.departIso && q.departText.replace(/\s/g, "") !== mdLabel(q.departIso).replace(/\s/g, "") && <span className="text-xs text-[var(--admin-text-soft)]">{q.departIso}</span>}</td>
                   <td className="min-w-36 max-w-60">{q.productText || "-"}{q.message && <span className="mt-0.5 block text-xs text-[var(--admin-text-muted)]">“{q.message}”</span>}</td>

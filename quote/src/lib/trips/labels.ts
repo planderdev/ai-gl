@@ -30,3 +30,9 @@ export const arrangeOf = (note?: { arrangeStatus?: string } | null): ArrangeStat
 export const arrangeDayLabel = (status: ArrangeStatus, day?: string) => (status !== "none" && day && DAY.test(day) ? `${status === "requested" ? "요청" : "확정"} ${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}` : "");
 /** 상태별 건수(화면 위쪽 요약) */
 export const arrangeCounts = (list: ArrangeStatus[]): Record<ArrangeStatus, number> => { const c = { none: 0, requested: 0, confirmed: 0 }; for (const s of list) c[s]++; return c; };
+
+/**
+ * 환불할 취소 예약: 취소됐고 환불 완료가 아닌데 환불을 요청했거나 받은 돈이 있는 건.
+ * 환불 현황의 ‘환불할 것’과 첫 화면의 할 일이 같은 조건을 쓴다(건수와 목록이 어긋나지 않게).
+ */
+export const needsRefund = (t: { status: string; refundStatus: "none" | "requested" | "done"; paidAmount: number }) => t.status === "cancelled" && t.refundStatus !== "done" && (t.refundStatus === "requested" || t.paidAmount > 0);

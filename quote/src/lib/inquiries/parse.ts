@@ -8,6 +8,12 @@ export const CHANNEL_LABEL: Record<InquiryChannel, string> = { instagram: "인�
 export const CHANNELS: InquiryChannel[] = ["instagram", "kakao", "direct", "web", "etc"];
 export const STATUS_LABEL: Record<InquiryStatus, string> = { new: "신규", in_progress: "상담중", confirmed: "출발 확정", closed: "종료" };
 export const STATUSES: InquiryStatus[] = ["new", "in_progress", "confirmed", "closed"];
+/** 상담 중인 문의(신규 + 상담중). 첫 화면 ‘오늘의 할 일’의 건수와 문의관리의 ‘신규 · 상담중’ 조건(`?status=open`)이 같은 함수를 쓴다 */
+export const isOpenInquiry = (q: Pick<Inquiry, "status">) => q.status === "new" || q.status === "in_progress";
+/** 주소·상태 칸에서 ‘신규 · 상담중’을 가리키는 값 */
+export const OPEN_STATUS = "open";
+/** 접수 경로의 표시 이름. 문의폼 자동 접수분만 목록에 따로 표시한다(나머지는 채널만으로 알 수 있어 적지 않는다) */
+export const SOURCE_LABEL: Partial<Record<Inquiry["source"], string>> = { form: "문의폼" };
 
 const pad = (n: number | string) => String(n).padStart(2, "0");
 const valid = (y: number, m: number, d: number) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
