@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Inquiry, InquiryStatus } from "@/types";
 import { collection, newId, nowIso, recordCollection } from "@/lib/store/collection";
 import type { CmsItem } from "@/lib/cms/service";
@@ -57,14 +58,36 @@ export async function getInquiry(id: string): Promise<Inquiry | null> {
 }
 
 export type InquiryInput = Pick<Inquiry, "name"> & Partial<Omit<Inquiry, "id" | "createdAt" | "updatedAt" | "name">>;
-export async function createInquiry(input: InquiryInput): Promise<Inquiry> {
+/** id 를 주면 그 id 로 만든다(문의폼 자동 접수가 같은 접수를 같은 id 로 적어 두 번 생기지 않게 한다) */
+export async function createInquiry(input: InquiryInput, id: string = newId("inq")): Promise<Inquiry> {
   const now = nowIso();
   const item: Inquiry = {
-    id: newId("inq"), channel: input.channel ?? "etc", receivedDate: input.receivedDate ?? "", name: input.name, departText: input.departText ?? "", productText: input.productText ?? "", route: input.route ?? "",
+    id, channel: input.channel ?? "etc", receivedDate: input.receivedDate ?? "", name: input.name, departText: input.departText ?? "", productText: input.productText ?? "", route: input.route ?? "",
     status: input.status ?? "new", memo: input.memo ?? "", source: input.source ?? "manual", createdAt: now, updatedAt: now,
-    ...tidy({ phone: input.phone, departDate: input.departDate, people: input.people, confirmText: input.confirmText, revisit: input.revisit, message: input.message, extraChannels: input.extraChannels }),
+    ...tidy({ phone: input.phone, departDate: input.departDate, people: input.people, confirmText: input.confirmText, revisit: input.revisit, message: input.message, extraChannels: input.extraChannels, externalId: input.externalId }),
   };
   return managed().upsert(item);
+}
+
+/** 문의폼 자동 접수: 접수 번호 없이 온 같은 내용을 같은 접수로 보는 시간 */
+const FORM_DUP_MS = 10 * 60_000;
+const squash = (v?: string | null) => (v ?? "").replace(/\s+/g, "");
+const digits = (v?: string | null) => (v ?? "").replace(/\D/g, "");
+/**
+ * 문의폼 자동 접수(POST /api/hooks/inquiries). 같은 접수를 두 번 만들지 않는다:
+ * - 접수 번호(externalId)가 있으면 그 번호로 이미 받은 문의를 돌려준다.
+ * - 없으면 최근 10분 안에 받은 이름 · 전화 · 문의 내용이 같은 문의를 돌려준다.
+ * 새로 만들 때는 id 를 접수 번호(없으면 내용과 10분 단위 시각)에서 정해, 거의 동시에 두 번 들어와도 한 건으로 남게 한다.
+ */
+export async function receiveFormInquiry(input: InquiryInput): Promise<{ inquiry: Inquiry; duplicate: boolean }> {
+  const now = Date.now();
+  const forms = (await managed().list()).filter((q) => q.source === "form");
+  const same = (q: Inquiry) => squash(q.name) === squash(input.name) && digits(q.phone) === digits(input.phone) && squash(q.message) === squash(input.message);
+  const hit = input.externalId ? forms.find((q) => q.externalId === input.externalId) : forms.find((q) => !q.externalId && now - Date.parse(q.createdAt) < FORM_DUP_MS && same(q));
+  if (hit) return { inquiry: hit, duplicate: true };
+  const seed = input.externalId ? `id:${input.externalId}` : `dup:${squash(input.name)}|${digits(input.phone)}|${squash(input.message)}|${Math.floor(now / FORM_DUP_MS)}`;
+  const id = `inq_form_${createHash("sha256").update(seed).digest("hex").slice(0, 20)}`;
+  return { inquiry: await createInquiry({ ...input, source: "form" }, id), duplicate: false };
 }
 /** 빈 문자열·null·false 인 선택 칸은 저장하지 않는다 */
 function tidy<T extends Record<string, unknown>>(o: T): Partial<T> {

@@ -309,7 +309,10 @@ export interface Inquiry {
   revisit?: boolean; // 재방문 고객
   memo: string; // 비고(상담 경과)
   message?: string; // 고객이 폼에 직접 적은 문의 내용
-  source: "sheet" | "manual" | "sgl-web" | "api";
+  /** 어디서 들어왔는가: sheet 엑셀 · manual 직접 등록 · sgl-web 고객 사이트 상담 폼 · api 외부 연동(x-api-key) · form 문의폼 자동 접수(/api/hooks/inquiries) */
+  source: "sheet" | "manual" | "sgl-web" | "api" | "form";
+  /** 문의폼 서비스가 준 접수 번호(같은 접수를 두 번 받지 않으려고 적어 둔다). form 으로 들어온 문의에만 있다 */
+  externalId?: string;
   sheetRow?: number; // 엑셀에서 가져온 줄 번호(같은 날 접수된 문의의 순서 유지용)
   createdAt: string;
   updatedAt: string;

@@ -18,3 +18,9 @@ export const DETAIL_TABS = ["sale", "party", "money", "costs", "arrange", "log"]
 export type DetailTab = (typeof DETAIL_TABS)[number];
 export const DETAIL_TAB_LABEL: Record<DetailTab, string> = { sale: "판매요금", party: "예약 일행", money: "입금 · 환불", costs: "지급 항목", arrange: "라운딩 · 숙박", log: "변경 이력" };
 export const REFUND_LABEL = { none: "없음", requested: "환불 요청", done: "환불 완료" } as const;
+
+/**
+ * 환불할 취소 예약: 취소됐고 환불 완료가 아닌데 환불을 요청했거나 받은 돈이 있는 건.
+ * 환불 현황의 ‘환불할 것’과 첫 화면의 할 일이 같은 조건을 쓴다(건수와 목록이 어긋나지 않게).
+ */
+export const needsRefund = (t: { status: string; refundStatus: "none" | "requested" | "done"; paidAmount: number }) => t.status === "cancelled" && t.refundStatus !== "done" && (t.refundStatus === "requested" || t.paidAmount > 0);

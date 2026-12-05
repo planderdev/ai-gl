@@ -3,7 +3,8 @@ import PayableBoard from "@/components/PayableBoard";
 import SettlementTabs from "@/components/SettlementTabs";
 import { listSettlements } from "@/lib/settlements/service";
 import { listVouchers, voucherCodeByLine } from "@/lib/expenses/service";
-import { payablesOf } from "@/lib/settlements/calc";
+import { PAY_STATUSES, payablesOf } from "@/lib/settlements/calc";
+import { oneOf } from "@/lib/period";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
 import { currentActor } from "@/lib/auth/access";
@@ -11,8 +12,9 @@ import { can } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
-/** 정산관리 › 지급 내역: 거래처에 줄 돈을 한곳에 모아 지급요청·지급완료 처리 */
-export default async function PayablesPage() {
+/** 정산관리 › 지급 내역: 거래처에 줄 돈을 한곳에 모아 지급요청·지급완료 처리. `?status=requested` 처럼 주소로 지급 상태 조건을 미리 줄 수 있다(첫 화면 ‘오늘의 할 일’) */
+export default async function PayablesPage({ searchParams }: PageProps<"/settlements/payables">) {
+  const status = oneOf((await searchParams).status, ["", "open", ...PAY_STATUSES] as const, "open");
   const [items, vouchers, actor] = await Promise.all([listSettlements(), listVouchers(), currentActor()]);
   // 줄 → 묶인 지출결의서 번호. 서버(payLines)와 같은 계산이다: 묶인 줄은 여기서 고를 수 없고 지출결의서에서 지급처리한다
   const voucherOf = Object.fromEntries(voucherCodeByLine(vouchers));
@@ -34,7 +36,7 @@ export default async function PayablesPage() {
         ]}
         actions={<SettlementTabs current="payables" />}
       />
-      <PayableBoard items={items} today={todayKst()} voucherOf={voucherOf} canPay={can(actor?.role, "line.pay")} />
+      <PayableBoard key={status} initialStatus={status} items={items} today={todayKst()} voucherOf={voucherOf} canPay={can(actor?.role, "line.pay")} />
     </>
   );
 }

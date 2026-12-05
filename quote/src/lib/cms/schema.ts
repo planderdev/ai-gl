@@ -290,7 +290,7 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "운영 연락처", fields: [t("admin_email", "관리자 이메일"), t("contact_phone", "대표 연락처"), t("contact_kakao", "카카오 채널"), ta("booking_notice", "예약 안내 문구")] },
     { title: "푸터 정보", fields: [t("footer_company", "회사명"), t("footer_ceo", "대표자명"), t("footer_business_number", "사업자번호"), t("footer_address", "주소", { full: true })] },
     { title: "기본 SEO", fields: [t("seo_title", "기본 SEO 제목", { full: true }), ta("seo_description", "기본 SEO 설명"), t("seo_keywords", "기본 SEO 키워드", { full: true })] },
-    { title: "운영 상태", fields: [sel("site_status", "사이트 상태", [["open", "정상 운영"], ["maintenance", "점검중"], ["private", "비공개"]])] },
+    { title: "운영 상태", fields: [sel("site_status", "사이트 상태", [["open", "정상 운영"], ["maintenance", "점검중"], ["private", "비공개"]]), n("login_log_keep_days", "로그인 이력 보관 일수", { help: "비우면 365일입니다. 30~1825일(5년) 사이로 적고, 범위를 벗어난 값은 365일로 봅니다. 이보다 오래된 로그인 이력은 다음 로그인 때 지워집니다." })] },
   ] },
   { id: "payment", label: "결제 설정", sections: [
     { title: "결제 수단 사용 여부", fields: [b("payment_card_enabled", "카드결제"), b("payment_bank_enabled", "무통장입금"), b("payment_onsite_enabled", "현장결제"), b("payment_partial_enabled", "부분결제")] },
@@ -298,7 +298,7 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "예약금 정책", fields: [sel("deposit_policy_type", "예약금 정책", [["fixed", "고정 금액"], ["percent", "비율"], ["none", "사용 안함"]]), n("deposit_amount", "예약금 금액"), n("deposit_percent", "예약금 비율(%)"), sel("deposit_unit", "고정 예약금 기준", [["per_person", "1인당"], ["per_booking", "예약 1건당"]]), n("sgl_balance_due_days", "잔금 기한(출발 며칠 전)", { help: "비우면 30일" }), n("sgl_bank_deadline_hours", "무통장 입금 기한(시간)", { help: "비우면 24시간" }), ta("payment_notice", "결제 안내 문구", { help: "고객 사이트(/sgl)는 '부분결제'를 켜야 예약금만 먼저 결제할 수 있습니다. 끄면 전액 결제만 받습니다. 카드결제는 서버에 토스페이먼츠 키(TOSS_CLIENT_KEY, TOSS_SECRET_KEY)가 있어야 열립니다." })] },
   ] },
   { id: "cancellation", label: "취소/환불 설정", sections: [
-    { title: "기본 취소 정책", fields: [sel("cancel_policy_type", "취소 정책 유형", [["flexible", "유연"], ["standard", "일반"], ["strict", "엄격"], ["non_refundable", "환불불가"]]), n("cancel_free_days", "무료 취소 가능 일수"), n("cancel_fee_percent", "기본 취소 수수료율(%)"), ta("refund_notice", "환불 기본 안내 문구")] },
+    { title: "기본 취소 정책", fields: [sel("cancel_policy_type", "취소 정책 유형", [["flexible", "유연"], ["standard", "일반"], ["strict", "엄격"], ["non_refundable", "환불불가"]]), n("cancel_free_days", "무료 취소 가능 일수"), n("cancel_fee_percent", "기본 취소 수수료율(%)"), ta("cancel_fee_table", "취소 수수료 표", { help: "회사 약관의 취소 수수료 표를 한 줄에 하나씩 ‘출발 며칠 전까지:수수료율(%)’ 로 옮겨 적습니다. 예) 첫 줄 30:0, 다음 줄 15:10 이면 출발 30일 전까지 취소는 수수료 0%, 그 뒤부터 15일 전까지는 10% 입니다. 출발 당일까지는 0 으로 적습니다(0:수수료율). 숫자는 약관에 있는 그대로 넣어 주세요. 수수료 = 판매금액 × 수수료율이고, 표에 없는 구간(마지막 줄보다 늦은 취소, 출발 뒤 취소)은 계산하지 않습니다. 표를 넣으면 환불 현황의 계산과 고객 사이트 · 예약 문서의 취소 안내가 이 표를 따릅니다. 비워 두면 위의 ‘무료 취소 가능 일수’와 ‘기본 취소 수수료율’을 그대로 씁니다." }), ta("refund_notice", "환불 기본 안내 문구")] },
     { title: "예외 규정", fields: [ta("noshow_policy", "노쇼 규정"), ta("weather_policy", "우천 / 기상 규정"), ta("cancellation_extra_notice", "추가 안내 문구")] },
   ] },
   { id: "sgl", label: "고객 사이트", sections: [

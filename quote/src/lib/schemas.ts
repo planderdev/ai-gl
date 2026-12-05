@@ -203,6 +203,23 @@ const inquiryBase = z.object({
 });
 export const inquiryPatchSchema = inquiryBase.partial();
 export const inquiryCreateSchema = inquiryBase.partial().extend({ name: inquiryBase.shape.name });
+/**
+ * 문의폼 자동 접수(POST /api/hooks/inquiries). 문의폼 서비스가 보내는 값이라 글자 그대로 받고(숫자·날짜도 글로 올 수 있다) 서버에서 문의 칸으로 옮긴다.
+ * 모르는 칸은 버린다(zod 기본 동작). 길이 제한은 문의관리의 칸과 같다.
+ */
+const formText = (max: number) => z.string().trim().max(max);
+export const formInquirySchema = z.object({
+  name: inquiryBase.shape.name,
+  phone: formText(30).nullish(),
+  channel: inquiryBase.shape.channel.optional(),
+  departure: formText(40).nullish(), // 출발지(인천)
+  destination: formText(60).nullish(), // 가고 싶은 지역(가고시마)
+  departDate: formText(100).nullish(), // 출발 날짜: 2027-01-15 또는 “1월 중순” 같은 글
+  people: z.union([z.number().int().min(1).max(999), formText(20)]).nullish(), // 4 또는 “4명”
+  product: formText(300).nullish(), // 상품 · 일정(3박4일 …)
+  message: z.string().trim().max(2000).nullish(), // 고객이 적은 문의 내용
+  externalId: z.string().trim().min(1).max(120).regex(/^[\w.:@-]+$/, "externalId 는 영문·숫자와 . : @ _ - 만 씁니다").nullish(),
+});
 
 /** 정산관리. 수정(PATCH)에 기본값이 끼어들지 않도록 .default() 를 두지 않는다 */
 const settlementLineSchema = z.object({
@@ -277,6 +294,9 @@ export const voucherFromLinesSchema = z.object({ lines: z.array(z.object({ settl
 
 /** 유류할증료 기준 금액을 원가표 유택에 반영(부가정보 › 유류할증료) */
 export const surchargeApplySchema = z.object({ items: z.array(z.object({ productId: z.string().min(1), month: z.string().regex(/^\d{4}-\d{2}$/), from: money, expect: z.number().int().positive() })).min(1).max(500) });
+
+/** 환불 현황 › 이 금액으로 확정. 금액은 서버가 다시 계산하고, expect(화면에서 본 환불 예정액)는 지금 계산과 같은지 견주는 데만 쓴다 */
+export const refundConfirmSchema = z.object({ bookingId: z.string().trim().min(1).max(80), expect: z.number().int().min(0).max(1e11) });
 
 /** 은행 입금 */
 const depositBase = z.object({
