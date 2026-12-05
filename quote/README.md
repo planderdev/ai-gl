@@ -138,12 +138,13 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 ### 행사(Trip) — 조회 화면 공용 목록 (`src/lib/trips/`)
 - `listTrips()`(`service.ts`): 예약관리(`cms-bookings`)와 정산(`settlements`)을 예약 한 건 = 한 줄로 합친 **읽기 전용** 목록. 예약에 정산이 붙어 있으면 판매금액·입금액은 정산 값을 쓰고, 정산 등록으로 직접 만든 건(예약 없음)도 한 줄로 들어온다. 저장하지 않는다.
 - `arrangementsOf()`(`rounds.ts`): 원가표에 이어진 행사의 출발일을 `computeRow` 에 넣어 날짜별 골프 라운드·호텔 숙박을 뽑는다. 티오프 시간·메모만 `round-notes` 컬렉션에 따로 저장한다(id = `행사|날짜|골프장`).
+- **수배 상태**(2026-12-06 사용자 결정 — “라운드와 숙박마다 수배 요청 · 확정 상태를 관리한다”): 라운드는 `round-notes`, 숙박은 새 컬렉션 `stay-notes`(id = `행사|체크인|hotelId`, 메모 · 수배 상태)에 `arrangeStatus`(미수배 `none` · 수배 요청 `requested` · 수배 확정 `confirmed`)와 바꾼 날 `arrangeDate`(한국시간)를 담는다. 저장은 `rounds.ts` 의 `saveNote` 한 곳이다. 미수배는 저장하지 않고(상태 · 날짜 칸을 뺀다), 티오프 · 메모가 비고 미수배면 기록을 지운다. 옛 기록은 미수배로 읽는다. 누가 바꿨는지는 적지 않는다. 라벨 · 건수 계산은 `labels.ts`(`arrangeOf` · `arrangeDayLabel` · `arrangeCounts`). 라운딩 · 숙박 현황은 줄마다 수배 상태를 고르면 바로 저장하고 표 위에 미수배 · 요청 · 확정 건수와 거르기를 둔다. 예약 현황의 하단 상세 탭은 읽기만 한다. 골프장 · 호텔에 예약을 넣는 일 자체는 시스템 밖에서 한다. 수배 상태와 숙박 메모는 고객 문서(예약 확정서 · 일정표)에 싣지 않는다.
 - 기간·조건은 주소(`from` · `to` · `basis` …)로 받는다. 공용 도우미는 `src/lib/period.ts`.
 
 | 화면 | 경로 | 내용 |
 |---|---|---|
 | 예약 현황 | `/bookings/status[?sel=<예약번호 또는 정산 id>][&tab=party\|money\|costs\|arrange\|log][&cat=<경비 구분>]` | 출발일·예약일 기간의 예약, 인원·판매·입금·미수 합계. 줄마다 확정서·일정표 버튼. 줄을 누르면 표 아래에 그 예약의 상세 탭 |
-| 예약 문서 | `/bookings/docs/<예약번호 또는 정산 id>[?doc=itinerary][&memo=off]` | 예약 한 건의 예약 확정서 · 여행 일정표(인쇄 · PDF 저장용) |
+| 예약 문서 | `/bookings/docs/<예약번호 · 정산 id · 정산번호(S-…)>[?doc=itinerary][&memo=off]` | 예약 한 건의 예약 확정서 · 여행 일정표(인쇄 · PDF 저장용) |
 | 라운딩·숙박 현황 | `/bookings/rounds[?view=stays]` | 날짜별 골프장 라운딩(티오프·메모 입력)과 호텔 숙박 |
 | 실적 현황 | `/bookings/performance` | 예약일·출발일·취소일 기준 월별·지역별·접수 경로별·상품별 |
 | 입금 현황 | `/settlements/receipts` | 정산의 입금 내역(입금일·출발일 기준) |
@@ -161,7 +162,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | 예약 일행 | 예약자 · 연락처 · 이메일 · 접수 경로 · 담당자 · 동행자 · 요청 사항 | 행사 + 예약 기록 |
 | 입금 · 환불 | 정산의 입금 내역(입금일 · 금액 · 수단 · 메모)과 합계, 예약 기록의 결제 정보, 취소 · 환불 | 정산 + 예약 기록 |
 | 지급 항목 | 정산의 지급 줄(구분 · 거래처 · 내역 · 단가 · 수량 · 환율 · 원화 금액 · 지급 상태). `cat` 으로 경비 구분만 본다 | 정산(`totalsOf` · `lineKrw`) |
-| 라운딩 · 숙박 | 원가표 일정에 출발일을 대입한 날짜별 골프장 · 호텔, 적어 둔 티오프 · 메모 | `arrangementsOf` + `round-notes` |
+| 라운딩 · 숙박 | 원가표 일정에 출발일을 대입한 날짜별 골프장 · 호텔, 적어 둔 티오프 · 메모 · 수배 상태(읽기만) | `arrangementsOf` + `round-notes` · `stay-notes` |
 | 변경 이력 | 예약 상태 변경 이력, 정산 단계 · 확정일 · 마감일, 운영 메모 · 정산 메모 | 예약 기록 + 정산 |
 
 - `tripDetail()` 은 예약 기록에서 화면에 쓰는 칸만 꺼낸다(PG 주문번호 · 결제키 · 동의 기록은 넘기지 않는다). 원가표 대입은 라운딩 · 숙박 탭을 열 때만 한다.
@@ -209,6 +210,12 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 등록한 입금은 ‘수정’으로 고친다(입금일 · 입금액 · 입금자 · 은행 · 메모). 정산 연결 창에는 정산마다 판매금액 · 입금액 · 미수가 함께 보이고, 판매금액이 0 인 정산은 미수를 비워 둔다.
 - 여러 건 붙여넣기는 화면에서 줄을 읽어(탭 · 두 칸 이상 띄움 · 한 칸 띄움 순) 날짜·금액·입금자·은행을 찾는다. 날짜와 금액이 없는 줄은 등록하지 않는다.
 
+### 예약 확정 시 고객 자동 등록 (`src/lib/customers/analysis.ts`) — 2026-12-06
+- 사용자 결정: “예약이 확정되면 예약자를 고객 목록에 자동으로 넣는다.” 예약을 **예약확정 상태로 저장할 때마다**(`POST /api/cms/bookings` · `PUT /api/cms/bookings/[id]`) `customerOnBookingSaved(before, after, today)` 가 그 예약자 한 명을 고객 목록(`cms-customers`)에 넣거나 갱신한다. 연락처(숫자만 비교)가 기준이고, 연락처가 없으면 건너뛴다. 값이 같으면 쓰지 않는다. 손으로 고친 이름 · 등급 · 메모는 지킨다.
+- 확정이던 예약이 취소 등으로 바뀌거나 연락처가 바뀌면 기존 고객 기록을 **고치기만** 한다(새로 만들지 않는다). 확정된 적 없는 예약은 아무것도 만들지 않는다.
+- 고객 등록이 실패해도 예약 저장은 성공한다(로그에는 예약번호와 오류만 적고 이름 · 연락처는 적지 않는다). 계산은 수동 버튼(`/api/customers/sync`)과 같은 `customerChange` 를 쓴다.
+- 한계: 확정 예약을 **삭제**하면 고객 기록이 고쳐지지 않는다(연락처를 바꿔 옛 번호에 예약이 남지 않는 경우도 같다) — 고객 목록의 ‘예약자 불러오기’ 버튼으로 맞춘다. 서버 인스턴스가 여럿일 때 새 고객 id 가 겹칠 수 있는 것은 수동 버튼과 같은 한계다.
+
 ### 기준정보 (`/cms/partners` · `departments` · `staff` · `staff-notices` · `message-templates`)
 - 메뉴에서는 직원·부서가 **인사**, 사내 공지·안내 문구 템플릿·거래처·로그인 이력이 **부가정보** 묶음에 있다.
 - CMS 컬렉션으로 정의했다(`src/lib/cms/schema.ts`). 거래처는 정산 줄의 지출거래처와 **이름**으로 잇는다(`src/lib/partners/service.ts`).
@@ -227,8 +234,8 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | GET · POST | `/api/deposits` | 입금 목록 / 등록 `{ rows: [{ date, depositor, amount, bank?, memo?, kind?, allowDuplicate? }], allowDuplicate? }` → 201 `{ created, skipped, skippedReason? }`. 표시 없는 중복 줄은 건너뛰고, 한 건도 등록하지 못하면 409 `{ error, duplicate }` |
 | PATCH · DELETE | `/api/deposits/[id]` | 고치기(고친 뒤 다른 입금과 같아지면 409 + `duplicate`, `allowDuplicate: true` 로 다시 보내면 저장. 연결된 입금은 입금자 · 은행 · 메모만) / 지우기(연결 없는 입금만) |
 | POST · DELETE | `/api/deposits/[id]/match` | 정산 연결 `{ matches: [{ settlementId, amount }] }` / 연결 풀기(`?receipt=` 로 한 건만) |
-| PUT | `/api/rounds/notes` | `{ id, teeOff?, memo? }` 라운딩 티오프·메모(둘 다 비우면 삭제) |
-| POST | `/api/customers/sync` | 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약 갱신(연락처 기준) |
+| PUT | `/api/rounds/notes` · `/api/rounds/stays` | 라운딩 `{ id, teeOff?, memo?, arrangeStatus? }` / 숙박 `{ id, memo?, arrangeStatus? }` → `{ note }`. 값이 모두 비고 미수배면 기록을 지우고 `null`. 모르는 상태 값은 422 |
+| POST | `/api/customers/sync` | 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약 갱신(연락처 기준). 예약확정으로 저장할 때는 그 예약자 한 명을 자동으로 같은 계산으로 맞춘다(아래) |
 | GET | `/api/partners/statement` | 거래처 지급 명세서 엑셀. `for=partner` 는 거래처 전달용, 없으면 내부 확인용 |
 
 ### 교통편 · 유류할증료 (`/cms/carriers`, `/cms/fuel-surcharges`, `src/lib/surcharges/`) — 2026-12-06
