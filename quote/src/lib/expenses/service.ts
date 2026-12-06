@@ -68,7 +68,7 @@ export async function updateVoucher(id: string, patch: Partial<VoucherInput>): P
   const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as Partial<VoucherInput>;
   const locked = cur.status !== "draft";
   if (locked && Object.keys(clean).some((k) => !["memo", "payDueDate", "bankInfo"].includes(k))) throw new ExpenseError(`${VOUCHER_STATUS_LABEL[cur.status]} 단계에서는 메모·지급 예정일·지급 계좌만 고칠 수 있습니다. 금액을 고치려면 먼저 ‘작성’으로 되돌리세요.`);
-  if (cur.links?.length && (clean.amountKrw !== undefined || clean.payee !== undefined || clean.foreignAmount !== undefined || clean.currency !== undefined)) throw new ExpenseError("정산 지급 항목과 묶인 결의서는 금액·거래처를 여기서 고칠 수 없습니다. 정산에서 고친 뒤 결의서를 다시 만드세요.");
+  if (cur.links?.length && (clean.amountKrw !== undefined || clean.payee !== undefined || clean.foreignAmount !== undefined || clean.currency !== undefined)) throw new ExpenseError("정산 지급 항목과 묶인 결의서는 금액·거래처를 여기서 고칠 수 없습니다. 이 결의서를 지우고 정산에서 고친 뒤 다시 만드세요(결의서가 있는 동안에는 정산에서도 그 줄의 금액·거래처를 고칠 수 없습니다).");
   // 사용계정을 바꿀 때는 계정과목 목록에 있는 값만 받는다(목록에서 빠진 예전 계정을 그대로 두는 것은 된다)
   if (clean.account !== undefined && clean.account !== cur.account && !(await loadAccounts()).list.includes(clean.account)) throw new ExpenseInputError(accountNotListedMessage(clean.account));
   return store().upsert(tidy({ ...cur, ...clean, id, code: cur.code, updatedAt: nowIso() }));

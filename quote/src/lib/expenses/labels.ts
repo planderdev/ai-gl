@@ -64,6 +64,17 @@ export function linkedRemoveMessage(voucherCodes: string[], what: "line" | "relo
     : `지출결의서${names}에 묶인 줄은 지울 수 없습니다.`;
   return `${head} 먼저 회계 › 지출결의서에서 그 결의서를 작성 단계로 되돌려 지우세요(${VOUCHER_UNDO_PATH}).`;
 }
+/**
+ * 결의서에 묶인 줄의 내용(구분·거래처·내역·금액)을 고치는 일을 막은 이유 문구(서버가 막고, 정산 상세 화면은 같은 계산으로 미리 잠근다).
+ * 결의서의 거래처·금액은 만들 때의 줄에서 적어 둔 값이라, 줄이 바뀌면 결재받는(받은) 금액과 어긋난다. 아직 지급완료가 아닌 묶인 줄에 쓴다.
+ * what — line: 저장, reload: 원가 가져오기(새 원가 값으로 금액이 바뀜)
+ */
+export function linkedEditMessage(voucherCodes: string[], what: "line" | "reload" = "line") {
+  const names = codeNames(voucherCodes, "장");
+  const head = what === "reload" ? `지출결의서${names}에 묶인 줄의 금액이 새 원가와 달라 원가를 다시 가져올 수 없습니다.`
+    : `지출결의서${names}에 묶인 줄의 구분·거래처·내역·금액은 고칠 수 없습니다(비고·직후불은 고칠 수 있습니다). 결의서에 적힌 금액과 달라지기 때문입니다.`;
+  return `${head} 먼저 회계 › 지출결의서에서 그 결의서를 작성 단계로 되돌려 지운 뒤 고치고, 결의서를 다시 만드세요(${VOUCHER_UNDO_PATH}).`;
+}
 
 /** 결의서가 묶인 정산 가운데 마감된 것의 id. 마감된 정산은 줄을 바꿀 수 없으므로, 그 결의서는 지급처리·지급취소·삭제를 하지 않는다(서버가 막고 화면은 같은 계산으로 미리 잠근다) */
 export const closedLinksOf = (v: Pick<ExpenseVoucher, "links">, closed: { has(id: string): boolean }) => [...new Set((v.links ?? []).map((l) => l.settlementId))].filter((id) => closed.has(id));

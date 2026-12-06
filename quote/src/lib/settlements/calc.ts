@@ -27,8 +27,10 @@ export const paidRemoveNote = (what: "line" | "reload" | "settlement" = "line") 
 export const paidRemoveMessage = (what: "line" | "reload" | "settlement" = "line") => `${paidRemoveNote(what)} ${whoCan("line.pay")}`;
 /** 줄의 내용: 지급 정보(상태·요청일·지급일)·직후불·비고를 뺀 칸. 확정된 정산에서 잠기는 칸과 같다 */
 const LINE_BODY = ["category", "supplier", "item", "currency", "unitAmount", "qty", "exchangeRate", "amountKrw", "source"] as const;
-/** 두 줄의 내용(구분·거래처·내역·화폐·단가·수량·환율·원화합계)이 같은가. 비어 있는 원화합계(null · undefined)는 같은 값으로 본다 */
-export const sameLineBody = (a: SettlementLine, b: SettlementLine) => LINE_BODY.every((k) => (a[k] ?? null) === (b[k] ?? null));
+/** 저장 스키마가 글자 칸의 앞뒤 공백을 떼므로(원가표에서 온 이름에 공백이 있으면 저장된 값과 화면이 보낸 값이 달라진다) 글자는 공백을 떼고 견준다 */
+const bodyValue = (v: unknown) => (typeof v === "string" ? v.trim() : v ?? null);
+/** 두 줄의 내용(구분·거래처·내역·화폐·단가·수량·환율·원화합계)이 같은가. 비어 있는 원화합계(null · undefined)는 같은 값으로 보고, 글자 칸은 앞뒤 공백을 떼고 견준다 */
+export const sameLineBody = (a: SettlementLine, b: SettlementLine) => LINE_BODY.every((k) => bodyValue(a[k]) === bodyValue(b[k]));
 /**
  * `line.pay` 권한 없이 지급완료된 줄의 내용을 고치려 할 때의 앞 문장(저장 · 원가 가져오기). 나간 돈의 기록이 바뀌므로 지급완료 되돌리기와 같은 권한을 본다.
  * 뒤에 `whoCan("line.pay")`(화면) 또는 `denyMessage(actor, "line.pay")`(서버)를 붙여 쓴다.
