@@ -19,7 +19,7 @@ export const VIP_REGIONS = ["벳부", "다카마쓰", "마쓰야마", "후지", 
 export const VIP_CONSENT_VERSION = "2026-11-01.3";
 
 /**
- * 인스타그램 릴스로 공개된 혜택(1탄 11/1, 2탄 11/8, 3탄 11/14, 4탄 11/22, 5탄 11/29). CMS(vip-benefits)의 기본 항목이라
+ * 인스타그램 릴스로 공개된 혜택(1탄 11/1, 2탄 11/8, 3탄 11/14, 4탄 11/22, 5탄 11/29, 6탄 12/6). CMS(vip-benefits)의 기본 항목이라
  * 스토어에 없어도 랜딩·관리자에 보이고, 관리자에서 저장하면 스토어 값이 우선한다. reveal_at 은 릴스 게시 시각.
  */
 export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
@@ -102,6 +102,22 @@ export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
     note: "4인이 함께 가면 20만원이 할인돼요. SGL 카카오톡 채널 고객가는 29.9만원부터예요.",
     image: "/sgl-vip/fuji-snow.jpg",
     image_alt: "단풍 든 숲 너머로 보이는 눈 덮인 후지산",
+  },
+  {
+    id: "benefit-6",
+    sort_order: 6,
+    status: "publish",
+    reveal_at: "2026-12-06T05:00",
+    title: "삿포로 3박 54홀 항공 포함 패키지",
+    highlight: "1인 5만원 추가 할인",
+    items: [
+      "스스키노 시내 한복판에서 3박",
+      "3색 54홀 라운딩과 미식 여행",
+      "5~9월, 시원한 여름 골프의 성지",
+    ],
+    note: "첫 항공 포함 패키지 10만원 할인(세 번째 혜택)과 함께 받으면 1인 최대 15만원까지 할인돼요. 삿포로 시내 골프 상품은 1월 말에 오픈해요.",
+    image: "/sgl-vip/sapporo-course.jpg",
+    image_alt: "벙커와 그린이 펼쳐진 삿포로 골프장",
   },
 ];
 
