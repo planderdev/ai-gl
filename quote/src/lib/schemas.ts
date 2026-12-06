@@ -162,6 +162,28 @@ export const sglInquirySchema = z.object({
   ...utm,
 });
 export type SglInquiryInput = z.infer<typeof sglInquirySchema>;
+/**
+ * 자체 문의폼(/sgl-inquiry, POST /api/public/sgl-inquiry). 고객 사이트의 상품 목록과 상관없이 받는다.
+ * 출발 시기는 날짜(date)나 글(when — "1월 하순") 가운데 아는 쪽만 적는다. 접수 채널은 링크의 `?ch=` 로 정해진다.
+ */
+export const ownInquirySchema = z.object({
+  name: personName,
+  phone: mobile,
+  contact: z.enum(["phone", "kakao"]).default("phone"),
+  channel: z.enum(["instagram", "kakao", "direct", "web"]).default("web"),
+  departure: z.string().trim().max(20).default(""),
+  destination: z.string().trim().max(60).default(""),
+  date: z.union([date, z.literal("")]).default(""),
+  when: z.string().trim().max(60, "출발 시기는 60자까지 입력할 수 있어요").default(""),
+  people: z.number("인원은 숫자로 입력해 주세요").int("인원은 1~99명으로 입력해 주세요").min(1, "인원은 1~99명으로 입력해 주세요").max(99, "인원은 1~99명으로 입력해 주세요").nullable().default(null),
+  plan: z.string().trim().max(200, "희망 일정은 200자까지 입력할 수 있어요").default(""),
+  message: z.string().trim().max(2000, "문의 내용은 2,000자까지 입력할 수 있어요").default(""),
+  privacyConsent: z.literal(true, "개인정보 수집·이용에 동의해 주세요"),
+  marketingConsent: z.boolean().default(false),
+  website: honeypot,
+  ...utm,
+});
+export type OwnInquiryInput = z.infer<typeof ownInquirySchema>;
 export const sglBookingSchema = z.object({
   sheetId: z.string().min(1).max(200),
   date,

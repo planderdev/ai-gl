@@ -78,12 +78,19 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 달력(`calendar.ts`, `InquiryCalendar.tsx`): 화면 오른쪽 위에서 목록·달력을 바꾼다. 기준은 문의일(접수일)과 출발일. 출발일은 `tripDateOf` — 출발이 확정된 문의는 확정 문구의 날짜, 아니면 희망 출발일 — 이고, 요약의 출발 달·출발 달 조건도 같은 값(`tripMonthOf`)을 쓴다. 달력 보기에서는 달력의 달이 그 기준의 달 조건을 대신하고 고른 날이 조건에 더해지므로, 요약·목록·건수가 모두 달력에 보이는 달(또는 고른 날)을 가리킨다. 달만 적힌 문의는 달력 아래 묶음으로, 날짜를 모르는 문의는 건수만 보인다.
 - 엑셀 가져오기(`POST /api/inquiries/import`)는 머리글 문구로 열을 찾고, 이름·채널·접수일이 같은 문의는 이미 있는 것으로 보아 건너뛴다(`overwrite=1` 이면 엑셀 내용으로 고침). 내려받기(`GET /api/inquiries/export`)는 같은 열 뒤에 홈페이지 문의·연락처·상태를 붙인다.
 - API: `/api/inquiries`(GET/POST), `/api/inquiries/:id`(GET/PATCH/DELETE). 외부 자동화가 `x-api-key` 로 POST 하면 `source: "api"` 로 등록된다.
+- **자체 문의폼**(2026-12-06 사용자 결정 “문의폼은 직접 만들자”, `/sgl-inquiry`, `src/app/sgl-inquiry/page.tsx` · `src/app/sgl/_ui/Forms.tsx` 의 `OwnInquiryForm`): 고객이 직접 적는 공개 문의폼. 인스타그램 · 카카오 채널 프로필에 거는 주소라 내비게이션 없이 폼 하나만 있다.
+  - 접수: `POST /api/public/sgl-inquiry`(로그인 불필요, `ownInquirySchema`) → `createOwnInquiry`(`src/lib/sgl/bookings.ts`)가 상담 폼과 같은 `cms-inquiries`(건별 저장)에 `source: "sgl-form"` 으로 쓴다. 건별 저장이라 동시에 여러 건이 와도 서로 덮어쓰지 않는다. 문의관리 목록에는 ‘문의폼’ 표시가 붙고, 상태 · 비고를 고치면 그 건에 다시 쓴다.
+  - 칸: 이름 · 휴대폰(필수), 연락받을 방법, 출발 공항, 희망 지역, 희망 출발일(또는 시기 글), 인원, 희망 일정, 문의 내용, 개인정보 수집·이용 동의(필수), 혜택 소식(선택). 출발 공항 + 희망 지역은 `인천-다카마쓰` 처럼 지역 칸에 합쳐 저장해 엑셀 문의와 같은 방식으로 읽는다.
+  - 채널: 주소의 `?ch=insta|kakao|direct` 로 접수 채널(인스타 · 채널 · 직판)을 정한다(`inquiryChannelOf`, 없거나 모르는 값은 홈페이지). 채널별 주소는 문의관리 화면 위 ‘문의폼’ 패널에서 복사한다(`InquiryFormLinks`). 접수 뒤 담당자가 채널을 고칠 수 있다.
+  - 공개 스위치: 설정 › 고객 사이트 › **문의폼(/sgl-inquiry) 공개**(`inquiry_form_open`, 기본 꺼짐). 고객 사이트(`/sgl`) 공개와 **따로** 켠다(`inquiryFormAccess`). 꺼 두면 화면 · 접수 API 모두 404 이고 로그인한 관리자만 미리보기로 열고 접수해 볼 수 있다. 브랜드 · 고객센터 전화 · 상담 시간 · 사업자 정보는 고객 사이트 설정 값을 쓴다.
+  - 같은 접수: 이름 · 전화 · 문의 내용 · 출발일(시기)이 같고 같은 10분 구간에 온 접수는 한 건으로 남는다. 문의 id 를 그 값의 해시로 정하고 `createIfAbsent` 로 쓴다 — 거의 동시에 두 번 와도 한 건이고, 이미 있으면 다시 쓰지 않아 담당자가 그사이 적은 상태 · 비고가 지워지지 않는다(10분 구간의 경계를 넘겨 다시 보내면 두 건이 될 수 있다). 그 밖에 허니팟 · 주소별 호출 제한(10분 20회) · 본문 8,000자 제한. 응답은 `{ ok }` 뿐이고 이름 · 전화는 서버 로그에 남기지 않는다.
+  - 동의 문구(수집 항목 · 이용 목적 · 보유 기간)를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION`(`src/lib/sgl/config.ts`)을 올린다. 접수 때 `consent_version` · `privacy_consent_at` 으로 남는다.
 - **문의폼 자동 접수**(2026-12-06 사용자 결정, `POST /api/hooks/inquiries`, `src/lib/inquiries/form.ts` · `service.ts` 의 `receiveFormInquiry`): 문의폼 서비스가 접수 때 부르면 문의 한 건(`source: "form"`, 목록에 ‘문의폼’ 표시)이 생긴다.
   - 인증은 헤더 `x-form-key` = 환경 변수 `INQUIRY_FORM_KEY`. **변수를 넣기 전에는 404 로 닫혀 있다.** 이 열쇠는 이 경로만 연다: `src/proxy.ts` 가 이 경로만 세션 없이 통과시키고(`SELF_AUTH_PATHS`) 라우트가 열쇠를 검사한다. 다른 화면 · API 는 이 열쇠로 열리지 않는다.
   - 본문(JSON): `name`(필수), `phone`, `channel`, `departure`, `destination`, `people`, `departDate`, `product`, `message`(2,000자), `externalId`(문의폼 쪽 접수 번호, 120자).
   - 응답은 `{ ok, duplicate, id, receivedDate }` 뿐이다(다른 문의 · 상태 · 비고는 내보내지 않는다). 새로 만들면 201, 같은 접수면 200 + `duplicate: true`. 그 밖에 400(JSON 아님) · 401(열쇠) · 413(본문 16,000자 초과) · 422(칸 검사) · 429(주소별 10분 120회) · 503(저장 실패).
   - 같은 접수 판단: `externalId` 가 같으면 같은 접수. 없으면 최근 10분 안에 이름 · 전화 · 문의 내용이 같은 접수. 문의 id 를 그 값에서 정해 거의 동시에 두 번 와도 한 건으로 남는다.
-  - 한계: 관리 문의는 한 파일이라 Blob 에서 서버 인스턴스 여럿이 동시에 쓰면 한 건이 빠질 수 있다(기존 `/api/inquiries` 와 같은 성질). 어떤 문의폼 서비스를 붙일지는 정해지지 않았다.
+  - 한계: 관리 문의는 한 파일이라 Blob 에서 서버 인스턴스 여럿이 동시에 쓰면 한 건이 빠질 수 있다(기존 `/api/inquiries` 와 같은 성질). 같은 날 사용자가 문의폼을 직접 만들기로 해(위 ‘자체 문의폼’) 외부 문의폼 서비스는 붙이지 않는다 — 이 주소는 닫힌 채로 남겨 둔다(나중에 다른 서비스를 붙일 때 쓴다).
 - 목록 주소 `?status=open` 은 신규 + 상담중을 함께 보여 준다(첫 화면 ‘상담 중인 문의’가 여는 목록).
 - 이름·연락처·상담 내용은 개인정보다. 로그에 남기지 않고, 고객 화면·공개 API 로 내보내지 않는다.
 
@@ -255,6 +262,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 | PUT | `/api/rounds/notes` · `/api/rounds/stays` | 라운딩 `{ id, teeOff?, memo?, arrangeStatus? }` / 숙박 `{ id, memo?, arrangeStatus? }` → `{ note }`. 값이 모두 비고 미수배면 기록을 지우고 `null`. 모르는 상태 값은 422 |
 | POST | `/api/customers/sync` | 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약 갱신(연락처 기준). 예약확정으로 저장할 때는 그 예약자 한 명을 자동으로 같은 계산으로 맞춘다(아래) |
 | POST | `/api/refunds/confirm` | `{ bookingId, expect }` 환불 현황 › 이 금액으로 확정. 서버가 취소 수수료 표로 환불 예정액을 다시 계산해 그 예약의 `refund_amount` 만 적는다. `expect`(화면에서 본 금액)와 다르면 409 + 이유, 계산할 수 없는 예약 · 환불 완료 건도 409 |
+| POST | `/api/public/sgl-inquiry` | 자체 문의폼 접수(세션 없음, 문의폼 공개 스위치가 꺼져 있으면 404). 위 “문의관리” 참고 |
 | POST | `/api/hooks/inquiries` | 문의폼 자동 접수(세션 없음, 헤더 `x-form-key` = `INQUIRY_FORM_KEY`. 변수 없으면 404). 위 “문의관리” 참고 |
 | GET | `/api/partners/statement` | 거래처 지급 명세서 엑셀. `for=partner` 는 거래처 전달용, 없으면 내부 확인용 |
 
@@ -390,7 +398,7 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 - **예약** (`src/lib/sgl/bookings.ts`): 예약관리(`cms-bookings`, 건별 저장)에 쌓인다. 예약번호는 `SGL` + 날짜 + 무작위 5자, 예약 화면은 예약번호의 HMAC 토큰(`AUTH_SECRET`)이 주소에 있어야 열리고, 예약 조회는 예약번호 + 휴대폰 번호가 모두 맞아야 그 주소를 준다. 온라인 예약은 설정의 인원 범위·예약 마감일(출발 N일 전) 안에서만 받고, 그 밖은 상담으로 보낸다.
 - **결제**: 설정 › 결제 설정을 그대로 따른다. 무통장입금은 계좌번호가 있어야, 카드결제는 `TOSS_CLIENT_KEY`·`TOSS_SECRET_KEY`(토스페이먼츠 결제창 API 개별 연동 키, `test_ck_`/`test_sk_` 또는 `live_`)가 있어야 열린다. '부분결제'를 켜고 예약금 정책(고정·비율, 1인당/건당)을 정하면 예약금만 먼저 결제할 수 있다. 무통장·현장 결제는 신청만 받고, **입금 확인은 관리자가 예약 목록에서 결제 상태를 '결제완료'로 바꾼다** → 고객의 예약 화면에 바로 반영. 카드는 `/api/public/sgl/toss/success` 에서 주문번호·금액을 저장값과 대조한 뒤 승인한다.
 - **동의 문구**: 예약 폼(`src/app/sgl/_ui/Forms.tsx`)의 동의 문구를 바꾸면 `SGL_CONSENT_VERSION`(`src/lib/sgl/config.ts`)도 올린다. 접수 때 `consent_version` 으로 남아, 그 고객이 어떤 문구에 동의했는지 알 수 있다. 예약·취소 규정의 "담당자가 …를 확인해 확정" 문구는 판매 유형을 따른다(`arrangeScope` — 현지착은 "골프장·숙소", 항공 포함은 "항공·골프장·숙소"). 바뀐 내용은 상수 위 주석에 적는다.
-- **상담**: `POST /api/public/sgl/inquiries` → 상담 문의(`cms-inquiries`)에 쌓이고, 상담/예약 › 문의관리(`/inquiries`)에서 함께 본다.
+- **상담**: `POST /api/public/sgl/inquiries` → 상담 문의(`cms-inquiries`)에 쌓이고, 상담/예약 › 문의관리(`/inquiries`)에서 함께 본다. 고객 사이트를 열지 않고 문의만 받으려면 따로 여닫는 자체 문의폼(`/sgl-inquiry`, 위 “문의관리”)을 쓴다.
 - **공개 스위치**: 설정 › 고객 사이트의 "고객 사이트(/sgl) 공개"(`sgl_site_open`, 기본 꺼짐)를 켜야 고객에게 열린다. 꺼져 있으면 화면은 404, 공개 API 는 404 이고, 로그인한 관리자만 미리보기 띠와 함께 볼 수 있다(`src/lib/sgl/access.ts`). 켜기 전에 결제 설정의 입금 계좌가 실제 계좌인지 확인한다.
 - 공개한 뒤에는 설정 › 기본 설정의 사이트 상태가 `maintenance` 면 점검 안내, `private` 이면 404(관리자는 미리보기).
 - 화면: `src/app/sgl/_ui/`(히어로·검색·달력·카드·상세·폼), 스타일 `sgl.css`(모든 규칙이 `.sgl` 아래). 기본 사진·히어로 문구·지역 정보는 `src/lib/sgl/config.ts`. 사진을 지정하지 않은 상품은 분위기 예시 사진(Unsplash)을 쓰므로 실제 사진을 상품군에 넣는 것이 좋다.
@@ -402,6 +410,7 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 - 접근 보호: `/login` 에서 이름을 입력하면 서명 쿠키 세션(30일)이 발급된다(`src/lib/auth/session.ts`, `src/proxy.ts`). `LOGIN_ALLOWED_IDS`(콤마 구분 이메일)에 있는 계정만 로그인되며, `APP_PASSWORD` 를 설정하면 공용 비밀번호도 요구. 자기 비밀번호를 쓰는 계정은 `LOGIN_ACCOUNTS`(`아이디:해시` 콤마 구분)에 넣는다 — 해시는 `npm run -s hash-password -- <아이디>` 로 만들고(평문은 넣지 않음) `vercel env add LOGIN_ACCOUNTS --environment production --sensitive --force` 후 재배포. 서명 키는 `AUTH_SECRET`. 크롤러는 `CRAWLER_API_KEY` 헤더로 통과. 계정별 관리자 계정은 `LOGIN_ADMIN_IDS`(위 “계정 역할 · 권한”).
 - 크롤러는 배포 서버에서 실행되지 않는다(Chrome 없음). 로컬에서 `npm run crawl -- --all --server https://ai-gl.vercel.app --api-key <CRAWLER_API_KEY>`.
 - 재배포: `vercel deploy --prod --yes`. 환경변수 확인: `vercel env ls`.
+- 자체 문의폼(`/sgl-inquiry`)은 환경 변수가 필요 없다. 설정 › 고객 사이트 › 문의폼 공개를 켜면 열린다.
 - 문의폼 자동 접수(`POST /api/hooks/inquiries`)를 열려면 `INQUIRY_FORM_KEY`(충분히 긴 임의 값)를 넣고 재배포한다. 넣기 전에는 그 주소가 404 로 닫혀 있다. 값은 문의폼 서비스의 요청 헤더 `x-form-key` 에만 넣는다(저장소 · 문서에 적지 않는다).
 
 ## SGL 마스터 데이터 시드 (`scripts/seed-sgl-masters.ts`)

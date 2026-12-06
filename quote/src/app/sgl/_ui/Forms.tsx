@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { formatPhone, isValidPhone, normalizePhone, PAY_METHOD_LABEL, won, type PayMethod } from "@/lib/sgl/config";
+import { formatPhone, INQUIRY_DESTINATIONS, INQUIRY_ORIGINS, isValidPhone, normalizePhone, PAY_METHOD_LABEL, won, type PayMethod } from "@/lib/sgl/config";
 import { Icon } from "./icons";
 
 type Errors = Record<string, string | undefined>;
@@ -245,6 +245,91 @@ export function ConsultForm({ packages, regions, initial, tel }: { packages: { i
       <Honeypot value={v.website} onChange={(w) => setV({ ...v, website: w })} />
       {formError && <p className="sgl-alert sgl-alert--bad" role="alert">{formError}</p>}
       <button type="submit" className="sgl-btn sgl-btn--full" disabled={busy}>{busy ? "접수 중…" : "상담 신청하기"}</button>
+    </form>
+  );
+}
+
+/* ---------- 자체 문의폼(/sgl-inquiry) ---------- */
+/**
+ * 고객 사이트(/sgl)와 따로 여닫는 문의폼. 접수하면 문의관리에 ‘문의폼’ 표시가 붙은 문의 한 건이 생긴다.
+ * channel: 링크의 `?ch=` 로 정해진 접수 채널(인스타그램 · 카카오톡 · 직접문의 · 홈페이지).
+ * 동의 문구(수집 항목 · 이용 목적 · 보유 기간)를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION` 을 올린다.
+ */
+export function OwnInquiryForm({ tel, hours, channel, today }: { tel: string; hours: string; channel: string; today: string }) {
+  const [v, setV] = useState({ name: "", phone: "", contact: "phone", departure: "", destination: "", date: "", when: "", people: "", plan: "", message: "", website: "" });
+  const [privacy, setPrivacy] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { setV({ ...v, [k]: k === "phone" ? formatPhone(e.target.value) : e.target.value }); setErrors((x) => ({ ...x, [k]: undefined })); };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const next: Errors = {};
+    if (!v.name.trim()) next.name = "이름을 입력해 주세요";
+    if (!isValidPhone(normalizePhone(v.phone))) next.phone = "휴대폰 번호를 정확히 입력해 주세요 (예: 010-1234-5678)";
+    if (v.date && v.date < today) next.date = "출발일은 오늘 이후로 골라 주세요";
+    if (v.people && !(Number.isInteger(Number(v.people)) && Number(v.people) >= 1 && Number(v.people) <= 99)) next.people = "인원은 1~99명으로 입력해 주세요";
+    if (!privacy) next.privacyConsent = "개인정보 수집·이용에 동의해 주세요";
+    setErrors(next); setFormError("");
+    if (focusFirst("inq", next)) return;
+    setBusy(true);
+    const r = await post("/api/public/sgl-inquiry", { ...v, channel, people: v.people ? Number(v.people) : null, privacyConsent: privacy, marketingConsent: marketing, ...tracking() });
+    setBusy(false);
+    if (r.ok) { setDone(true); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    else if (r.status === 422 && r.fields) { setErrors(r.fields); if (!focusFirst("inq", r.fields)) setFormError(failText(r, tel)); }
+    else if (r.status === 404) setFormError(`지금은 문의를 받지 않고 있어요. 고객센터(${tel})로 연락해 주세요.`);
+    else setFormError(failText(r, tel));
+  }
+
+  if (done) return (
+    <div className="sgl-done" role="status">
+      <span className="sgl-done__mark"><Icon name="check" size={30} stroke={2.2} /></span>
+      <h2 className="sgl-h3" style={{ fontSize: 26 }}>문의가 접수되었습니다</h2>
+      <p className="sgl-muted"><b>{v.name.trim()}</b>님, 남겨 주신 연락처로 담당자가 {v.contact === "kakao" ? "카카오톡" : "전화"}로 연락드릴게요.</p>
+      <p className="sgl-muted" style={{ marginTop: 6 }}>상담 시간은 {hours}입니다. 급하시면 고객센터 <a href={`tel:${tel}`} style={{ whiteSpace: "nowrap" }}><b>{tel}</b></a>로 연락해 주세요.</p>
+    </div>
+  );
+
+  return (
+    <form className="sgl-form" onSubmit={submit} noValidate>
+      <div className="sgl-form__row">
+        <Field id="inq-name" label="이름" error={errors.name}><input id="inq-name" className="sgl-input" value={v.name} onChange={set("name")} autoComplete="name" maxLength={30} placeholder="홍길동" aria-invalid={!!errors.name} /></Field>
+        <Field id="inq-phone" label="휴대폰 번호" error={errors.phone}><input id="inq-phone" className="sgl-input" type="tel" inputMode="numeric" value={v.phone} onChange={set("phone")} autoComplete="tel-national" placeholder="010-1234-5678" aria-invalid={!!errors.phone} /></Field>
+      </div>
+      <fieldset className="sgl-choice" style={{ border: 0, padding: 0, margin: 0, gridTemplateColumns: "1fr 1fr" }}>
+        <legend className="sgl-label">연락받을 방법</legend>
+        <label><input type="radio" name="contact" checked={v.contact === "phone"} onChange={() => setV({ ...v, contact: "phone" })} /><span><b>전화</b></span></label>
+        <label><input type="radio" name="contact" checked={v.contact === "kakao"} onChange={() => setV({ ...v, contact: "kakao" })} /><span><b>카카오톡</b></span></label>
+      </fieldset>
+      <div className="sgl-form__row">
+        <Field id="inq-departure" label="출발 공항" optional error={errors.departure}><select id="inq-departure" className="sgl-input" value={v.departure} onChange={set("departure")}><option value="">아직 정하지 않았어요</option>{INQUIRY_ORIGINS.map((o) => <option key={o} value={o}>{o}</option>)}</select></Field>
+        <Field id="inq-destination" label="희망 지역" optional error={errors.destination}><input id="inq-destination" className="sgl-input" list="inq-destinations" value={v.destination} onChange={set("destination")} maxLength={60} placeholder="예: 다카마쓰" autoComplete="off" /><datalist id="inq-destinations">{INQUIRY_DESTINATIONS.map((d) => <option key={d} value={d} />)}</datalist></Field>
+      </div>
+      <div className="sgl-form__row">
+        <Field id="inq-date" label="희망 출발일" optional error={errors.date}><input id="inq-date" className="sgl-input" type="date" min={today} value={v.date} onChange={set("date")} aria-invalid={!!errors.date} /></Field>
+        <Field id="inq-when" label="날짜가 미정이라면" optional error={errors.when} help="대략의 시기만 적어 주셔도 됩니다"><input id="inq-when" className="sgl-input" value={v.when} onChange={set("when")} maxLength={60} placeholder="예: 3월 중순, 5월 연휴" aria-invalid={!!errors.when} /></Field>
+      </div>
+      <div className="sgl-form__row">
+        <Field id="inq-people" label="인원" optional error={errors.people}><input id="inq-people" className="sgl-input" type="number" inputMode="numeric" min={1} max={99} value={v.people} onChange={set("people")} placeholder="4" aria-invalid={!!errors.people} /></Field>
+        <Field id="inq-plan" label="희망 일정" optional error={errors.plan}><input id="inq-plan" className="sgl-input" value={v.plan} onChange={set("plan")} maxLength={200} placeholder="예: 2박 3일 54홀" aria-invalid={!!errors.plan} /></Field>
+      </div>
+      <Field id="inq-message" label="문의 내용" optional error={errors.message}><textarea id="inq-message" className="sgl-input" value={v.message} onChange={set("message")} maxLength={2000} placeholder="원하시는 골프장, 숙소, 예산 등을 편하게 적어 주세요" aria-invalid={!!errors.message} /></Field>
+      <Consent id="inq-privacyConsent" checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용 동의</>}>
+        <dl>
+          <div><dt>수집 항목</dt><dd>필수: 이름, 휴대폰 번호 / 선택: 출발 공항, 희망 지역, 희망 출발일(시기), 인원, 희망 일정, 문의 내용</dd></div>
+          <div><dt>이용 목적</dt><dd>골프여행 상담과 견적 안내</dd></div>
+          <div><dt>보유 기간</dt><dd>상담 접수일로부터 1년 또는 삭제 요청 시까지</dd></div>
+        </dl>
+        <p>동의를 거부할 수 있으나, 거부하시면 문의를 남기실 수 없습니다.</p>
+      </Consent>
+      <Consent id="inq-marketing" checked={marketing} onChange={setMarketing} label={<><b>[선택]</b> 혜택·이벤트 소식 받기</>} />
+      <Honeypot value={v.website} onChange={(w) => setV({ ...v, website: w })} />
+      {formError && <p className="sgl-alert sgl-alert--bad" role="alert">{formError}</p>}
+      <button type="submit" className="sgl-btn sgl-btn--full" disabled={busy}>{busy ? "접수 중…" : "문의 남기기"}</button>
     </form>
   );
 }

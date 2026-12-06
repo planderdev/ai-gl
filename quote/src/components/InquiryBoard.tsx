@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import type { Inquiry, InquiryChannel, InquiryStatus } from "@/types";
-import { CHANNEL_LABEL, CHANNELS, OPEN_STATUS, SOURCE_LABEL, STATUS_LABEL, STATUSES, isOpenInquiry, mdLabel, type InquiryView } from "@/lib/inquiries/parse";
+import { CHANNEL_LABEL, CHANNELS, OPEN_STATUS, SOURCE_LABEL, STATUS_LABEL, STATUSES, isOpenInquiry, isPublicFormInquiry, mdLabel, type InquiryView } from "@/lib/inquiries/parse";
 import { dayOf, isMonth, tripDateOf, tripMonthOf, weekdayOf, type CalendarBasis } from "@/lib/inquiries/calendar";
 import InquiryCalendar, { NO_DAY, Segmented } from "./InquiryCalendar";
 
@@ -223,7 +223,7 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
             <div className="flex items-center justify-between"><h3 className="text-base font-bold">{draft.id ? "문의 수정" : "문의 등록"}</h3><button type="button" className="btn-ghost" onClick={() => setDraft(null)}>닫기</button></div>
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="접수 채널"><select value={draft.channel} onChange={D("channel")} className="w-full" disabled={draft.source === "sgl-web"}>{CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABEL[c]}{c === "instagram" ? " (플러그인)" : c === "kakao" ? " (카카오 채널)" : ""}</option>)}</select></Field>
-              <Field label="접수일"><input type="date" value={draft.receivedDate} onChange={D("receivedDate")} className="w-full" disabled={draft.source === "sgl-web"} /></Field>
+              <Field label="접수일"><input type="date" value={draft.receivedDate} onChange={D("receivedDate")} className="w-full" disabled={isPublicFormInquiry(draft)} /></Field>
               <Field label="이름"><input required value={draft.name} onChange={D("name")} className="w-full" /></Field>
               <Field label="연락처"><input value={draft.phone} onChange={D("phone")} className="w-full" placeholder="선택" /></Field>
               <Field label="출발날짜"><input value={draft.departText} onChange={D("departText")} className="w-full" placeholder="12월4일 · 1월 하순 · 날짜미정" /></Field>

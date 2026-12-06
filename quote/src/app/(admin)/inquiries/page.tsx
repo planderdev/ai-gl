@@ -1,6 +1,8 @@
 import InquiryBoard from "@/components/InquiryBoard";
+import InquiryFormLinks from "@/components/InquiryFormLinks";
 import PageHead from "@/components/PageHead";
 import { listInquiries } from "@/lib/inquiries/service";
+import { inquiryFormAccess } from "@/lib/sgl/access";
 import { isOpenInquiry, OPEN_STATUS, STATUSES, viewOf } from "@/lib/inquiries/parse";
 import { oneOf } from "@/lib/period";
 import { todayKst } from "@/lib/crawler/airseoul";
@@ -12,6 +14,7 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/inquir
   const status = oneOf((await searchParams).status, ["", OPEN_STATUS, ...STATUSES] as const, "");
   const today = todayKst();
   const items = (await listInquiries()).map((q) => viewOf(q, today));
+  const formOpen = !(await inquiryFormAccess()).preview; // 로그인한 화면이라 allowed 는 늘 참 — 미리보기가 아니면 공개 중
   const month = today.slice(0, 7);
   const confirmed = items.filter((q) => q.status === "confirmed").length;
   return (
@@ -28,6 +31,7 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/inquir
           { label: "확정률", value: items.length ? `${((confirmed / items.length) * 100).toFixed(1)}%` : "-" },
         ]}
       />
+      <InquiryFormLinks open={formOpen} />
       <InquiryBoard key={status} items={items} today={today} initialStatus={status} />
     </>
   );

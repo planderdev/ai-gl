@@ -185,6 +185,23 @@ export function formatPhone(v: string) {
  * - 2026-11-22.1: 처음 문구(판매 유형과 관계없이 "항공·골프장·숙소").
  */
 export const SGL_CONSENT_VERSION = "2026-12-06.1";
+/**
+ * 자체 문의폼(/sgl-inquiry)의 개인정보 수집·이용 동의 문구 버전. 문구(수집 항목 · 이용 목적 · 보유 기간)를 바꾸면 함께 올린다.
+ * 접수 때 `consent_version` 으로 남는다(예약 폼의 `SGL_CONSENT_VERSION` 과 따로 센다).
+ * - 2026-12-06.1: 처음 문구.
+ */
+export const INQUIRY_FORM_CONSENT_VERSION = "inquiry-2026-12-06.1";
+/** 문의폼에서 고르는 출발 공항과 희망 지역(글로 직접 적을 수도 있다). 문의관리가 읽는 이름과 같게 둔다(`inquiries/parse.ts`) */
+export const INQUIRY_ORIGINS = ["인천", "김포", "부산", "대구", "청주", "제주", "무안"] as const;
+export const INQUIRY_DESTINATIONS = ["다카마쓰", "마쓰야마", "벳부", "가고시마", "시즈오카", "미야자키", "후쿠오카", "구마모토"] as const;
+/** 링크의 `?ch=` 값 → 접수 채널. 모르는 값은 홈페이지(web) */
+export function inquiryChannelOf(ch: string | undefined): "instagram" | "kakao" | "direct" | "web" {
+  const v = (ch ?? "").trim().toLowerCase();
+  if (["insta", "instagram", "ig"].includes(v)) return "instagram";
+  if (["kakao", "channel", "kakaotalk"].includes(v)) return "kakao";
+  if (["direct", "tel", "call"].includes(v)) return "direct";
+  return "web";
+}
 
 const AIRPORTS: Record<string, string> = { ICN: "인천", GMP: "김포", PUS: "부산", TAK: "다카마쓰", MYJ: "마쓰야마", KKJ: "기타큐슈", OIT: "오이타", FUK: "후쿠오카", KMI: "미야자키", CTS: "삿포로", NRT: "도쿄 나리타", HND: "도쿄 하네다", KIX: "오사카 간사이", TPE: "타이베이", CEB: "세부" };
 export const airportName = (code: string) => (AIRPORTS[code] ? `${AIRPORTS[code]}(${code})` : code);

@@ -13,7 +13,9 @@ export const isOpenInquiry = (q: Pick<Inquiry, "status">) => q.status === "new" 
 /** 주소·상태 칸에서 ‘신규 · 상담중’을 가리키는 값 */
 export const OPEN_STATUS = "open";
 /** 접수 경로의 표시 이름. 문의폼 자동 접수분만 목록에 따로 표시한다(나머지는 채널만으로 알 수 있어 적지 않는다) */
-export const SOURCE_LABEL: Partial<Record<Inquiry["source"], string>> = { form: "문의폼" };
+export const SOURCE_LABEL: Partial<Record<Inquiry["source"], string>> = { form: "문의폼", "sgl-form": "문의폼" };
+/** 공개 폼으로 들어온 문의(건별 저장 `cms-inquiries`). 접수일은 접수 시각에서 나오므로 고치지 못한다 */
+export const isPublicFormInquiry = (q: { source?: Inquiry["source"] }) => q.source === "sgl-web" || q.source === "sgl-form";
 
 const pad = (n: number | string) => String(n).padStart(2, "0");
 const valid = (y: number, m: number, d: number) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };

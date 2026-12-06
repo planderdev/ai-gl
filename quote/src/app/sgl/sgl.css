@@ -383,6 +383,15 @@ body:has(.sgl) { background: #f7d9c6; overflow-x: hidden; }
 .sgl-preview { position: fixed; left: 50%; bottom: 14px; z-index: 95; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 9px 16px; border-radius: 999px; background: rgba(29, 26, 28, 0.92); color: #fff; font-size: 13px; line-height: 1.3; box-shadow: 0 10px 30px rgba(29, 26, 28, 0.28); }
 .sgl-preview b { color: var(--orange); font-weight: 700; white-space: nowrap; }
 .sgl-preview a { padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.24); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+/* ---------- 자체 문의폼(/sgl-inquiry): 내비게이션 없이 로고와 전화만 있는 머리줄, 진행 순서 ---------- */
+.sgl-bar { position: absolute; inset: 0 0 auto 0; z-index: 3; height: 74px; padding: 0 var(--pad); display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid rgba(29, 26, 28, 0.08); }
+.sgl-bar__tel { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 600; font-size: 14.5px; white-space: nowrap; }
+.sgl-bar__tel:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.sgl-flow { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: sgl-flow; }
+.sgl-flow li { position: relative; padding-left: 40px; counter-increment: sgl-flow; }
+.sgl-flow li::before { content: counter(sgl-flow); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--peach-3); color: var(--ink); font-size: 13px; font-weight: 700; }
+.sgl-flow b { display: block; font-size: 15px; font-weight: 600; }
+.sgl-flow span { color: var(--ink-2); font-size: 13.5px; }
 .sgl-maint { min-height: 100vh; display: grid; place-items: center; padding: 40px 24px; text-align: center; }
 
 /* ---------- 반응형 ---------- */

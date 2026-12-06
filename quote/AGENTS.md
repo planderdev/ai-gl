@@ -45,6 +45,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 환불액을 적는 길은 `confirmRefund` 처럼 **서버에서 다시 계산**하고 `expect` 로 견준다. 금액을 요청 값에서 받지 않는다. 취소일은 `cancel_date` 칸이나 상태 이력의 취소 기록만 믿는다(`trustedCancelDate`) — `updated_at` 으로 계산하지 않는다.
 - 첫 화면 ‘오늘의 할 일’은 `src/lib/trips/dashboard.ts` 의 `todoList` 한 곳에서 건수와 주소를 함께 만든다. 줄을 더할 때 **센 조건 = 열리는 목록의 조건**. 첫 화면의 읽기는 `.catch` 로 감싸 null 을 넘긴다(한 곳이 실패해도 화면은 뜬다).
 - `src/proxy.ts` 의 `SELF_AUTH_PATHS`(세션 없이 통과시키는 경로)에 경로를 더할 때는 그 라우트가 스스로 인증하는지 먼저 본다. `INQUIRY_FORM_KEY` 를 proxy 에서 읽지 않는다(그 열쇠로 다른 화면 · API 가 열리면 안 된다). 문의폼 접수 응답에 다른 문의 · 상태 · 비고를 싣지 않고, 고객 이름 · 전화를 서버 로그에 남기지 않는다.
+- 자체 문의폼(`/sgl-inquiry`)은 고객 사이트(`/sgl`)와 **따로** 여닫는다: 화면과 접수 API 모두 `inquiryFormAccess()` 로 막고 `siteAccess()` 를 쓰지 않는다(`readPublicBody` 의 `allowed`). `src/app/sgl/` 아래로 옮기지 않는다(그 layout 은 고객 사이트 공개 여부를 따른다). 접수는 `createOwnInquiry` 한 곳에서 `cms-inquiries` 에 `source: "sgl-form"` 으로 쓴다. 폼의 동의 문구를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION` 을 올리고, 폼에 칸을 더하면 수집 항목 문구도 함께 고친다. 응답에는 `{ ok }` 만 싣고, 이름 · 전화를 서버 로그에 남기지 않는다. 화면에 원가 · 마진 · 내부 메모를 싣지 않는다.
 - 로그인 이력을 지우는 규칙은 `src/lib/logs/service.ts` 의 `pruneLogs`(순수 함수) 한 곳이다. 설정을 읽지 못하면 기간으로 지우지 않는다 — 기본값으로 넘어가 무언가를 **지우는** 코드는 `readDoc`(실패하면 기본값) 대신 `readDocStrict` 로 읽는다.
 - 화면·기능을 더하거나 없애면 기능소개서 목록(`src/lib/features/catalog.ts`, `/features`)도 함께 고친다. 지금 되는 것만 `FEATURE_MODULES` 에 적고, 아직 없는 기능은 `PLANNED` 에 둔다.
 - 직원(`cms-staff`)에 주민등록번호·주소·급여 칸을 추가하지 않는다. 급여·문자 발송은 권한 분리와 발송 업체가 정해진 뒤에 만든다.

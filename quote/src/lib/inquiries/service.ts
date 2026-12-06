@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Inquiry, InquiryStatus } from "@/types";
+import type { Inquiry, InquiryChannel, InquiryStatus } from "@/types";
 import { collection, newId, nowIso, recordCollection } from "@/lib/store/collection";
 import type { CmsItem } from "@/lib/cms/service";
 import { nowLocal } from "@/lib/cms/service";
@@ -8,28 +8,34 @@ import { matchKeyOf } from "./parse";
 /**
  * 문의관리 저장소.
  * - 관리 문의(엑셀에서 가져온 것·직접 등록): 컬렉션 `inquiries` — 한 파일이라 수백 건도 한 번에 읽는다.
- * - 홈페이지 상담 폼(/sgl): `cms-inquiries` — 공개 폼이 동시에 쓰므로 건별 저장. 여기서는 읽어서 같은 모양으로 합치고, 고치면 그쪽에 다시 쓴다.
+ * - 공개 폼 접수분(고객 사이트 상담 폼 /sgl/consult · 자체 문의폼 /sgl-inquiry): `cms-inquiries` — 공개 폼이 동시에 쓰므로 건별 저장. 여기서는 읽어서 같은 모양으로 합치고, 고치면 그쪽에 다시 쓴다.
  */
 const managed = () => collection<Inquiry>("inquiries");
 const web = () => recordCollection<CmsItem>("cms-inquiries");
 
 const s = (v: unknown) => (v == null ? "" : String(v));
 const STATUS_IN: Record<string, InquiryStatus> = { new: "new", in_progress: "in_progress", confirmed: "confirmed", closed: "closed", done: "closed" };
-/** 상담 폼 접수분 → 문의 한 건 */
+const WEB_CHANNELS: InquiryChannel[] = ["instagram", "kakao", "direct", "web", "etc"];
+/**
+ * 공개 폼 접수분 → 문의 한 건.
+ * 자체 문의폼(`source: "sgl-form"`)은 링크의 `?ch=` 로 정해진 접수 채널을 적어 두므로 그 값을 읽고, 고객 사이트 상담 폼은 채널 칸이 없어 홈페이지(web)다.
+ */
 function fromWeb(it: CmsItem): Inquiry {
   const created = s(it.created_at);
+  const ownForm = s(it.source) === "sgl-form";
   return {
-    id: it.id, channel: "web", receivedDate: created.slice(0, 10), name: s(it.name), phone: s(it.phone) || undefined,
+    id: it.id, channel: WEB_CHANNELS.find((c) => c === s(it.channel)) ?? "web", receivedDate: created.slice(0, 10), name: s(it.name), phone: s(it.phone) || undefined,
     departText: s(it.depart_text), departDate: s(it.depart_date) || undefined, productText: s(it.product_title), route: s(it.region),
     people: typeof it.people === "number" ? it.people : null, status: STATUS_IN[s(it.status)] ?? "new",
     confirmText: s(it.confirm_text) || undefined, revisit: it.revisit === true || undefined, memo: s(it.admin_memo), message: s(it.message) || undefined,
-    source: "sgl-web", createdAt: created, updatedAt: s(it.updated_at) || created,
+    source: ownForm ? "sgl-form" : "sgl-web", createdAt: created, updatedAt: s(it.updated_at) || created,
   };
 }
 /** 문의에서 고친 값 → 상담 폼 접수분의 칸 */
 function toWebPatch(p: Partial<Inquiry>): Record<string, unknown> {
   const o: Record<string, unknown> = {};
   if (p.name !== undefined) o.name = p.name;
+  if (p.channel !== undefined) o.channel = p.channel;
   if (p.phone !== undefined) o.phone = p.phone ?? "";
   if (p.departText !== undefined) o.depart_text = p.departText;
   if (p.departDate !== undefined) o.depart_date = p.departDate ?? "";
