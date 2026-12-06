@@ -25,6 +25,19 @@ export const paidRemoveNote = (what: "line" | "reload" | "settlement" = "line") 
     : "지급완료된 줄은 지울 수 없습니다."
 );
 export const paidRemoveMessage = (what: "line" | "reload" | "settlement" = "line") => `${paidRemoveNote(what)} ${whoCan("line.pay")}`;
+/** 줄의 내용: 지급 정보(상태·요청일·지급일)·직후불·비고를 뺀 칸. 확정된 정산에서 잠기는 칸과 같다 */
+const LINE_BODY = ["category", "supplier", "item", "currency", "unitAmount", "qty", "exchangeRate", "amountKrw", "source"] as const;
+/** 두 줄의 내용(구분·거래처·내역·화폐·단가·수량·환율·원화합계)이 같은가. 비어 있는 원화합계(null · undefined)는 같은 값으로 본다 */
+export const sameLineBody = (a: SettlementLine, b: SettlementLine) => LINE_BODY.every((k) => (a[k] ?? null) === (b[k] ?? null));
+/**
+ * `line.pay` 권한 없이 지급완료된 줄의 내용을 고치려 할 때의 앞 문장(저장 · 원가 가져오기). 나간 돈의 기록이 바뀌므로 지급완료 되돌리기와 같은 권한을 본다.
+ * 뒤에 `whoCan("line.pay")`(화면) 또는 `denyMessage(actor, "line.pay")`(서버)를 붙여 쓴다.
+ */
+export const paidEditNote = (what: "line" | "reload" = "line") => (
+  what === "reload" ? "지급완료된 줄의 금액이 새 원가와 달라 원가를 다시 가져올 수 없습니다."
+    : "지급완료된 줄의 구분·거래처·내역·금액은 고칠 수 없습니다(비고·직후불은 고칠 수 있습니다)."
+);
+export const paidEditMessage = (what: "line" | "reload" = "line") => `${paidEditNote(what)} ${whoCan("line.pay")}`;
 
 export const lineKrw = (l: SettlementLine) => Math.round(l.amountKrw ?? l.unitAmount * l.qty * (l.currency === "JPY" ? l.exchangeRate : 1));
 /** 외화(엔) 합계 — 엔화 줄만 */
