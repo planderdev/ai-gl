@@ -6,7 +6,7 @@ import type { PayStatus, PayTiming, Settlement, SettlementCategory, SettlementLi
 import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, PAY_STATUSES, RECEIPT_METHOD_LABEL, STAGE_LABEL, TIMING_LABEL, lineForeign, lineKrw, newLineId, paidEditMessage, paidLockMessage, paidRemoveMessage, stageOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
 import { krw } from "@/lib/format";
 import { docHref } from "@/lib/trips/labels";
-import { lineKey, linkedLockMessage, linkedRemoveMessage } from "@/lib/expenses/labels";
+import { lineKey, linkedEditMessage, linkedLockMessage, linkedRemoveMessage } from "@/lib/expenses/labels";
 import { STAGE_CHIP } from "./SettlementBoard";
 import { whoCan } from "@/lib/auth/roles";
 
@@ -54,6 +54,8 @@ const Field = ({ label, children, wide, hint }: { label: string; children: React
  * canStage: 이 계정의 역할로 확정·마감(취소 포함)과 확정된 정산 삭제를 할 수 있는지(서버도 같은 검사를 한다).
  * voucherOf: 줄(`정산 id:줄 id`) → 묶인 지출결의서 번호. 묶인 줄의 지급 상태·요청일·지급일은 결의서로만 바뀌므로 그 세 칸을 잠근다(서버도 저장할 때 그 값을 지킨다).
  * 묶인 줄은 지울 수 없고, 묶인 줄이 있는 정산도 지울 수 없다(서버가 같은 이유로 거절한다) → ‘이 줄 지우기’·‘정산 삭제’를 미리 잠근다.
+ * 묶인 줄이 아직 지급완료가 아니면 내용(구분·거래처·내역·화폐·단가·수량·환율·원화합계)도 누구든 고칠 수 없다(결의서에 적힌 금액과 어긋난다) → 그 칸을 잠그고,
+ *   인원·기준 환율을 바꿀 때 그 줄은 따라 바꾸지 않는다(비고·직후불은 그대로 고친다). 고치려면 결의서를 지운 뒤 고치고 다시 만든다.
  * suppliers: 지출거래처로 고를 수 있는 곳 = 부가정보 › 거래처에 등록된 거래중인 거래처. partnerActive: 등록된 거래처 이름 → 거래중인지.
  *   등록되지 않은 이름이 적힌 줄에는 ‘미등록’ 표시와 바로 등록하는 버튼이 붙는다(원가표에서 온 이름 · 예전에 적은 이름도 있어 저장을 막지는 않는다).
  * canProfit: 총경비 · 수익 · 수익률과 구분별 경비 합계를 볼 수 있는지(`profit.view`). 없으면 그 요약을 보여 주지 않는다(줄 하나하나의 금액은 담당자도 적고 본다).
@@ -145,8 +147,14 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
 
   /* ---------- 편집 ---------- */
   const head = <K extends keyof Settlement>(k: K, v: Settlement[K]) => setS((x) => ({ ...x, [k]: v }));
-  /** 관리자가 아닌 계정에게 내용이 잠기는 줄(저장된 값이 지급완료). 인원·기준 환율을 바꿔도 이 줄은 따라 바꾸지 않는다 */
-  const bodyLocked = (l: SettlementLine) => !canPay && savedPaid.has(l.id);
+  /** 관리자가 아닌 계정에게 지급 칸과 내용이 잠기는 줄(저장된 값이 지급완료) */
+  const paidLockedLine = (l: SettlementLine) => !canPay && savedPaid.has(l.id);
+  /** 결의서에 묶였고 저장된 값이 아직 지급완료가 아닌 줄의 결의번호. 이런 줄의 내용은 누구도 고칠 수 없다(결의서를 지운 뒤 고친다) */
+  const linkLockCode = (l: SettlementLine) => (savedPaid.has(l.id) ? undefined : voucherOf[lineKey({ settlementId: s.id, lineId: l.id })]);
+  /** 내용 칸이 잠긴 줄: 결의서에 묶인(아직 지급완료가 아닌) 줄, (관리자가 아닌데) 지급완료된 줄. 인원·기준 환율을 바꿔도 이 줄은 따라 바꾸지 않는다(안 그러면 저장이 거절된다) */
+  const bodyLocked = (l: SettlementLine) => !!linkLockCode(l) || paidLockedLine(l);
+  /** 내용이 잠긴 묶인 줄의 결의번호(안내 문구용) */
+  const linkLockCodes = [...new Set(s.lines.flatMap((l) => linkLockCode(l) ?? []))];
   /** 인원을 바꾸면 수량이 예전 인원과 같던 줄도 따라 바뀐다 */
   const setPeople = (n: number) => setS((x) => ({ ...x, people: n, lines: x.lines.map((l) => (l.qty === x.people && !bodyLocked(l) ? { ...l, qty: n } : l)) }));
   /** 기준 환율을 바꾸면 예전 기준 환율을 쓰던 엔화 줄도 따라 바뀐다 */
@@ -167,12 +175,12 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
 
   const lineRow = (l: SettlementLine) => {
     const income = l.category === "income", jpy = l.currency === "JPY";
-    const vcode = voucherOf[lineKey({ settlementId: s.id, lineId: l.id })], paidLocked = bodyLocked(l), payLocked = closed || !!vcode || paidLocked;
+    const vcode = voucherOf[lineKey({ settlementId: s.id, lineId: l.id })], paidLocked = paidLockedLine(l), linkCode = linkLockCode(l), payLocked = closed || !!vcode || paidLocked;
     const payNote = vcode ? linkedLockMessage([vcode]) : paidLocked ? paidLockMessage() : undefined;
     /** 이 줄을 지울 수 없는 이유: 결의서에 묶인 줄, (관리자가 아닌데) 저장된 값이 지급완료인 줄 */
     const delNote = vcode ? linkedRemoveMessage([vcode]) : paidLocked ? paidRemoveMessage() : undefined;
-    /** 이 줄의 내용 칸을 고칠 수 있는가: 정산중이고, (관리자가 아닌데) 지급완료된 줄이 아닐 때 */
-    const bodyOpen = open && !paidLocked, bodyNote = open && paidLocked ? paidEditMessage() : undefined;
+    /** 이 줄의 내용 칸을 고칠 수 있는가: 정산중이고, 결의서에 묶인(아직 지급완료가 아닌) 줄도 (관리자가 아닌데) 지급완료된 줄도 아닐 때 */
+    const bodyOpen = open && !linkCode && !paidLocked, bodyNote = !open ? undefined : linkCode ? linkedEditMessage([linkCode]) : paidLocked ? paidEditMessage() : undefined;
     return (
       <tr key={l.id} className={l.payStatus === "paid" && !income ? "bg-[color-mix(in_srgb,var(--admin-success-soft)_35%,transparent)]" : ""}>
         <td className="td !text-left" title={bodyNote}>
@@ -231,6 +239,7 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
         {dirty && !msg && <span className="text-sm text-[var(--admin-warning)]">저장하지 않은 변경이 있습니다</span>}
         {!canStage && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("settlement.stage")}><i className="ri-lock-line" /> 확정·마감은 관리자가 합니다</span>}
         {!canPay && !closed && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("line.pay")}><i className="ri-lock-line" /> 지급완료 처리와 되돌리기, 지급완료된 줄의 수정·삭제는 관리자가 합니다</span>}
+        {open && linkLockCodes.length > 0 && <span className="text-xs text-[var(--admin-text-soft)]" title={linkedEditMessage(linkLockCodes)}><i className="ri-lock-line" /> 결의서에 올린 줄의 금액·거래처는 결의서를 지운 뒤 고칩니다</span>}
         {!closed && (open || canStage) && <span className="ml-auto" title={removeNote || undefined}><button type="button" className="btn-ghost" disabled={busy || !!removeNote} onClick={remove}><i className={removeNote ? "ri-lock-line" : "ri-delete-bin-line"} /> 정산 삭제</button></span>}
       </div>
       {booking && <p className={`rounded-xl px-3 py-2 text-sm ${booking.cancelled ? "bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]" : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"}`}><i className={booking.cancelled ? "ri-error-warning-line" : "ri-global-line"} /> 고객 사이트 예약 <Link href={`/cms/bookings/${booking.id}`} className="font-bold underline">{booking.id}</Link> {booking.cancelled ? "이 취소되었습니다. 환불·취소 수수료를 반영한 뒤 정산을 정리하세요." : "에서 만들어진 정산입니다. 예약의 결제 금액은 입금 내역에 자동으로 맞춰집니다."}</p>}
