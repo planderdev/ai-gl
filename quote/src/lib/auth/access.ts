@@ -39,9 +39,10 @@ export function roleSetup(): { admins: string[]; pending: boolean; notice?: stri
 /** 로그인한 사람과 역할. 세션 쿠키가 없는 요청(크롤러 키)은 관리자 지정 전에만 관리자로 통과하고, 지정 뒤에는 null(역할 없음)이다 */
 export async function currentActor(): Promise<Actor | null> {
   const s = await currentUser(), setup = roleSetup();
-  if (!s) return setup.pending ? { id: "", name: "관리자", role: "admin" } : null;
+  if (!s) return setup.pending ? { id: "", name: "관리자", role: "admin", pending: true } : null;
   const id = norm(s.name), who = { id, name: displayName(s.name) || "관리자" };
-  if (setup.pending || setup.admins.includes(id)) return { ...who, role: "admin" };
+  if (setup.pending) return { ...who, role: "admin", pending: true };
+  if (setup.admins.includes(id)) return { ...who, role: "admin" };
   return { ...who, role: "staff", ...(listed().includes(id) ? { note: NOT_APPLIED } : {}) };
 }
 

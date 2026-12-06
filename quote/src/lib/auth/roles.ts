@@ -15,13 +15,16 @@ const RULES: Record<Permission, { min: Role; what: string }> = {
   "voucher.pay": { min: "admin", what: "지출결의서 지급처리·지급취소는" },
   "line.pay": { min: "admin", what: "정산 줄을 지급완료로 바꾸거나 지급완료를 되돌리는 일은" }, // 지급 내역 · 정산 상세에서 줄을 직접 처리할 때(결의서에 묶인 줄은 voucher.pay)
   "settlement.stage": { min: "admin", what: "정산확정·정산마감(취소 포함)과 확정된 정산의 삭제는" },
-  "profit.view": { min: "admin", what: "수익 현황·수지계산서는" },
+  "profit.view": { min: "admin", what: "수익 현황·수지계산서와 정산 건별 총경비·수익은" }, // 정산 현황 · 상세 · 정산서 엑셀에서 총경비 · 수익 · 수익률을 가린다(지급 줄 하나하나는 담당자도 본다)
   "logs.view": { min: "admin", what: "로그인 이력은" },
-  "masters.write": { min: "admin", what: "거래처·부서·직원 등록·수정·삭제는" },
+  "masters.write": { min: "admin", what: "부서·직원의 등록·수정·삭제와 거래처의 수정·삭제는" }, // 거래처 등록(새로 만들기)은 담당자도 한다
 };
 
-/** 요청한 사람. name 은 기록에 남기는 이름, note 는 관리자로 적혀 있는데도 적용하지 못한 이유 */
-export interface Actor { id: string; name: string; role: Role; note?: string }
+/**
+ * 요청한 사람. id 는 로그인 아이디(소문자, 크롤러 키 요청은 빈 값), name 은 기록에 남기는 이름, note 는 관리자로 적혀 있는데도 적용하지 못한 이유.
+ * pending 은 ‘관리자 지정 전’(역할을 넣기 전처럼 모든 계정이 관리자로 동작)이라는 표시다 — 사람을 가려서 막는 규칙(본인이 올린 결의서 결재 금지)은 이때 적용하지 않는다.
+ */
+export interface Actor { id: string; name: string; role: Role; note?: string; pending?: boolean }
 
 export const can = (role: Role | null | undefined, perm: Permission) => !!role && RANK[role] >= RANK[RULES[perm].min];
 /** “…만 할 수 있습니다” 한 줄(버튼 설명에도 쓴다) */

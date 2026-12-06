@@ -1,15 +1,15 @@
 import InquiryBoard from "@/components/InquiryBoard";
 import PageHead from "@/components/PageHead";
 import { listInquiries } from "@/lib/inquiries/service";
-import { STATUSES, viewOf } from "@/lib/inquiries/parse";
+import { isOpenInquiry, OPEN_STATUS, STATUSES, viewOf } from "@/lib/inquiries/parse";
 import { oneOf } from "@/lib/period";
 import { todayKst } from "@/lib/crawler/airseoul";
 
 export const dynamic = "force-dynamic";
 
-/** 문의관리: 인스타·카카오 채널·직판·홈페이지로 들어온 문의를 한곳에서 본다. `?status=new` 처럼 주소로 상태 조건을 미리 줄 수 있다(머리줄 알림) */
+/** 문의관리: 인스타·카카오 채널·직판·홈페이지로 들어온 문의를 한곳에서 본다. `?status=new`(머리줄 알림) · `?status=open`(신규 + 상담중, 첫 화면 ‘오늘의 할 일’)처럼 주소로 상태 조건을 미리 줄 수 있다 */
 export default async function InquiriesPage({ searchParams }: PageProps<"/inquiries">) {
-  const status = oneOf((await searchParams).status, ["", ...STATUSES] as const, "");
+  const status = oneOf((await searchParams).status, ["", OPEN_STATUS, ...STATUSES] as const, "");
   const today = todayKst();
   const items = (await listInquiries()).map((q) => viewOf(q, today));
   const month = today.slice(0, 7);
@@ -23,7 +23,7 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/inquir
         stats={[
           { label: "전체 문의", value: items.length.toLocaleString() },
           { label: "이번 달 접수", value: items.filter((q) => q.receivedDate.startsWith(month)).length.toLocaleString() },
-          { label: "신규 · 상담중", value: items.filter((q) => q.status === "new" || q.status === "in_progress").length.toLocaleString() },
+          { label: "신규 · 상담중", value: items.filter(isOpenInquiry).length.toLocaleString() },
           { label: "출발 확정", value: confirmed.toLocaleString() },
           { label: "확정률", value: items.length ? `${((confirmed / items.length) * 100).toFixed(1)}%` : "-" },
         ]}

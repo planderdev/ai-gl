@@ -5,6 +5,7 @@
 import { VIP_ANNOUNCED_BENEFITS } from "@/lib/sgl-vip/config";
 import type { Permission } from "@/lib/auth/roles";
 import { AIRLINES } from "@/lib/format";
+import { ACCOUNTS, ACCOUNTS_SETTING, ACCOUNT_MAX, SETTLEMENT_ACCOUNT_SETTING } from "@/lib/expenses/labels";
 
 export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password";
 export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; help?: string; full?: boolean; readonly?: boolean }
@@ -30,6 +31,8 @@ export interface CollectionDef {
   exportable?: boolean;  // 목록에 엑셀 다운로드 표시
   legacySingle?: boolean; // perRecord 로 바꾸기 전 단일 파일(Blob)에 남은 항목도 함께 읽는다
   writePerm?: Permission; // 관리자 화면·API 에서 등록·수정·삭제에 필요한 권한(조회는 누구나)
+  createOpen?: boolean;  // writePerm 이 있어도 등록(새로 만들기)은 누구나 한다 — 수정·삭제만 권한을 본다(거래처)
+  uniqueField?: string;  // 등록할 때 이 칸의 값이 같은 항목이 이미 있으면 거절한다(이름으로 이어지는 거래처)
 }
 
 const status = (opts: [string, string][]): FieldDef => ({ name: "status", label: "상태", type: "select", options: opts });
@@ -86,7 +89,7 @@ export const COLLECTIONS: CollectionDef[] = [
   },
   {
     id: "bookings", label: "예약 목록", singular: "예약", titleField: "customer_name", searchFields: ["id", "customer_name", "customer_phone", "product_title"], statusField: "status", statusOptions: BOOKING_STATUS,
-    desc: "고객 사이트(/sgl)에서 접수된 예약과 관리자가 직접 등록한 예약입니다. 무통장 입금을 확인하면 결제 상태를 '결제완료'로, 골프장·숙소 예약(항공 포함 상품은 항공까지)이 끝나면 상태를 '예약확정'으로 바꾸세요. 고객의 예약 조회 화면에 바로 반영됩니다.",
+    desc: "고객 사이트(/sgl)에서 접수된 예약과 관리자가 직접 등록한 예약입니다. 무통장 입금을 확인하면 결제 상태를 '결제완료'로, 골프장·숙소 예약(항공 포함 상품은 항공까지)이 끝나면 상태를 '예약확정'으로 바꾸세요. 고객의 예약 조회 화면에 바로 반영됩니다. '예약확정'으로 저장하면 예약자가 고객 목록에 자동으로 들어갑니다(연락처가 있는 예약만, 같은 연락처의 고객이 있으면 예약 수·누적 결제·최근 예약만 맞춥니다).",
     columns: [{ key: "id", label: "예약번호", width: "150px" }, { key: "customer_name", label: "고객" }, { key: "product_title", label: "상품" }, { key: "date", label: "출발일", type: "date" }, { key: "people", label: "인원", type: "number" }, { key: "total_price", label: "금액", type: "money" }, { key: "payment_method", label: "결제 수단" }, { key: "payment_status", label: "결제", type: "status" }, { key: "status", label: "상태", type: "status" }, { key: "created_at", label: "접수", type: "date" }],
     defaults: { status: "pending", payment_method: "card", payment_status: "pending", people: 1, refund_status: "none", status_logs: [] }, sortBy: { key: "created_at", dir: "desc" }, source: "admin/data/bookings.json",
     perRecord: true, legacySingle: true, exportable: true,
@@ -113,6 +116,7 @@ export const COLLECTIONS: CollectionDef[] = [
   },
   {
     id: "customers", label: "고객 목록", singular: "고객", titleField: "name", searchFields: ["name", "phone", "email", "region"], statusField: "status", statusOptions: [["active", "활성"], ["inactive", "휴면"], ["lead", "리드"]],
+    desc: "고객의 연락처·등급·수신 동의·메모를 관리합니다. 예약을 '예약확정'으로 저장하면 그 예약자가 자동으로 들어오고(연락처 기준), 이미 있는 고객은 예약 수·누적 결제·최근 예약만 맞춥니다. 지난 예약을 한꺼번에 넣으려면 고객 분석의 '예약에서 고객 불러오기'를 누르세요.",
     columns: [{ key: "name", label: "고객" }, { key: "grade", label: "등급" }, { key: "segment", label: "세그먼트" }, { key: "region", label: "지역" }, { key: "booking_count", label: "예약 수", type: "number" }, { key: "total_amount", label: "누적 결제", type: "money" }, { key: "last_booking_date", label: "최근 예약", type: "date" }, { key: "marketing", label: "마케팅", type: "boolean" }, { key: "status", label: "상태", type: "status" }],
     defaults: { status: "active", grade: "normal", segment: "new", marketing: false, booking_count: 0, cancel_count: 0, total_amount: 0, avg_amount: 0, tags: [], preferred_destinations: [], recent_bookings: [] }, sortBy: { key: "last_booking_date", dir: "desc" }, source: "admin/data/customers.json",
     sections: [
@@ -188,7 +192,7 @@ export const PARTNER_KINDS: [string, string][] = [["hotel", "호텔"], ["golf", 
 const USE: [string, string][] = [["active", "사용"], ["inactive", "미사용"]];
 COLLECTIONS.push(
   {
-    id: "partners", writePerm: "masters.write", label: "거래처", singular: "거래처", titleField: "name", searchFields: ["name", "code", "biz_no", "manager", "phone", "region"], statusField: "status", statusOptions: [["active", "거래중"], ["inactive", "거래중지"]],
+    id: "partners", writePerm: "masters.write", createOpen: true, uniqueField: "name", label: "거래처", singular: "거래처", titleField: "name", searchFields: ["name", "code", "biz_no", "manager", "phone", "region"], statusField: "status", statusOptions: [["active", "거래중"], ["inactive", "거래중지"]],
     desc: "돈을 주고받는 곳(호텔·골프장·랜드사·차량·항공 등)을 적어 둡니다. 거래처명을 정산의 지출거래처와 같게 적으면 거래처별 지급 현황에 연락처·지급 계좌가 함께 나오고, 지출결의서를 만들 때 지급 계좌가 자동으로 들어갑니다.",
     exportable: true,
     columns: [{ key: "name", label: "거래처명" }, { key: "kind", label: "유형" }, { key: "region", label: "지역" }, { key: "manager", label: "담당자" }, { key: "phone", label: "전화" }, { key: "pay_terms", label: "결제 조건" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],
@@ -290,7 +294,7 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "운영 연락처", fields: [t("admin_email", "관리자 이메일"), t("contact_phone", "대표 연락처"), t("contact_kakao", "카카오 채널"), ta("booking_notice", "예약 안내 문구")] },
     { title: "푸터 정보", fields: [t("footer_company", "회사명"), t("footer_ceo", "대표자명"), t("footer_business_number", "사업자번호"), t("footer_address", "주소", { full: true })] },
     { title: "기본 SEO", fields: [t("seo_title", "기본 SEO 제목", { full: true }), ta("seo_description", "기본 SEO 설명"), t("seo_keywords", "기본 SEO 키워드", { full: true })] },
-    { title: "운영 상태", fields: [sel("site_status", "사이트 상태", [["open", "정상 운영"], ["maintenance", "점검중"], ["private", "비공개"]])] },
+    { title: "운영 상태", fields: [sel("site_status", "사이트 상태", [["open", "정상 운영"], ["maintenance", "점검중"], ["private", "비공개"]]), n("login_log_keep_days", "로그인 이력 보관 일수", { help: "비우면 365일입니다. 30~1825일(5년) 사이로 적고, 범위를 벗어난 값은 365일로 봅니다. 이보다 오래된 로그인 이력은 다음 로그인 때 지워집니다." })] },
   ] },
   { id: "payment", label: "결제 설정", sections: [
     { title: "결제 수단 사용 여부", fields: [b("payment_card_enabled", "카드결제"), b("payment_bank_enabled", "무통장입금"), b("payment_onsite_enabled", "현장결제"), b("payment_partial_enabled", "부분결제")] },
@@ -298,8 +302,15 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "예약금 정책", fields: [sel("deposit_policy_type", "예약금 정책", [["fixed", "고정 금액"], ["percent", "비율"], ["none", "사용 안함"]]), n("deposit_amount", "예약금 금액"), n("deposit_percent", "예약금 비율(%)"), sel("deposit_unit", "고정 예약금 기준", [["per_person", "1인당"], ["per_booking", "예약 1건당"]]), n("sgl_balance_due_days", "잔금 기한(출발 며칠 전)", { help: "비우면 30일" }), n("sgl_bank_deadline_hours", "무통장 입금 기한(시간)", { help: "비우면 24시간" }), ta("payment_notice", "결제 안내 문구", { help: "고객 사이트(/sgl)는 '부분결제'를 켜야 예약금만 먼저 결제할 수 있습니다. 끄면 전액 결제만 받습니다. 카드결제는 서버에 토스페이먼츠 키(TOSS_CLIENT_KEY, TOSS_SECRET_KEY)가 있어야 열립니다." })] },
   ] },
   { id: "cancellation", label: "취소/환불 설정", sections: [
-    { title: "기본 취소 정책", fields: [sel("cancel_policy_type", "취소 정책 유형", [["flexible", "유연"], ["standard", "일반"], ["strict", "엄격"], ["non_refundable", "환불불가"]]), n("cancel_free_days", "무료 취소 가능 일수"), n("cancel_fee_percent", "기본 취소 수수료율(%)"), ta("refund_notice", "환불 기본 안내 문구")] },
+    { title: "기본 취소 정책", fields: [sel("cancel_policy_type", "취소 정책 유형", [["flexible", "유연"], ["standard", "일반"], ["strict", "엄격"], ["non_refundable", "환불불가"]]), n("cancel_free_days", "무료 취소 가능 일수"), n("cancel_fee_percent", "기본 취소 수수료율(%)"), ta("cancel_fee_table", "취소 수수료 표", { help: "회사 약관의 취소 수수료 표를 한 줄에 하나씩 ‘출발 며칠 전까지:수수료율(%)’ 로 옮겨 적습니다. 예) 첫 줄 30:0, 다음 줄 15:10 이면 출발 30일 전까지 취소는 수수료 0%, 그 뒤부터 15일 전까지는 10% 입니다. 출발 당일까지는 0 으로 적습니다(0:수수료율). 숫자는 약관에 있는 그대로 넣어 주세요. 수수료 = 판매금액 × 수수료율이고, 표에 없는 구간(마지막 줄보다 늦은 취소, 출발 뒤 취소)은 계산하지 않습니다. 표를 넣으면 환불 현황의 계산과 고객 사이트 · 예약 문서의 취소 안내가 이 표를 따릅니다. 비워 두면 위의 ‘무료 취소 가능 일수’와 ‘기본 취소 수수료율’을 그대로 씁니다." }), ta("refund_notice", "환불 기본 안내 문구")] },
     { title: "예외 규정", fields: [ta("noshow_policy", "노쇼 규정"), ta("weather_policy", "우천 / 기상 규정"), ta("cancellation_extra_notice", "추가 안내 문구")] },
+  ] },
+  // 회계 › 지출결의서의 사용계정. 읽는 곳은 `expenses/service.ts` 의 `loadAccounts`(목록 정리는 `expenses/labels.ts` 의 `accountList` · `settlementAccount`)
+  { id: "accounting", label: "회계 설정", sections: [
+    { title: "지출결의서 사용계정", fields: [
+      list(ACCOUNTS_SETTING, "계정과목 목록", `회사가 쓰는 계정과목 표를 한 줄에 하나씩 적습니다(한 줄 ${ACCOUNT_MAX}자까지). 코드를 함께 쓰면 ‘코드 이름’처럼 한 줄에 적으세요 — 그 한 줄이 그대로 계정과목 하나입니다. 지출결의서의 사용계정은 이 목록에서만 고릅니다. 비워 두면 기본 ${ACCOUNTS.length}개(${ACCOUNTS.join(" · ")})를 씁니다. 목록에서 뺀 계정으로 이미 저장된 결의서는 그대로 남습니다.`),
+      t(SETTLEMENT_ACCOUNT_SETTING, "정산 지급 결의서의 계정", { full: true, help: "지급 내역에서 ‘결의서 만들기’로 만드는 결의서에 넣을 계정입니다. 위 목록에 있는 줄을 그대로 적으세요. 비우거나 목록에 없는 값이면 목록의 ‘행사경비’, 그것도 없으면 목록의 첫 줄을 씁니다." }),
+    ] },
   ] },
   { id: "sgl", label: "고객 사이트", sections: [
     { title: "공개 상태", fields: [b("sgl_site_open", "고객 사이트(/sgl) 공개", { full: true, help: "꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 결제 설정의 입금 계좌와 상품·사진을 확인한 뒤 켜세요." })] },

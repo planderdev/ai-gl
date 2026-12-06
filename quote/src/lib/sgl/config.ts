@@ -3,6 +3,7 @@
  * 고객에게 내려가는 데이터 타입(Public*)에는 원가·마진을 담지 않는다.
  */
 import type { SaleType } from "@/types";
+import { cancelFeeLines, type CancelRule } from "./cancel";
 
 /** 관리자 설정이 비어 있을 때 쓰는 SGL 기본 정보(VIP 랜딩 푸터와 같은 값) */
 export const SGL_DEFAULTS = {
@@ -125,7 +126,8 @@ export interface SglConfig {
   bankDeadlineHours: number;
   bank: { name: string; holder: string; account: string };
   notice: { booking: string; payment: string; refund: string; noshow: string; weather: string; extra: string };
-  cancel: { freeDays: number; feePercent: number };
+  /** 취소 수수료: 설정의 ‘취소 수수료 표’(tiers)가 있으면 그 표, 없으면 무료 취소 일수 · 수수료율 */
+  cancel: CancelRule;
   tossClientKey: string | null;
 }
 
@@ -136,10 +138,12 @@ export function depositOf(total: number, people: number, cfg: Pick<SglConfig, "d
   return raw > 0 && raw < total ? raw : null;
 }
 
-/** 취소·환불 안내 줄(고객 사이트의 상품·예약 화면과 관리자의 예약 문서가 같은 문구를 쓴다). 설정에 없는 줄은 빠진다 */
+/**
+ * 취소·환불 안내 줄(고객 사이트의 상품·예약 화면과 관리자의 예약 문서가 같은 문구를 쓴다). 설정에 없는 줄은 빠진다.
+ * 수수료 문장은 `cancelFeeLines` 가 만든다: 취소 수수료 표를 넣지 않았으면 기존 두 문장 그대로, 넣었으면 표의 구간마다 한 문장.
+ */
 export const cancelPolicy = (cfg: Pick<SglConfig, "cancel" | "notice">): string[] => [
-  cfg.cancel.freeDays > 0 ? `출발 ${cfg.cancel.freeDays}일 전까지는 수수료 없이 취소할 수 있습니다.` : "",
-  cfg.cancel.feePercent > 0 ? `그 이후 취소는 결제 금액의 ${cfg.cancel.feePercent}%가 수수료로 부과됩니다.` : "",
+  ...cancelFeeLines(cfg.cancel),
   cfg.notice.refund, cfg.notice.noshow, cfg.notice.weather, cfg.notice.extra,
 ].filter(Boolean);
 

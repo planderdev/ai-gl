@@ -48,10 +48,14 @@ const MAX_DAYS = 31; // 날짜가 잘못 들어간 예약이 수백 줄짜리 �
 const on = (v: unknown) => v === true || v === 1 || v === "1" || v === "true";
 const filled = (v: unknown) => (typeof v === "number" ? Number.isFinite(v) : typeof v === "string" && v.trim() !== "");
 
-/** 주소의 값(예약번호 · 정산 id)으로 행사 한 건을 찾는다. 정산 상세에서는 정산 id 로 연다 */
+/**
+ * 주소의 값(예약번호 · 정산 id · 정산번호)으로 행사 한 건을 찾는다. 정산 상세에서는 정산 id 로 열고,
+ * 정산번호(S-YYMMDD-NN)는 화면에 보이는 번호라 손으로 적어 열 때 쓴다(대소문자 · 앞뒤 빈칸은 가리지 않는다).
+ */
 export const findTrip = cache(async (key: string): Promise<Trip | null> => {
   const trips = await listTrips();
-  return trips.find((t) => t.key === key) ?? trips.find((t) => t.settlementId === key) ?? null;
+  const code = key.trim().toUpperCase();
+  return trips.find((t) => t.key === key) ?? trips.find((t) => t.settlementId === key) ?? (code ? trips.find((t) => t.settlementCode?.toUpperCase() === code) : undefined) ?? null;
 });
 
 export async function tripDocument(key: string, opt: { today: string; memo?: boolean }): Promise<TripDoc | null> {

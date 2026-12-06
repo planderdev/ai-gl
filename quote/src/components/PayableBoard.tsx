@@ -22,10 +22,10 @@ const NO_SUPPLIER = "(거래처 미지정)";
 const PAGE = 200;
 const CLOSED_NOTE = "마감된 정산의 줄은 바꿀 수 없습니다.";
 
-export default function PayableBoard({ items, today, voucherOf = {}, canPay }: { items: Settlement[]; today: string; voucherOf?: Record<string, string>; canPay: boolean }) {
+export default function PayableBoard({ items, today, voucherOf = {}, canPay, initialStatus = "open" }: { items: Settlement[]; today: string; voucherOf?: Record<string, string>; canPay: boolean; /** 처음 열 때의 지급 상태 조건(주소의 `?status=`) */ initialStatus?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [f, setF] = useState<Filters>({ ...NONE, status: "open" });
+  const [f, setF] = useState<Filters>({ ...NONE, status: initialStatus });
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [date, setDate] = useState(today);
   const [busy, setBusy] = useState(false);

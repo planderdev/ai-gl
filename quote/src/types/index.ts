@@ -309,7 +309,10 @@ export interface Inquiry {
   revisit?: boolean; // 재방문 고객
   memo: string; // 비고(상담 경과)
   message?: string; // 고객이 폼에 직접 적은 문의 내용
-  source: "sheet" | "manual" | "sgl-web" | "api";
+  /** 어디서 들어왔는가: sheet 엑셀 · manual 직접 등록 · sgl-web 고객 사이트 상담 폼 · api 외부 연동(x-api-key) · form 문의폼 자동 접수(/api/hooks/inquiries) */
+  source: "sheet" | "manual" | "sgl-web" | "api" | "form";
+  /** 문의폼 서비스가 준 접수 번호(같은 접수를 두 번 받지 않으려고 적어 둔다). form 으로 들어온 문의에만 있다 */
+  externalId?: string;
   sheetRow?: number; // 엑셀에서 가져온 줄 번호(같은 날 접수된 문의의 순서 유지용)
   createdAt: string;
   updatedAt: string;
@@ -404,6 +407,8 @@ export interface ExpenseVoucher {
   settlementCodes?: string[]; // 묶인 정산번호(표시용)
   writer: string; // 작성자
   submittedAt?: string;
+  submittedBy?: string; // 결재상신한 사람(표시 이름)
+  submittedById?: string; // 결재상신한 계정(로그인 아이디). 본인이 올린 결의서를 본인이 결재완료하지 못하게 하는 데 쓴다
   approver?: string; // 결재자
   approvedAt?: string;
   memo?: string;
@@ -426,14 +431,25 @@ export interface BankDeposit {
   updatedAt: string;
 }
 
-/** 라운딩 한 건(예약 × 날짜 × 골프장)에 담당자가 적어 두는 티오프·메모 */
+/**
+ * 라운딩 · 숙박 한 줄의 수배 상태: 미수배(none) → 수배 요청(requested) → 수배 확정(confirmed). 어느 단계로든 되돌릴 수 있다.
+ * 골프장 · 호텔에 예약을 넣었는가를 적는 값이고, 예약 상태(결제대기 · 예약확정)와는 다르다.
+ */
+export type ArrangeStatus = "none" | "requested" | "confirmed";
+
+/** 라운딩 한 건(예약 × 날짜 × 골프장)에 담당자가 적어 두는 티오프·메모·수배 상태 */
 export interface RoundNote {
   id: string; // `${tripKey}|${date}|${courseId}`
   teeOff?: string; // 08:12
   memo?: string;
-  updatedBy?: string;
+  arrangeStatus?: ArrangeStatus; // 없으면 미수배(none) — 미수배는 저장하지 않는다
+  arrangeDate?: string; // 수배 상태를 바꾼 날(한국시간 YYYY-MM-DD)
+  updatedBy?: string; // 티오프·메모를 마지막으로 고친 사람(수배 상태만 바꾼 저장은 적지 않는다)
   updatedAt: string;
 }
+
+/** 숙박 한 건(예약 × 체크인 × 호텔)에 담당자가 적어 두는 메모(호텔 예약번호 · 객실 타입 등)·수배 상태 */
+export type StayNote = Omit<RoundNote, "teeOff">; // id = `${tripKey}|${체크인}|${hotelId}`
 
 /** 로그인 기록 한 줄 */
 export interface LoginLog {

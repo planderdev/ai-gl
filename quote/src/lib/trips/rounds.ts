@@ -1,13 +1,14 @@
-import type { Product, QuoteContext, RoundNote } from "@/types";
+import type { ArrangeStatus, Product, QuoteContext, RoundNote, StayNote } from "@/types";
 import { computeRow } from "@/lib/pricing/engine";
 import { buildContext, products } from "@/lib/products/service";
-import { collection, nowIso } from "@/lib/store/collection";
+import { collection, nowIso, type Collection } from "@/lib/store/collection";
+import { arrangeOf } from "./labels";
 import type { Trip } from "./service";
 
 /**
  * 라운딩·숙박 현황 — 예약의 출발일을 원가표 일정에 대입해 날짜별 골프장·호텔을 뽑는다(읽기만).
  * 원가표와 이어지지 않은 예약은 일정을 알 수 없어 빠진다(unlinked 로 건수만 알려 준다).
- * 티오프 시간·메모는 담당자가 적는 값이라 따로 저장한다(컬렉션 `round-notes`).
+ * 티오프 시간·메모·수배 상태는 담당자가 적는 값이라 따로 저장한다(라운딩은 컬렉션 `round-notes`, 숙박은 `stay-notes` — id 는 그 줄의 id).
  */
 export type TripLite = Pick<Trip, "key" | "code" | "href" | "customerName" | "people" | "productName" | "departDate" | "returnDate" | "status" | "requestNote">;
 export interface RoundRow { id: string; date: string; courseId: string; courseName: string; holes: number; style: string; trip: TripLite }
@@ -50,11 +51,29 @@ export async function arrangementsOf(trips: Trip[]): Promise<{ rounds: RoundRow[
 }
 
 const notes = () => collection<RoundNote>("round-notes");
+const stayNotes = () => collection<StayNote>("stay-notes");
 export const listRoundNotes = () => notes().list();
-/** 티오프·메모 저장. 둘 다 비우면 기록을 지운다 */
-export async function saveRoundNote(id: string, patch: { teeOff?: string; memo?: string }, user: string): Promise<RoundNote | null> {
-  const cur = await notes().get(id);
+export const listStayNotes = () => stayNotes().list();
+
+export interface NotePatch { teeOff?: string; memo?: string; arrangeStatus?: ArrangeStatus }
+/**
+ * 라운딩 · 숙박 한 줄의 기록 저장(보낸 칸만 바꾼다).
+ * - 티오프·메모가 비고 수배 상태가 미수배일 때만 기록을 지운다. 수배 상태를 적기 전에 저장된 기록은 미수배로 읽는다.
+ * - 수배 상태가 바뀌면 바꾼 날(today, 한국시간)을 함께 적는다. 누가 바꿨는지는 적지 않는다 — `updatedBy` 는 티오프·메모를 고친 저장에만 남긴다.
+ * - 바뀐 칸이 없으면 다시 쓰지 않는다.
+ */
+async function saveNote(col: Collection<RoundNote>, id: string, patch: NotePatch, user: string, today: string): Promise<RoundNote | null> {
+  const cur = await col.get(id);
   const teeOff = patch.teeOff ?? cur?.teeOff ?? "", memo = (patch.memo ?? cur?.memo ?? "").trim();
-  if (!teeOff && !memo) { if (cur) await notes().remove(id); return null; }
-  return notes().upsert({ id, ...(teeOff ? { teeOff } : {}), ...(memo ? { memo } : {}), ...(user ? { updatedBy: user } : {}), updatedAt: nowIso() });
+  const was = arrangeOf(cur), status = patch.arrangeStatus ?? was;
+  if (!teeOff && !memo && status === "none") { if (cur) await col.remove(id); return null; }
+  const textChanged = teeOff !== (cur?.teeOff ?? "") || memo !== (cur?.memo ?? "");
+  if (cur && !textChanged && status === was) return cur;
+  const arrangeDate = status === was ? (cur?.arrangeDate ?? "") : today;
+  const by = textChanged ? user : (cur?.updatedBy ?? "");
+  return col.upsert({ id, ...(teeOff ? { teeOff } : {}), ...(memo ? { memo } : {}), ...(status !== "none" ? { arrangeStatus: status, ...(arrangeDate ? { arrangeDate } : {}) } : {}), ...(by ? { updatedBy: by } : {}), updatedAt: nowIso() });
 }
+/** 라운딩 한 건의 티오프·메모·수배 상태 */
+export const saveRoundNote = (id: string, patch: NotePatch, user: string, today: string): Promise<RoundNote | null> => saveNote(notes(), id, patch, user, today);
+/** 숙박 한 건의 메모·수배 상태(티오프는 없다) */
+export const saveStayNote = (id: string, patch: Omit<NotePatch, "teeOff">, user: string, today: string): Promise<StayNote | null> => saveNote(stayNotes(), id, { memo: patch.memo, arrangeStatus: patch.arrangeStatus }, user, today);

@@ -1,9 +1,10 @@
-import type { Settlement } from "@/types";
+import type { ArrangeStatus, Settlement } from "@/types";
 import { collectionById, optionLabel } from "@/lib/cms/schema";
 import { getItem } from "@/lib/cms/service";
 import { getSettlement } from "@/lib/settlements/service";
 import { totalsOf, type SettlementTotals } from "@/lib/settlements/calc";
-import { arrangementsOf, listRoundNotes, type RoundRow, type StayRow } from "./rounds";
+import { arrangeOf } from "./labels";
+import { arrangementsOf, listRoundNotes, listStayNotes, type RoundRow, type StayRow } from "./rounds";
 import type { Trip } from "./service";
 
 /**
@@ -21,8 +22,9 @@ export interface BookingView {
 export interface TripArrange {
   /** 일정을 못 뽑은 이유: 취소 · 출발일 없음 · 원가표와 이어지지 않음 */
   reason: "" | "cancelled" | "nodate" | "unlinked";
-  rounds: (RoundRow & { teeOff: string; memo: string })[];
-  stays: StayRow[];
+  /** arrange · arrangeDate: 라운딩·숙박 현황에서 적은 수배 상태와 바꾼 날(여기서는 보기만 한다) */
+  rounds: (RoundRow & { teeOff: string; memo: string; arrange: ArrangeStatus; arrangeDate: string })[];
+  stays: (StayRow & { memo: string; arrange: ArrangeStatus; arrangeDate: string })[];
 }
 export interface TripDetail { trip: Trip; booking: BookingView | null; settlement: Settlement | null; totals: SettlementTotals | null; arrange: TripArrange | null }
 
@@ -35,7 +37,7 @@ export async function tripDetail(trip: Trip, opts: { arrange?: boolean } = {}): 
   const [raw, settlement, arr] = await Promise.all([
     trip.bookingId ? getItem(c, trip.bookingId).catch(() => null) : null,
     trip.settlementId ? getSettlement(trip.settlementId).catch(() => null) : null,
-    opts.arrange ? Promise.all([arrangementsOf([trip]), listRoundNotes().catch(() => [])]) : null,
+    opts.arrange ? Promise.all([arrangementsOf([trip]), listRoundNotes().catch(() => []), listStayNotes().catch(() => [])]) : null,
   ]);
   const label = (key: string) => (raw && s(raw[key]) ? optionLabel(c, key, raw[key]) : "");
   const booking: BookingView | null = raw ? {
@@ -47,12 +49,12 @@ export async function tripDetail(trip: Trip, opts: { arrange?: boolean } = {}): 
   } : null;
   let arrange: TripArrange | null = null;
   if (arr) {
-    const [a, notes] = arr;
-    const noteOf = new Map(notes.map((x) => [x.id, x]));
+    const [a, notes, stayNotes] = arr;
+    const noteOf = new Map(notes.map((x) => [x.id, x])), stayNoteOf = new Map(stayNotes.map((x) => [x.id, x]));
     arrange = {
       reason: trip.status === "cancelled" ? "cancelled" : !trip.departDate ? "nodate" : a.unlinked ? "unlinked" : "",
-      rounds: a.rounds.map((r) => ({ ...r, teeOff: noteOf.get(r.id)?.teeOff ?? "", memo: noteOf.get(r.id)?.memo ?? "" })),
-      stays: a.stays,
+      rounds: a.rounds.map((r) => { const x = noteOf.get(r.id); return { ...r, teeOff: x?.teeOff ?? "", memo: x?.memo ?? "", arrange: arrangeOf(x), arrangeDate: x?.arrangeDate ?? "" }; }),
+      stays: a.stays.map((r) => { const x = stayNoteOf.get(r.id); return { ...r, memo: x?.memo ?? "", arrange: arrangeOf(x), arrangeDate: x?.arrangeDate ?? "" }; }),
     };
   }
   return { trip, booking, settlement, totals: settlement ? totalsOf(settlement) : null, arrange };

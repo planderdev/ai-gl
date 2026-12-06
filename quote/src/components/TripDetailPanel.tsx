@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { SettlementCategory } from "@/types";
+import type { ArrangeStatus, SettlementCategory } from "@/types";
 import RevealPanel from "@/components/RevealPanel";
 import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, RECEIPT_METHOD_LABEL, STAGE_LABEL, TIMING_LABEL, lineKrw, stageOf } from "@/lib/settlements/calc";
 import type { TripDetail } from "@/lib/trips/detail";
-import { DETAIL_TABS, DETAIL_TAB_LABEL, REFUND_LABEL, docHref, type DetailTab } from "@/lib/trips/labels";
+import { ARRANGE_CHIP, ARRANGE_LABEL, DETAIL_TABS, DETAIL_TAB_LABEL, REFUND_LABEL, arrangeDayLabel, docHref, type DetailTab } from "@/lib/trips/labels";
 import { TRIP_STATUS_CHIP, TRIP_STATUS_LABEL } from "@/lib/trips/service";
 import { dayLabel, hrefOf } from "@/lib/period";
 import { jpy, krw } from "@/lib/format";
@@ -16,6 +16,8 @@ import { jpy, krw } from "@/lib/format";
 const PAY_CHIP = { unpaid: "admin-chip admin-chip--gray", requested: "admin-chip admin-chip--warning", paid: "admin-chip admin-chip--success" } as const;
 const STAGE_CHIP = { open: "admin-chip admin-chip--gray", confirmed: "admin-chip", closed: "admin-chip admin-chip--success" } as const;
 const won = (v: number) => `${krw(v)}원`;
+/** 수배 상태(보기 전용): 상태 배지와 바꾼 날 */
+const Arrange = ({ status, day }: { status: ArrangeStatus; day: string }) => { const d = arrangeDayLabel(status, day); return <><span className={ARRANGE_CHIP[status]}>{ARRANGE_LABEL[status]}</span>{d && <span className="mt-0.5 block pl-2.5 text-xs tabular-nums text-[var(--admin-text-soft)]">{d}</span>}</>; };
 
 function Item({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return <div className={wide ? "col-span-2 md:col-span-4" : ""}><dt className="text-xs font-bold text-[var(--admin-text-muted)]">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-[var(--admin-text-strong)]">{children}</dd></div>;
@@ -133,7 +135,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
         {tab === "costs" && (!st || !totals ? <Empty>아직 정산이 없어 지급 항목이 없습니다. <Link href="/settlements" className="font-bold text-[var(--admin-primary)] hover:underline">정산 현황</Link>에서 정산을 등록하면 원가표의 그 출발일 원가가 지급 항목으로 들어옵니다.</Empty> : !lines.length ? <Empty>이 정산에 지급 항목이 없습니다. {settleLink} 에서 넣습니다.</Empty> : (
           <div className="space-y-3">
             <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-[var(--admin-text-muted)]">
-              <span>총경비 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.cost)}</b></span>
+              {showProfit && <span>총경비 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.cost)}</b></span>}
               <span>지급완료 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.paid)}</b></span>
               <span>미지급 <b className={`tabular-nums ${totals.unpaid > 0 ? "text-[var(--admin-danger)]" : "text-[var(--admin-text-strong)]"}`}>{krw(totals.unpaid)}</b>{totals.unpaidJpy > 0 && <span className="ml-1 text-xs">({jpy(totals.unpaidJpy)})</span>}</span>
               {totals.income > 0 && <span>기타수익 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.income)}</b></span>}
@@ -162,7 +164,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr className="bg-[var(--admin-surface-muted)] font-bold"><td colSpan={6} className="px-3.5 py-3 text-sm">{pick ? `${CATEGORY_LABEL[pick]} 합계` : <>총경비 <span className="font-normal text-[var(--admin-text-soft)]">(기타수익 제외)</span></>}</td><td className="num px-3.5">{krw(pick ? totals.byCategory[pick] : totals.cost)}</td><td colSpan={3} className="px-3.5 text-sm font-medium text-[var(--admin-text-muted)]">{pick ? "" : `지급 ${totals.paidLines}/${totals.payLines}줄 완료`}</td></tr></tfoot>
+                {showProfit && <tfoot><tr className="bg-[var(--admin-surface-muted)] font-bold"><td colSpan={6} className="px-3.5 py-3 text-sm">{pick ? `${CATEGORY_LABEL[pick]} 합계` : <>총경비 <span className="font-normal text-[var(--admin-text-soft)]">(기타수익 제외)</span></>}</td><td className="num px-3.5">{krw(pick ? totals.byCategory[pick] : totals.cost)}</td><td colSpan={3} className="px-3.5 text-sm font-medium text-[var(--admin-text-muted)]">{pick ? "" : `지급 ${totals.paidLines}/${totals.payLines}줄 완료`}</td></tr></tfoot>}
               </table>
             </div>
             <Note>지급 항목 수정 · 지급 처리는 {settleLink} 과 회계 › 지급 내역에서 합니다.</Note>
@@ -175,10 +177,10 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
               <h3 className="mb-2 text-sm font-bold text-[var(--admin-text-strong)]">라운딩 <span className="font-medium text-[var(--admin-text-muted)]">{arrange.rounds.length}회</span></h3>
               <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
                 <table className="admin-table">
-                  <thead><tr><th>라운딩일</th><th>골프장</th><th>홀 · 방식</th><th>티오프</th><th>메모</th></tr></thead>
+                  <thead><tr><th>라운딩일</th><th>골프장</th><th>홀 · 방식</th><th>티오프</th><th>수배 상태</th><th>메모</th></tr></thead>
                   <tbody>
-                    {arrange.rounds.map((r) => <tr key={r.id}><td className="whitespace-nowrap tabular-nums font-bold text-[var(--admin-text-strong)]">{dayLabel(r.date)}</td><td className="font-semibold text-[var(--admin-text-strong)]">{r.courseName}</td><td className="whitespace-nowrap text-[var(--admin-text-muted)]">{r.holes}H{r.style ? ` · ${r.style}` : ""}</td><td className="whitespace-nowrap tabular-nums">{r.teeOff || <span className="text-[var(--admin-text-soft)]">미정</span>}</td><td className="text-[var(--admin-text-muted)]">{r.memo}</td></tr>)}
-                    {!arrange.rounds.length && <tr><td colSpan={5} className="py-6 text-center text-[var(--admin-text-muted)]">라운딩이 없습니다</td></tr>}
+                    {arrange.rounds.map((r) => <tr key={r.id}><td className="whitespace-nowrap tabular-nums font-bold text-[var(--admin-text-strong)]">{dayLabel(r.date)}</td><td className="font-semibold text-[var(--admin-text-strong)]">{r.courseName}</td><td className="whitespace-nowrap text-[var(--admin-text-muted)]">{r.holes}H{r.style ? ` · ${r.style}` : ""}</td><td className="whitespace-nowrap tabular-nums">{r.teeOff || <span className="text-[var(--admin-text-soft)]">미정</span>}</td><td className="whitespace-nowrap"><Arrange status={r.arrange} day={r.arrangeDate} /></td><td className="text-[var(--admin-text-muted)]">{r.memo}</td></tr>)}
+                    {!arrange.rounds.length && <tr><td colSpan={6} className="py-6 text-center text-[var(--admin-text-muted)]">라운딩이 없습니다</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -187,15 +189,15 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
               <h3 className="mb-2 text-sm font-bold text-[var(--admin-text-strong)]">숙박 <span className="font-medium text-[var(--admin-text-muted)]">{arrange.stays.length}건</span></h3>
               <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
                 <table className="admin-table">
-                  <thead><tr><th>체크인</th><th>체크아웃</th><th className="num">박</th><th>호텔</th></tr></thead>
+                  <thead><tr><th>체크인</th><th>체크아웃</th><th className="num">박</th><th>호텔</th><th>수배 상태</th><th>메모</th></tr></thead>
                   <tbody>
-                    {arrange.stays.map((x) => <tr key={x.id}><td className="whitespace-nowrap tabular-nums font-bold text-[var(--admin-text-strong)]">{dayLabel(x.checkIn)}</td><td className="whitespace-nowrap tabular-nums text-[var(--admin-text-muted)]">{dayLabel(x.checkOut)}</td><td className="num">{x.nights}</td><td className="font-semibold text-[var(--admin-text-strong)]">{x.hotelName}</td></tr>)}
-                    {!arrange.stays.length && <tr><td colSpan={4} className="py-6 text-center text-[var(--admin-text-muted)]">숙박이 없습니다</td></tr>}
+                    {arrange.stays.map((x) => <tr key={x.id}><td className="whitespace-nowrap tabular-nums font-bold text-[var(--admin-text-strong)]">{dayLabel(x.checkIn)}</td><td className="whitespace-nowrap tabular-nums text-[var(--admin-text-muted)]">{dayLabel(x.checkOut)}</td><td className="num">{x.nights}</td><td className="font-semibold text-[var(--admin-text-strong)]">{x.hotelName}</td><td className="whitespace-nowrap"><Arrange status={x.arrange} day={x.arrangeDate} /></td><td className="text-[var(--admin-text-muted)]">{x.memo}</td></tr>)}
+                    {!arrange.stays.length && <tr><td colSpan={6} className="py-6 text-center text-[var(--admin-text-muted)]">숙박이 없습니다</td></tr>}
                   </tbody>
                 </table>
               </div>
             </div>
-            <p className="text-xs text-[var(--admin-text-muted)] xl:col-span-2"><i className="ri-information-line" /> 원가표의 일정에 출발일을 대입한 값입니다. 티오프 시간 · 메모는 <Link href={hrefOf("/bookings/rounds", { from: t.departDate, to: t.returnDate || t.departDate })} className="font-bold text-[var(--admin-primary)] hover:underline">라운딩·숙박 현황</Link>에서 적습니다.</p>
+            <p className="text-xs text-[var(--admin-text-muted)] xl:col-span-2"><i className="ri-information-line" /> 원가표의 일정에 출발일을 대입한 값입니다. 수배 상태 · 티오프 시간 · 메모는 <Link href={hrefOf("/bookings/rounds", { from: t.departDate, to: t.returnDate || t.departDate })} className="font-bold text-[var(--admin-primary)] hover:underline">라운딩·숙박 현황</Link>에서 바꿉니다.</p>
           </div>
         ))}
 

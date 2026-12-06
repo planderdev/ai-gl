@@ -37,6 +37,11 @@ export interface Trip {
   status: TripStatus;
   bookedAt: string; // 예약일 YYYY-MM-DD
   cancelDate: string;
+  /**
+   * 취소일을 어디서 알았는가: field = 예약의 ‘취소일’ 칸, log = 상태 변경 이력의 취소 기록(상태를 취소로 바꾼 날),
+   * updated = 수정일(추정 — 취소 뒤에 다른 칸을 고쳐도 바뀌므로 환불 계산에는 쓰지 않는다)
+   */
+  cancelDateFrom: "" | "field" | "log" | "updated";
   cancelReason: string;
   refundStatus: "none" | "requested" | "done";
   refundAmount: number;
@@ -55,6 +60,18 @@ const CHANNEL: Record<string, string> = { "sgl-web": "고객 사이트", admin: 
 const channelOf = (b: CmsItem) => { const base = CHANNEL[s(b.source)] ?? (s(b.source) || "관리자 등록"); const utm = s(b.utm_source); return utm ? `${base} · ${utm}` : base; };
 const statusOf = (v: unknown): TripStatus => (["pending", "paid", "confirmed", "cancelled"].includes(s(v)) ? (s(v) as TripStatus) : "pending");
 const refundOf = (v: unknown): Trip["refundStatus"] => (s(v) === "requested" || s(v) === "done" ? (s(v) as Trip["refundStatus"]) : "none");
+/** 상태 변경 이력에 남은 마지막 취소 기록의 날짜(없으면 "") */
+const cancelLogDay = (logs: unknown) => (Array.isArray(logs) ? logs : []).filter((x) => s((x as Record<string, unknown>)?.status) === "cancelled").map((x) => day((x as Record<string, unknown>).changed_at)).filter(Boolean).at(-1) ?? "";
+/** 취소일과 그 출처. 믿는 순서: 취소일 칸 → 상태 변경 이력 → 수정일(추정) */
+function cancelDayOf(b: CmsItem, status: TripStatus): Pick<Trip, "cancelDate" | "cancelDateFrom"> {
+  const field = day(b.cancel_date);
+  if (field) return { cancelDate: field, cancelDateFrom: "field" };
+  if (status !== "cancelled") return { cancelDate: "", cancelDateFrom: "" };
+  const logged = cancelLogDay(b.status_logs);
+  if (logged) return { cancelDate: logged, cancelDateFrom: "log" };
+  const updated = day(b.updated_at);
+  return { cancelDate: updated, cancelDateFrom: updated ? "updated" : "" };
+}
 
 function fromBooking(b: CmsItem, st: Settlement | undefined, regionOf: Map<string, string>): Trip {
   const status = statusOf(b.status);
@@ -66,7 +83,7 @@ function fromBooking(b: CmsItem, st: Settlement | undefined, regionOf: Map<strin
     customerName: s(b.customer_name), phone: s(b.customer_phone), productId: s(b.product_id) || undefined, productName: st?.productName || s(b.product_title),
     region: st?.region || regionOf.get(s(b.product_id)) || "", departDate: depart, returnDate: day(b.return_date) || (depart ? addDays(depart, nights) : ""), nights, people: n(b.people),
     saleAmount: sale, paidAmount: paid, receivable: status === "cancelled" ? 0 : sale - paid, status,
-    bookedAt: day(b.created_at), cancelDate: day(b.cancel_date) || (status === "cancelled" ? day(b.updated_at) : ""), cancelReason: s(b.cancel_reason),
+    bookedAt: day(b.created_at), ...cancelDayOf(b, status), cancelReason: s(b.cancel_reason),
     refundStatus: refundOf(b.refund_status), refundAmount: n(b.refund_amount), refundDate: day(b.refund_date),
     channel: channelOf(b), manager: st?.manager ?? "", requestNote: s(b.request_note), href: `/cms/bookings/${encodeURIComponent(b.id)}`,
   };
@@ -75,7 +92,7 @@ function fromSettlement(st: Settlement): Trip {
   return {
     key: st.id, code: st.code, settlementId: st.id, settlementCode: st.code, customerName: st.customerName, phone: "", productId: st.productId, productName: st.productName, region: st.region,
     departDate: st.departDate, returnDate: st.returnDate, nights: st.nights, people: st.people, saleAmount: st.saleAmount, paidAmount: st.paidAmount, receivable: st.saleAmount - st.paidAmount,
-    status: "confirmed", bookedAt: st.createdAt.slice(0, 10), cancelDate: "", cancelReason: "", refundStatus: "none", refundAmount: 0, refundDate: "",
+    status: "confirmed", bookedAt: st.createdAt.slice(0, 10), cancelDate: "", cancelDateFrom: "", cancelReason: "", refundStatus: "none", refundAmount: 0, refundDate: "",
     channel: "정산 직접 등록", manager: st.manager ?? "", requestNote: "", href: `/settlements/${st.id}`,
   };
 }
