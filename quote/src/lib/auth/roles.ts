@@ -9,7 +9,7 @@ export const ROLE_LABEL: Record<Role, string> = { staff: "담당자", admin: "�
 const RANK: Record<Role, number> = { staff: 0, admin: 1 };
 
 /** 역할로 막는 일. 새로 막을 일이 생기면 여기에 더하고, 서버(서비스·API·페이지)에서 `assertCan` 으로 검사한다 */
-export type Permission = "voucher.approve" | "voucher.pay" | "line.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write";
+export type Permission = "voucher.approve" | "voucher.pay" | "line.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write" | "localfee.view";
 const RULES: Record<Permission, { min: Role; what: string }> = {
   "voucher.approve": { min: "admin", what: "지출결의서 결재완료·결재취소는" },
   "voucher.pay": { min: "admin", what: "지출결의서 지급처리·지급취소는" },
@@ -18,6 +18,7 @@ const RULES: Record<Permission, { min: Role; what: string }> = {
   "profit.view": { min: "admin", what: "수익 현황·수지계산서와 정산 건별 총경비·수익은" }, // 정산 현황 · 상세 · 정산서 엑셀에서 총경비 · 수익 · 수익률을 가린다(지급 줄 하나하나는 담당자도 본다)
   "logs.view": { min: "admin", what: "로그인 이력은" },
   "masters.write": { min: "admin", what: "부서·직원의 등록·수정·삭제와 거래처의 수정·삭제는" }, // 거래처 등록(새로 만들기)은 담당자도 한다
+  "localfee.view": { min: "admin", what: "현지 케어비(현지 수금) 기록을 보고 고치는 일은" }, // 문의 진행 화면의 숨은 칸. 매출에 넣지 않는 금액이라 관리자에게만 보낸다
 };
 
 /**

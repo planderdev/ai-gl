@@ -8,7 +8,7 @@ import { golfPlanLabel } from "@/lib/pricing/engine";
 import { collectionById } from "@/lib/cms/schema";
 import { listItems } from "@/lib/cms/service";
 import { listInquiries } from "@/lib/inquiries/service";
-import { CHANNEL_LABEL, STATUS_LABEL, isOpenInquiry, viewOf } from "@/lib/inquiries/parse";
+import { CHANNEL_LABEL, PHASE_CHIP, isOpenInquiry, isWon, phaseText, viewOf } from "@/lib/inquiries/parse";
 import { listSettlements, syncPaidBookings } from "@/lib/settlements/service";
 import { sumOf } from "@/lib/settlements/calc";
 import { listTrips, TRIP_STATUS_CHIP, TRIP_STATUS_LABEL } from "@/lib/trips/service";
@@ -23,7 +23,6 @@ export const dynamic = "force-dynamic";
 
 /** 읽지 못한 자료의 자리 표시 */
 const NA = "-", NO_READ = "읽지 못했습니다";
-const INQUIRY_CHIP = { new: "admin-chip admin-chip--warning", in_progress: "admin-chip", confirmed: "admin-chip admin-chip--success", closed: "admin-chip admin-chip--gray" } as const;
 
 /** 대시보드 = 종합 예약 현황: 월별 출발 · 예약 인원 · 공지 · 오늘의 할 일 · 최근 문의와 예약 */
 export default async function Dashboard({ searchParams }: PageProps<"/">) {
@@ -71,7 +70,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   const notices = staffNotices.filter((x) => x.status === "published" && (!x.until || String(x.until) >= today)).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? ""))).slice(0, 5);
   const cmsCards = [
     { label: "상품", value: cmsProducts?.length ?? NA, sub: cmsProducts ? `공개 ${cmsProducts.filter((x) => x.status === "publish").length}` : NO_READ, href: "/cms/products", icon: "ri-golf-ball-line" },
-    { label: "문의", value: inquiryList?.length ?? NA, sub: inquiryList ? `상담중 ${inquiryList.filter(isOpenInquiry).length} · 출발 확정 ${inquiryList.filter((x) => x.status === "confirmed").length}` : NO_READ, href: "/inquiries", icon: "ri-customer-service-2-line" },
+    { label: "문의", value: inquiryList?.length ?? NA, sub: inquiryList ? `확정 전 ${inquiryList.filter(isOpenInquiry).length} · 출발 확정 ${inquiryList.filter(isWon).length}` : NO_READ, href: "/inquiries", icon: "ri-customer-service-2-line" },
     { label: "예약", value: cmsBookings?.length ?? NA, sub: cmsBookings ? `확정 ${cmsBookings.filter((x) => x.status === "confirmed").length} · 대기 ${cmsBookings.filter((x) => x.status === "pending").length}` : NO_READ, href: "/cms/bookings", icon: "ri-calendar-check-line" },
     { label: "정산", value: settlementList?.length ?? NA, sub: settlementList ? `정산중 ${settlements.filter((x) => !x.confirmed && !x.closed).length} · 미수 ${Math.round(settled.receivable / 10000).toLocaleString()}만 · 미지급 ${Math.round(settled.unpaid / 10000).toLocaleString()}만` : NO_READ, href: "/settlements", icon: "ri-calculator-line" },
     { label: "고객", value: cmsCustomers?.length ?? NA, sub: cmsCustomers ? `VIP ${cmsCustomers.filter((x) => x.grade === "vip").length}` : NO_READ, href: "/cms/customers", icon: "ri-user-3-line" },
@@ -169,7 +168,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
                     <td className="whitespace-nowrap"><span className="admin-chip admin-chip--gray">{CHANNEL_LABEL[x.channel]}</span></td>
                     <td className="whitespace-nowrap font-semibold text-[var(--admin-text-strong)]">{x.name}</td>
                     <td className="max-w-72"><span className="block truncate" title={x.productText || x.route || x.message || ""}>{x.productText || x.route || x.message || "-"}</span>{!!x.departText && <span className="block truncate text-xs text-[var(--admin-text-soft)]">출발 {x.departText}</span>}</td>
-                    <td className="whitespace-nowrap"><span className={INQUIRY_CHIP[x.status]}>{STATUS_LABEL[x.status]}</span></td>
+                    <td className="whitespace-nowrap"><span className={PHASE_CHIP[x.phase]}>{phaseText(x)}</span></td>
                   </tr>
                 ))}
                 {!recentInquiries.length && <tr><td colSpan={5} className="py-8 text-center text-[var(--admin-text-muted)]">아직 문의가 없습니다. 문의관리에서 등록하거나 엑셀을 올리면 여기에 나옵니다.</td></tr>}

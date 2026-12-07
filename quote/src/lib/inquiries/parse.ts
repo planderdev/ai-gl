@@ -1,4 +1,5 @@
-import type { Inquiry, InquiryChannel, InquiryStatus } from "@/types";
+import type { Inquiry, InquiryChannel, InquiryConsult, InquiryStatus } from "@/types";
+import { addDays } from "@/lib/pricing/date";
 
 /**
  * 문의 글에서 날짜·지역·인원을 풀어내는 순수 함수들(화면·엑셀·통계 공용).
@@ -6,12 +7,30 @@ import type { Inquiry, InquiryChannel, InquiryStatus } from "@/types";
  */
 export const CHANNEL_LABEL: Record<InquiryChannel, string> = { instagram: "인스타", kakao: "채널", direct: "직판", web: "홈페이지", etc: "기타" };
 export const CHANNELS: InquiryChannel[] = ["instagram", "kakao", "direct", "web", "etc"];
-export const STATUS_LABEL: Record<InquiryStatus, string> = { new: "신규", in_progress: "상담중", confirmed: "출발 확정", closed: "종료" };
-export const STATUSES: InquiryStatus[] = ["new", "in_progress", "confirmed", "closed"];
-/** 상담 중인 문의(신규 + 상담중). 첫 화면 ‘오늘의 할 일’의 건수와 문의관리의 ‘신규 · 상담중’ 조건(`?status=open`)이 같은 함수를 쓴다 */
-export const isOpenInquiry = (q: Pick<Inquiry, "status">) => q.status === "new" || q.status === "in_progress";
-/** 주소·상태 칸에서 ‘신규 · 상담중’을 가리키는 값 */
+export const STATUS_LABEL: Record<InquiryStatus, string> = { new: "신규(상담 대기)", in_progress: "상담 완료", quoted: "견적서 송부", confirmed: "출발 확정", closed: "종료" };
+export const STATUSES: InquiryStatus[] = ["new", "in_progress", "quoted", "confirmed", "closed"];
+export const CONSULT_LABEL: Record<InquiryConsult, string> = { hold: "보류", quoting: "견적 중" };
+export const CONSULTS: InquiryConsult[] = ["quoting", "hold"];
+/** 엑셀·외부 연동에서 예전 이름으로 들어오는 상태 글 → 단계 */
+export const STATUS_ALIAS: Record<string, InquiryStatus> = { 신규: "new", 상담대기: "new", 상담중: "in_progress", 상담완료: "in_progress", 보류: "in_progress", 견적중: "in_progress", 견적서송부: "quoted", 결제요청: "quoted", 출발확정: "confirmed", 여행중: "confirmed", 종료: "closed" };
+/**
+ * 화면에 보이는 단계 = 저장된 단계 + ‘여행 중’. 출발 확정된 문의는 출발일이 되면 ‘여행 중’, 귀국일이 지나면 ‘종료’로 **보인다**(저장된 값은 출발 확정 그대로라 확정 건수·확정률은 달라지지 않는다).
+ */
+export type InquiryPhase = InquiryStatus | "traveling";
+export const PHASES: InquiryPhase[] = ["new", "in_progress", "quoted", "confirmed", "traveling", "closed"];
+export const PHASE_LABEL: Record<InquiryPhase, string> = { ...STATUS_LABEL, traveling: "여행 중" };
+export const PHASE_CHIP: Record<InquiryPhase, string> = { new: "admin-chip", in_progress: "admin-chip admin-chip--warning", quoted: "admin-chip admin-chip--strong", confirmed: "admin-chip admin-chip--success", traveling: "admin-chip admin-chip--go", closed: "admin-chip admin-chip--gray" };
+/** 귀국일을 모를 때 여행 기간으로 보는 박수(가장 흔한 3박 4일). ‘여행 중 → 종료’ 자동 전환에만 쓴다 */
+export const DEFAULT_TRIP_NIGHTS = 3;
+/** 출발 확정된 문의(여행 중이거나 여행을 마친 문의 포함). 확정 건수 · 확정률은 이 함수로 센다 */
+export const isWon = (q: Pick<Inquiry, "status">) => q.status === "confirmed";
+/** 아직 출발 확정 전인 문의(신규 · 상담 완료 · 견적서 송부). 첫 화면 ‘오늘의 할 일’의 건수와 문의관리의 ‘확정 전’ 조건(`?status=open`)이 같은 함수를 쓴다 */
+export const isOpenInquiry = (q: Pick<Inquiry, "status">) => q.status === "new" || q.status === "in_progress" || q.status === "quoted";
+/** 주소·상태 칸에서 ‘확정 전(신규 · 상담 완료 · 견적서 송부)’을 가리키는 값 */
 export const OPEN_STATUS = "open";
+export const OPEN_LABEL = "확정 전 (신규 · 상담 완료 · 견적서 송부)";
+/** 단계 표시 글: 상담 완료는 갈래(보류 · 견적 중)를 붙인다 */
+export const phaseText = (q: { phase: InquiryPhase; consult?: InquiryConsult }) => (q.phase === "in_progress" && q.consult ? `${PHASE_LABEL.in_progress} · ${CONSULT_LABEL[q.consult]}` : PHASE_LABEL[q.phase]);
 /** 접수 경로의 표시 이름. 문의폼 자동 접수분만 목록에 따로 표시한다(나머지는 채널만으로 알 수 있어 적지 않는다) */
 export const SOURCE_LABEL: Partial<Record<Inquiry["source"], string>> = { form: "문의폼", "sgl-form": "문의폼" };
 /** 공개 폼으로 들어온 문의(건별 저장 `cms-inquiries`). 접수일은 접수 시각에서 나오므로 고치지 못한다 */
@@ -84,16 +103,26 @@ export interface InquiryView extends Inquiry {
   landOnly: boolean; // 현지착 문의
   confirmDate: string; // 확정 문구의 출발일
   confirmPeople: number | null; // 확정 문구의 인원
+  phase: InquiryPhase; // 화면에 보이는 단계(출발일 · 귀국일로 ‘여행 중’ · ‘종료’가 자동으로 정해진다)
+  won: boolean; // 출발 확정된 문의인가(여행 중 · 여행 마침 포함)
+  tripEnd: string; // 귀국일(모르면 출발일 + 박수로 어림한 날)
 }
 export function viewOf(q: Inquiry, today: string): InquiryView {
   const year = Number((q.receivedDate || q.createdAt || today).slice(0, 4));
   const dep = q.departDate ? { date: q.departDate, month: q.departDate.slice(0, 7) } : parseDepart(q.departText, q.receivedDate, year);
   const route = parseRoute(q.route || q.productText);
-  const confirm = q.confirmText ? parseDepart(q.confirmText, q.receivedDate, year) : { date: "", month: "" };
+  const parsed = q.confirmText ? parseDepart(q.confirmText, q.receivedDate, year) : { date: "", month: "" };
+  // 확정 문구의 월·일이 저장된 출발일과 같으면 연도는 저장된 출발일을 따른다(문구에는 연도가 없어 1년 넘게 남은 출발을 잘못 읽을 수 있다)
+  const confirm = parsed.date && q.departDate && parsed.date.slice(5) === q.departDate.slice(5) ? { date: q.departDate, month: q.departDate.slice(0, 7) } : parsed;
+  const nights = parseNights(q.productText);
+  const start = (q.status === "confirmed" && confirm.date) || dep.date;
+  const tripEnd = start ? (q.returnDate && q.returnDate >= start ? q.returnDate : addDays(start, nights ?? DEFAULT_TRIP_NIGHTS)) : "";
+  const phase: InquiryPhase = q.status !== "confirmed" || !start || today < start ? q.status : today <= tripEnd ? "traveling" : "closed";
   return {
     ...q, origins: route.origins, destinations: route.destinations, departIso: dep.date, departMonth: dep.month,
-    peopleCount: q.people ?? parsePeople(q.productText), nights: parseNights(q.productText), landOnly: /현지착/.test(`${q.productText} ${q.route}`),
+    peopleCount: q.people ?? parsePeople(q.productText), nights, landOnly: /현지착/.test(`${q.productText} ${q.route}`),
     confirmDate: confirm.date, confirmPeople: q.confirmText ? parsePeople(q.confirmText) ?? null : null,
+    phase, won: isWon(q), tripEnd,
   };
 }
 

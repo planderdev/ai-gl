@@ -1,0 +1,241 @@
+import type { FlowArrange, FlowLog, FlowPayment, Inquiry, InquiryConsult, InquiryFlow, InquiryStatus, ItineraryTemplate } from "@/types";
+import { assertCan, can, type Actor, type Role } from "@/lib/auth/roles";
+import { collectionById } from "@/lib/cms/schema";
+import { listItems } from "@/lib/cms/service";
+import { airlineName } from "@/lib/format";
+import { golfCourses, hotels } from "@/lib/masters/service";
+import { computeRow } from "@/lib/pricing/engine";
+import { addDays } from "@/lib/pricing/date";
+import { buildContext, productGroups, products } from "@/lib/products/service";
+import { publicOutline, publicTitleOf } from "@/lib/sgl/catalog";
+import { airportName } from "@/lib/sgl/config";
+import { collection, newId, nowIso, recordCollection } from "@/lib/store/collection";
+import { type FlowBody, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, PAY_KIND_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, confirmTextOf, defaultItinerary, isIsoDay, overRequestMessage, paySummary, quoteTotal, rowId, stageGate, won } from "./flow";
+import { CONSULT_LABEL, STATUS_LABEL, viewOf } from "./parse";
+import { getInquiry, updateInquiry } from "./service";
+
+/**
+ * 문의 진행 기록(견적 · 수배 · 결제 · 확정서 · 일정표)의 저장소.
+ * - 문의 한 건에 기록 하나(`inquiry-flows`, 건별 저장). 문의 목록은 이 기록을 읽지 않는다.
+ * - 단계는 `moveStage` 한 곳에서만 넘긴다(문의 목록의 상태 칸 · 진행 화면 · ‘확정서로 변환하기’ 모두). 조건이 남아 있으면 409 + reasons, `force` 면 넘기고 이력에 강제로 남긴다.
+ * - 결제 요청은 `addPayment` · `setPayment` 로만 바꾼다(요청 합계가 견적 총액을 넘지 못한다). 화면이 보낸 저장 본문에서는 결제 · 발행 기록 · 이력 · 현지 케어비를 받지 않는다.
+ * - 현지 케어비(`localCare`)는 `localfee.view` 가 있는 역할에만 내보낸다(`forRole`).
+ */
+export class FlowError extends Error {
+  constructor(message: string, public status = 409, public extra: Record<string, unknown> = {}) { super(message); }
+}
+const flows = () => recordCollection<InquiryFlow>("inquiry-flows");
+const templates = () => collection<ItineraryTemplate>("itinerary-templates");
+const MAX_LOGS = 300;
+const who = (a: Actor | null | undefined) => a?.name || "외부 연동";
+const log = (f: InquiryFlow, a: Actor | null | undefined, type: FlowLog["type"], text: string, forced = false) => { f.logs = [...f.logs, { at: nowIso(), by: who(a), type, text, ...(forced ? { forced: true } : {}) }].slice(-MAX_LOGS); };
+
+/** 아직 기록이 없는 문의의 첫 화면 값. 문의에 적힌 이름 · 연락처 · 출발일 · 인원을 옮겨 둔다(저장은 처음 저장할 때) */
+export function blankFlow(q: Inquiry, today: string): InquiryFlow {
+  const v = viewOf(q, today), now = nowIso();
+  const departDate = v.confirmDate || v.departIso;
+  const returnDate = q.returnDate && q.returnDate >= departDate ? q.returnDate : departDate && v.nights ? addDays(departDate, v.nights) : "";
+  const saleType: InquiryFlow["saleType"] = v.landOnly ? "land" : "";
+  return {
+    id: q.id, code: "", title: q.productText, agent: q.channel === "direct" ? "직판" : "", manager: "", saleType, departDate, returnDate, people: v.confirmPeople ?? v.peopleCount ?? 0,
+    bookerName: q.name, bookerPhone: q.phone ?? "", flights: [], stays: [], rounds: [], travelers: [], priceLines: [], discount: 0, discountNote: "", includes: [], excludes: [], quoteNote: "", quoteValidUntil: "",
+    quote: { version: 0 }, arrange: { air: saleType === "land" ? "na" : "none", hotel: "none", golf: "none", memo: "" }, booking: { meal: "", insurance: "", golfPack: "", option: "", remark: "" },
+    payments: [], confirm: {}, itinerary: defaultItinerary({ departDate, returnDate, saleType }), assignees: { quote: "", arrange: "", confirm: "" }, logs: [], createdAt: now, updatedAt: now,
+  };
+}
+export const getFlow = (id: string) => flows().get(id);
+/** 화면 · 문서용: 저장된 기록, 없으면 빈 기록(saved 로 구분) */
+export async function loadFlow(q: Inquiry, today: string): Promise<{ flow: InquiryFlow; saved: boolean }> {
+  const cur = await getFlow(q.id);
+  return cur ? { flow: cur, saved: true } : { flow: blankFlow(q, today), saved: false };
+}
+/** 역할에 맞게 내보낸다: 현지 케어비와 그 이력은 권한이 있을 때만 */
+export function forRole(f: InquiryFlow, role: Role | null | undefined): InquiryFlow {
+  if (can(role, "localfee.view")) return f;
+  const rest = { ...f }; delete rest.localCare;
+  return { ...rest, logs: f.logs.filter((l) => l.type !== "local") };
+}
+
+async function need(id: string): Promise<Inquiry> {
+  const q = await getInquiry(id);
+  if (!q) throw new FlowError("문의를 찾지 못했습니다", 404);
+  return q;
+}
+/** 진행 화면의 일정 · 인원을 문의 목록 쪽 칸에 맞춘다(목록의 출발일 · ‘여행 중’ 자동 전환이 이 값을 읽는다) */
+async function syncInquiry(q: Inquiry, before: InquiryFlow | null, f: InquiryFlow) {
+  const patch: Partial<Inquiry> = {};
+  if (isIsoDay(f.departDate) && q.departDate !== f.departDate) patch.departDate = f.departDate;
+  if (isIsoDay(f.returnDate) && q.returnDate !== f.returnDate) patch.returnDate = f.returnDate;
+  if (f.people > 0 && q.people !== f.people) patch.people = f.people;
+  // 출발 확정 문구를 우리가 만들어 넣었던 경우에만 새 일정으로 고친다(담당자가 직접 적은 문구는 건드리지 않는다)
+  if (q.status === "confirmed" && before && q.confirmText && q.confirmText === confirmTextOf(before) && confirmTextOf(f) && confirmTextOf(f) !== q.confirmText) patch.confirmText = confirmTextOf(f);
+  if (Object.keys(patch).length) await updateInquiry(q.id, patch);
+}
+
+export async function saveFlow(id: string, body: FlowBody, opts: { expect?: string; actor: Actor | null; today: string }): Promise<InquiryFlow> {
+  const q = await need(id);
+  const stored = await getFlow(id);
+  if (stored && opts.expect && opts.expect !== stored.updatedAt) throw new FlowError("다른 화면에서 먼저 저장했습니다. 새로 고친 뒤 다시 고쳐 주세요.", 409, { stale: true });
+  const cur = stored ?? blankFlow(q, opts.today);
+  const { productId, ...rest } = body;
+  const next: InquiryFlow = { ...cur, ...rest, updatedAt: nowIso() };
+  if (productId) next.productId = productId; else if (productId === null) delete next.productId;
+  const pay = paySummary(next);
+  if (pay.requested > pay.total) throw new FlowError(`견적 총액(${won(pay.total)})이 이미 요청한 결제 금액(${won(pay.requested)})보다 적습니다. 결제 요청을 먼저 취소하거나 금액을 다시 확인하세요.`);
+  const moved = ARRANGE_KEYS.filter((k) => cur.arrange[k] !== next.arrange[k]);
+  if (moved.length) log(next, opts.actor, "arrange", `수배 체크 — ${moved.map((k) => `${ARRANGE_ITEM_LABEL[k]}: ${FLOW_ARRANGE_LABEL[cur.arrange[k]]} → ${FLOW_ARRANGE_LABEL[next.arrange[k]]}`).join(" · ")}`);
+  const saved = await flows().upsert(next);
+  await syncInquiry(q, stored, saved);
+  return saved;
+}
+
+/** 견적서 발행(다시 발행하면 판이 오른다). 그때의 총액을 적어 두어, 그 뒤에 금액을 고치면 화면이 ‘다시 발행’을 알린다 */
+export async function issueQuote(id: string, actor: Actor | null, today: string): Promise<InquiryFlow> {
+  const q = await need(id);
+  const f = (await getFlow(id)) ?? blankFlow(q, today);
+  const total = quoteTotal(f);
+  if (total <= 0) throw new FlowError("판매요금이 비어 있습니다. 금액을 넣고 저장한 뒤 발행하세요.");
+  f.quote = { version: f.quote.version + 1, issuedAt: nowIso(), issuedBy: who(actor), total };
+  log(f, actor, "quote", `견적서 ${f.quote.version > 1 ? `다시 발행(${f.quote.version}판)` : "발행"} · 총액 ${won(total)}`);
+  f.updatedAt = nowIso();
+  return flows().upsert(f);
+}
+
+export interface PaymentInput { kind: FlowPayment["kind"]; method: FlowPayment["method"]; amount: number; dueDate: string; link: string; memo: string }
+export async function addPayment(id: string, input: PaymentInput, actor: Actor | null, today: string): Promise<InquiryFlow> {
+  const q = await need(id);
+  const f = (await getFlow(id)) ?? blankFlow(q, today);
+  const over = overRequestMessage(f, input.amount);
+  if (over) throw new FlowError(over);
+  f.payments = [...f.payments, { id: rowId("pay"), ...input, status: "requested", requestedAt: nowIso(), requestedBy: who(actor) }];
+  log(f, actor, "payment", `결제 요청 — ${PAY_KIND_LABEL[input.kind]} ${won(input.amount)} (${PAY_METHOD_LABEL[input.method]})`);
+  f.updatedAt = nowIso();
+  return flows().upsert(f);
+}
+export interface PaymentPatch { status?: FlowPayment["status"]; paidDate?: string; dueDate?: string; link?: string; memo?: string }
+/** 결제 요청 한 건의 상태(결제 대기 ↔ 결제 완료, 요청 취소 ↔ 되살리기)와 기한 · 링크 · 메모. 금액은 고치지 않는다(취소하고 다시 요청한다) */
+export async function setPayment(id: string, payId: string, patch: PaymentPatch, actor: Actor | null, today: string): Promise<InquiryFlow> {
+  await need(id);
+  const f = await getFlow(id);
+  const p = f?.payments.find((x) => x.id === payId);
+  if (!f || !p) throw new FlowError("결제 요청을 찾지 못했습니다", 404);
+  if (patch.status && patch.status !== p.status) {
+    if (p.status === "cancelled") { const over = overRequestMessage(f, p.amount); if (over) throw new FlowError(over); }
+    const from = p.status;
+    p.status = patch.status;
+    if (patch.status === "paid") { p.paidDate = isIsoDay(patch.paidDate) ? patch.paidDate : today; p.paidBy = who(actor); } else { delete p.paidDate; delete p.paidBy; }
+    log(f, actor, "payment", `${PAY_KIND_LABEL[p.kind]} ${won(p.amount)} — ${PAY_STATUS_LABEL[from]} → ${PAY_STATUS_LABEL[p.status]}${p.paidDate ? ` (입금일 ${p.paidDate})` : ""}`);
+  } else if (patch.paidDate && p.status === "paid" && isIsoDay(patch.paidDate)) p.paidDate = patch.paidDate;
+  if (patch.dueDate !== undefined) p.dueDate = patch.dueDate;
+  if (patch.link !== undefined) p.link = patch.link;
+  if (patch.memo !== undefined) p.memo = patch.memo;
+  f.updatedAt = nowIso();
+  return flows().upsert(f);
+}
+
+export interface StageMove { to: InquiryStatus; consult?: InquiryConsult | "" | null; force?: boolean; note?: string }
+/**
+ * 단계를 넘긴다. 조건(`stageGate`)이 남아 있으면 409 + reasons 로 거절하고, `force` 면 넘긴 뒤 이력에 ‘강제로 넘김’과 남은 조건을 적는다(구두로 확인한 건).
+ * 출발 확정으로 넘기면 확정서 · 일정표 발행 기록을 남기고, 출발 확정에서 다른 단계로 되돌리면 그 기록을 지운다.
+ */
+export async function moveStage(id: string, move: StageMove, actor: Actor | null, today: string): Promise<{ inquiry: Inquiry; flow: InquiryFlow | null }> {
+  const q = await need(id);
+  const stored = await getFlow(id);
+  const same = q.status === move.to;
+  const consult = move.to === "in_progress" ? (move.consult === undefined ? q.consult : move.consult || undefined) : undefined;
+  if (same && (q.consult ?? "") === (consult ?? "")) return { inquiry: q, flow: stored };
+  const reasons = same ? [] : stageGate(move.to, stored);
+  if (reasons.length && !move.force) throw new FlowError(`‘${STATUS_LABEL[move.to]}’ 단계로 넘기기 전에 남은 일이 있습니다.`, 409, { reasons, canForce: true });
+  const f = stored ?? blankFlow(q, today);
+  if (!same) {
+    if (move.to === "confirmed") f.confirm = { issuedAt: nowIso(), issuedBy: who(actor), ...(reasons.length ? { forced: true } : {}) };
+    else if (q.status === "confirmed") f.confirm = {};
+  }
+  const label = (s: InquiryStatus, c?: InquiryConsult) => `${STATUS_LABEL[s]}${s === "in_progress" && c ? ` · ${CONSULT_LABEL[c]}` : ""}`;
+  log(f, actor, move.to === "confirmed" && !same ? "confirm" : "stage", `${label(q.status, q.consult)} → ${label(move.to, consult)}${move.to === "confirmed" && !same ? " · 확정서 · 일정표 발행" : ""}${reasons.length ? ` · 강제로 넘김(${reasons.join(" / ")})` : ""}${move.note?.trim() ? ` · ${move.note.trim()}` : ""}`, reasons.length > 0);
+  f.updatedAt = nowIso();
+  const flow = await flows().upsert(f);
+  const patch: Partial<Inquiry> = { status: move.to, consult: (consult ?? "") as InquiryConsult };
+  if (move.to === "confirmed" && !q.confirmText) { const t = confirmTextOf(f); if (t) patch.confirmText = t; }
+  // 출발 확정을 되돌리면 우리가 만들어 넣은 확정 문구도 지운다(담당자가 직접 적은 문구는 남긴다)
+  if (q.status === "confirmed" && move.to !== "confirmed" && q.confirmText && q.confirmText === confirmTextOf(f)) patch.confirmText = "";
+  const inquiry = await updateInquiry(id, patch);
+  if (!inquiry) throw new FlowError("문의를 찾지 못했습니다", 404);
+  return { inquiry, flow };
+}
+
+export interface LocalCareInput { perPerson: number; people: number; collected: number; memo: string }
+/** 현지 케어비(현지 수금) 기록. 권한이 있는 역할만 고친다 */
+export async function saveLocalCare(id: string, input: LocalCareInput, actor: Actor | null, today: string): Promise<InquiryFlow> {
+  assertCan(actor, "localfee.view");
+  const q = await need(id);
+  const f = (await getFlow(id)) ?? blankFlow(q, today);
+  f.localCare = { ...input, updatedAt: nowIso(), updatedBy: who(actor) };
+  log(f, actor, "local", "현지 케어비 기록을 고쳤습니다");
+  f.updatedAt = nowIso();
+  return flows().upsert(f);
+}
+export async function removeFlow(id: string) { if (await getFlow(id)) await flows().remove(id); }
+
+/* ── 원가표에서 불러오기 ── */
+export type ProductDraft = Pick<InquiryFlow, "title" | "saleType" | "departDate" | "returnDate" | "people" | "flights" | "stays" | "rounds" | "priceLines" | "includes" | "excludes"> & { productId: string; arrangeAir: FlowArrange; notes: string[] };
+/**
+ * 원가표(시트) + 출발일 + 인원 → 견적에 넣을 값(저장하지 않는다 — 화면이 받아서 채운 뒤 담당자가 저장한다).
+ * 금액은 원가표에 적은 판매가(1인)만 쓴다. 판매가가 없는 날짜는 0으로 두고 알린다(원가 · 마진으로 값을 지어내지 않는다). 원가 · 운임은 내보내지 않는다.
+ */
+export async function productDraft(productId: string, date: string, people: number): Promise<ProductDraft> {
+  const p = await products().get(productId);
+  if (!p) throw new FlowError("원가표를 찾지 못했습니다", 404);
+  const [ctx, allHotels, allCourses, group] = await Promise.all([buildContext(p), hotels().list(), golfCourses().list(), p.groupId ? productGroups().get(p.groupId).catch(() => null) : null]);
+  const row = computeRow(p, ctx, date);
+  const o = publicOutline(p, { hotelsById: new Map(allHotels.map((h) => [h.id, h])), coursesById: new Map(allCourses.map((c) => [c.id, c])) });
+  const notes: string[] = [];
+  if (date < p.dateFrom || date > p.dateTo) notes.push(`원가표 기간(${p.dateFrom} ~ ${p.dateTo}) 밖의 날짜입니다. 요금 · 일정을 확인하세요.`);
+  const back = addDays(date, p.nights);
+  const air = o.saleType === "air";
+  const leg = (label: "out" | "in", d: string, l: typeof p.outbound) => ({ id: rowId("fl"), label, airline: airlineName(p.airline), flightNo: l.flightNo, date: d, dep: l.dep, from: airportName(l.origin), to: airportName(l.destination), arrDate: d, arr: l.arr });
+  const nights = row.breakdown.hotelNights;
+  const stays: InquiryFlow["stays"] = [];
+  for (let i = 0; i < nights.length; ) {
+    let j = i;
+    while (j + 1 < nights.length && nights[j + 1].hotelId === nights[i].hotelId) j++;
+    stays.push({ id: rowId("st"), hotel: nights[i].hotelName, roomType: "", checkIn: nights[i].date, nights: j - i + 1, rooms: people > 0 ? Math.ceil(people / 2) : 0, reservationNo: "", tel: "", address: "" });
+    i = j + 1;
+  }
+  const rounds = row.breakdown.golfRounds.filter((r) => r.holes > 0).map((r) => ({ id: rowId("rd"), course: r.courseId.startsWith("golf-pkg-") || r.courseName === "-" ? `${p.region} 지역 골프장` : r.courseName, date: r.date, teeOff: "", holes: r.holes, memo: "" }));
+  const price = row.salePriceKrw ?? 0;
+  if (!price) notes.push("이 출발일은 원가표에 판매가가 없습니다. 판매요금의 금액을 직접 넣으세요.");
+  return {
+    productId: p.id, title: group ? `${publicTitleOf(group)} · ${o.label}` : p.name, saleType: o.saleType, departDate: date, returnDate: back, people,
+    flights: air ? [leg("out", date, p.outbound), leg("in", back, p.inbound)] : [], stays, rounds,
+    priceLines: [{ id: rowId("pl"), item: "기본상품가", fareType: "", paxType: "성인", unit: price, qty: Math.max(1, people) }],
+    includes: o.includes, excludes: o.excludes, arrangeAir: air ? "none" : "na", notes,
+  };
+}
+/** 불러올 수 있는 원가표 목록(이름 · 지역 · 기간만) */
+export async function productOptions(): Promise<{ id: string; name: string; group: string; region: string; saleType: string; from: string; to: string; nights: number }[]> {
+  const [list, groups] = await Promise.all([products().list(), productGroups().list()]);
+  const g = new Map(groups.map((x) => [x.id, x.name]));
+  return list.map((p) => ({ id: p.id, name: p.name, group: (p.groupId && g.get(p.groupId)) || "", region: p.region, saleType: p.saleType ?? "air", from: p.dateFrom, to: p.dateTo, nights: p.nights })).sort((a, b) => a.region.localeCompare(b.region, "ko") || a.group.localeCompare(b.group, "ko") || a.nights - b.nights || a.name.localeCompare(b.name, "ko"));
+}
+
+/* ── 고객 불러오기 ── */
+export interface CustomerHit { id: string; name: string; nameEn: string; phone: string; gender: "" | "M" | "F" }
+/** 고객 목록에서 이름 · 연락처로 찾는다(최대 8명, 일행 · 예약자 칸을 채우는 데 쓰는 칸만) */
+export async function searchCustomers(text: string): Promise<CustomerHit[]> {
+  const term = text.trim();
+  const def = collectionById("customers");
+  if (term.length < 2 || !def) return [];
+  const items = await listItems(def, { search: term });
+  const s = (v: unknown) => (typeof v === "string" ? v : "");
+  return items.slice(0, 8).map((c) => ({ id: c.id, name: s(c.name), nameEn: s(c.name_en), phone: s(c.phone), gender: s(c.gender) === "M" || s(c.gender) === "F" ? (s(c.gender) as "M" | "F") : "" }));
+}
+
+/* ── 일정표 양식(기존 일정 불러오기) ── */
+export const listTemplates = async () => (await templates().list()).sort((a, b) => a.region.localeCompare(b.region, "ko") || a.name.localeCompare(b.name, "ko"));
+export async function saveTemplate(input: Pick<ItineraryTemplate, "name" | "region" | "itinerary"> & { id?: string }): Promise<ItineraryTemplate> {
+  const now = nowIso();
+  const cur = input.id ? await templates().get(input.id) : null;
+  return templates().upsert({ id: cur?.id ?? newId("itn"), name: input.name, region: input.region, itinerary: input.itinerary, createdAt: cur?.createdAt ?? now, updatedAt: now });
+}
+export const removeTemplate = (id: string) => templates().remove(id);

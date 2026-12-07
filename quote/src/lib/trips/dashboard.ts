@@ -44,7 +44,7 @@ export function todoList(src: TodoSource): Todo[] {
   const soon = shiftDays(today, 7), due = shiftDays(today, 14);
   const count = <T,>(list: T[] | null, keep: (x: T) => boolean) => (list ? list.filter(keep).length : null);
   return [
-    { key: "inquiries", label: "상담 중인 문의", n: count(inquiries, isOpenInquiry), unit: "건", href: hrefOf("/inquiries", { status: OPEN_STATUS }), icon: "ri-customer-service-2-line" },
+    { key: "inquiries", label: "확정 전 문의(상담 · 견적)", n: count(inquiries, isOpenInquiry), unit: "건", href: hrefOf("/inquiries", { status: OPEN_STATUS }), icon: "ri-customer-service-2-line" },
     { key: "pending", label: "결제를 기다리는 예약", n: trips ? pendingBookings(trips, today).length : null, unit: "건", href: pendingHref(today), icon: "ri-time-line" },
     { key: "depart", label: "7일 안에 출발하는 예약", n: count(trips, (t) => t.status !== "cancelled" && inPeriod(t.departDate, { from: today, to: soon })), unit: "건", href: hrefOf("/bookings/status", { from: today, to: soon, status: "active" }), icon: "ri-flight-takeoff-line" },
     // 미수 현황과 같은 기준(정산의 판매금액 − 입금 합계)으로 센다. 정산이 아직 없는 예약은 미수 현황에도 없다

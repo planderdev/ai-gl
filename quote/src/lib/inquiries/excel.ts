@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import type { Inquiry, InquiryChannel, InquiryStatus } from "@/types";
-import { CHANNEL_LABEL, STATUS_LABEL, mdCompact, parseReceived, viewOf } from "./parse";
+import { CHANNEL_LABEL, STATUS_ALIAS, STATUS_LABEL, mdCompact, parseReceived, phaseText, viewOf } from "./parse";
 
 /**
  * '문의관리현황 목록' 엑셀 읽기·쓰기.
@@ -68,7 +68,8 @@ export async function readInquiryWorkbook(buf: ArrayBuffer | Buffer, today: stri
     if (main) prev = main.date;
     const confirm = get(r, "confirm"), revisit = get(r, "revisit");
     const statusText = norm(get(r, "status"));
-    const byLabel = (Object.entries(STATUS_LABEL) as [InquiryStatus, string][]).find(([, l]) => norm(l) === statusText)?.[0];
+    // 지금 이름(신규(상담 대기) · 상담 완료 …)과 예전 이름(신규 · 상담중)을 모두 읽는다. ‘상담 완료 · 보류’처럼 갈래가 붙은 글은 앞부분으로 읽는다
+    const byLabel = (Object.entries(STATUS_LABEL) as [InquiryStatus, string][]).find(([, l]) => norm(l) === statusText)?.[0] ?? STATUS_ALIAS[statusText.replace(/\(.*?\)/g, "").split("·")[0]];
     const status: InquiryStatus = confirm || revisit ? "confirmed" : byLabel ?? (memo ? "in_progress" : "new");
     const base = [name, main?.channel ?? "", main?.date ?? "", productText].join("|");
     const n = (used.get(base) ?? 0) + 1; used.set(base, n);
@@ -109,9 +110,9 @@ export async function buildInquiryWorkbook(items: Inquiry[], today: string): Pro
     row.getCell(5).value = q.name; row.getCell(6).value = q.productText || null; row.getCell(7).value = q.route || null;
     if (q.confirmText) row.getCell(q.revisit ? 9 : 8).value = q.confirmText;
     row.getCell(10).value = [q.memo, q.message ? `[고객 문의] ${q.message}` : ""].filter(Boolean).join(" / ") || null;
-    row.getCell(12).value = q.phone || null; row.getCell(13).value = STATUS_LABEL[q.status];
+    row.getCell(12).value = q.phone || null; row.getCell(13).value = phaseText(v);
     for (let c = 1; c <= cols.length; c++) { const cell = row.getCell(c); cell.font = { ...FONT }; cell.border = BORDER; cell.alignment = { vertical: "middle", wrapText: c === 10, horizontal: c === 10 || c === 6 ? "left" : "center" }; }
-    if (v.status === "confirmed") { row.getCell(8).fill = fill("FFFFFF00"); row.getCell(9).fill = fill("FFFFFF00"); }
+    if (v.won) { row.getCell(8).fill = fill("FFFFFF00"); row.getCell(9).fill = fill("FFFFFF00"); }
   });
   ws.views = [{ state: "frozen", ySplit: 1 }];
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };

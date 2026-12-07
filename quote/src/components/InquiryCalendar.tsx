@@ -39,11 +39,11 @@ export default function InquiryCalendar({ items, basis, month, day, today, onBas
       if (!m) { unknown++; continue; }
       months.set(m, (months.get(m) ?? 0) + 1);
       if (m !== month) continue;
-      total++; if (q.status === "confirmed") confirmed++;
+      total++; if (q.won) confirmed++;
       const d = dayOf(q, basis);
       if (!d) { monthOnly++; continue; }
       const cell = days.get(d) ?? { count: 0, confirmed: 0, parts: new Map<string, number>() };
-      cell.count++; if (q.status === "confirmed") cell.confirmed++;
+      cell.count++; if (q.won) cell.confirmed++;
       // 칸 안의 내역: 문의일 기준이면 접수 채널, 출발일 기준이면 목적지
       for (const k of basis === "received" ? [CHANNEL_LABEL[q.channel]] : q.destinations) cell.parts.set(k, (cell.parts.get(k) ?? 0) + 1);
       days.set(d, cell);

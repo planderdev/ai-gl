@@ -285,8 +285,13 @@ export interface VipBenefit {
 
 /** 문의 접수 채널: 인스타(플러그인) · 카카오 채널 · 직판 · 홈페이지(/sgl 상담 폼) · 기타 */
 export type InquiryChannel = "instagram" | "kakao" | "direct" | "web" | "etc";
-/** 문의 진행 단계: 신규 → 상담중 → 출발 확정 | 종료 */
-export type InquiryStatus = "new" | "in_progress" | "confirmed" | "closed";
+/**
+ * 문의 진행 단계(저장되는 값): 신규(상담 대기) → 상담 완료 → 견적서 송부 → 출발 확정 | 종료.
+ * `in_progress` 는 예전 ‘상담중’과 같은 값이다(이름만 ‘상담 완료’로 바뀌었다). ‘여행 중’과 여행을 마친 뒤의 ‘종료’는 저장하지 않고 출발일·귀국일로 읽을 때 정한다(`phaseOf`).
+ */
+export type InquiryStatus = "new" | "in_progress" | "quoted" | "confirmed" | "closed";
+/** 상담 완료 뒤의 갈래: 보류 · 견적 중 */
+export type InquiryConsult = "hold" | "quoting";
 /**
  * 문의 한 건(문의관리). 엑셀 '문의관리현황 목록' 한 줄에 해당한다.
  * 출발날짜·지역은 담당자가 적은 글 그대로 두고, 날짜·출발지·목적지·인원은 읽을 때 풀어낸다(src/lib/inquiries/parse.ts).
@@ -305,6 +310,10 @@ export interface Inquiry {
   route: string; // 고객이 원하는 지역(인천-가고시마)
   people?: number | null;
   status: InquiryStatus;
+  /** 상담 완료(in_progress)일 때의 갈래. 다른 단계에서는 쓰지 않는다 */
+  consult?: InquiryConsult;
+  /** 귀국일 YYYY-MM-DD. 진행 화면에서 일정을 저장하면 채워진다(‘여행 중 → 종료’ 자동 전환의 기준) */
+  returnDate?: string;
   confirmText?: string; // 출발 확정 내용(12월20일 출발 2명 확정)
   revisit?: boolean; // 재방문 고객
   memo: string; // 비고(상담 경과)
@@ -317,6 +326,72 @@ export interface Inquiry {
   createdAt: string;
   updatedAt: string;
 }
+
+/** 수배 체크: 미수배 · 수배 요청 · 수배 확정 · 해당 없음(손님 발권 항공처럼 수배하지 않는 항목) */
+export type FlowArrange = "none" | "requested" | "confirmed" | "na";
+export interface FlowFlight { id: string; label: "out" | "in"; airline: string; flightNo: string; date: string; dep: string; from: string; to: string; arrDate: string; arr: string }
+export interface FlowStay { id: string; hotel: string; roomType: string; checkIn: string; nights: number; rooms: number; reservationNo: string; tel: string; address: string }
+export interface FlowRound { id: string; course: string; date: string; teeOff: string; holes: number; memo: string }
+/** 예약 일행. 여권번호 · 생년월일 · 주민등록번호 · 여권 사본은 저장하지 않는다(수배서 엑셀의 그 칸은 빈칸으로 나간다) */
+export interface FlowTraveler { id: string; nameKo: string; surname: string; given: string; gender: "" | "M" | "F"; type: string; phone: string }
+/** 판매요금 한 줄: 판매항목(기본상품가 · 추가요금) · 요금구분 · 구분(성인) · 금액 · 인원 */
+export interface FlowPriceLine { id: string; item: string; fareType: string; paxType: string; unit: number; qty: number }
+export type FlowPayKind = "deposit" | "balance" | "full";
+export type FlowPayMethod = "card" | "bank";
+export type FlowPayStatus = "requested" | "paid" | "cancelled";
+/** 결제 요청 한 건. 금액은 견적 총액 안에서만 요청한다(취소한 요청은 합계에서 뺀다) */
+export interface FlowPayment { id: string; kind: FlowPayKind; method: FlowPayMethod; amount: number; dueDate: string; link: string; memo: string; status: FlowPayStatus; requestedAt: string; requestedBy: string; paidDate?: string; paidBy?: string }
+/** 일정표의 하루. 줄에는 `{출발편}` · `{귀국편}` · `{호텔}` · `{골프}` 같은 자리표를 쓸 수 있다(문서를 만들 때 그날의 값으로 바뀐다) */
+export interface FlowDay { lines: string[]; breakfast: string; lunch: string; dinner: string }
+export interface FlowItinerary { head: string; days: FlowDay[]; notes: { label: string; text: string }[] }
+export interface FlowLog { at: string; by: string; type: "stage" | "quote" | "arrange" | "payment" | "confirm" | "local"; text: string; forced?: boolean }
+/**
+ * 문의 한 건의 진행 기록(견적 · 수배 · 결제 · 확정서 · 일정표). 문의 id 와 같은 id 로 건별 저장한다(`inquiry-flows`).
+ * 문의 목록(한 파일)은 가볍게 두려고 여기에 따로 둔다 — 목록은 이 기록을 읽지 않는다.
+ */
+export interface InquiryFlow {
+  id: string;
+  code: string; // 행사코드(행사명 칸에 인쇄)
+  title: string; // 상품명
+  agent: string; // 대리점(직판 등)
+  manager: string; // 담당(연락처)
+  productId?: string; // 불러온 원가표
+  saleType: "" | "air" | "land";
+  departDate: string;
+  returnDate: string;
+  people: number;
+  bookerName: string;
+  bookerPhone: string;
+  flights: FlowFlight[];
+  stays: FlowStay[];
+  rounds: FlowRound[];
+  travelers: FlowTraveler[];
+  priceLines: FlowPriceLine[];
+  discount: number; // 총금액 할인(원)
+  discountNote: string;
+  includes: string[];
+  excludes: string[];
+  quoteNote: string;
+  quoteValidUntil: string;
+  /** 견적서 발행 기록. 고쳐서 다시 발행하면 version 이 오른다 */
+  quote: { version: number; issuedAt?: string; issuedBy?: string; total?: number };
+  /** 수배 체크(항공 · 호텔 · 골프장)와 수배서의 그 밖의 칸 */
+  arrange: { air: FlowArrange; hotel: FlowArrange; golf: FlowArrange; memo: string };
+  booking: { meal: string; insurance: string; golfPack: string; option: string; remark: string };
+  payments: FlowPayment[];
+  /** 확정서 · 일정표 발행 기록(‘확정서로 변환하기’). forced 는 조건이 채워지지 않은 채 넘긴 경우 */
+  confirm: { issuedAt?: string; issuedBy?: string; forced?: boolean };
+  itinerary: FlowItinerary;
+  /** 단계별 담당자: 견적서 · 수배서 · 확정서 */
+  assignees: { quote: string; arrange: string; confirm: string };
+  /** 현지 케어비(현지 수금 현금). 매출에 넣지 않는 금액이라 `localfee.view` 가 있는 역할에만 보내고 문서에는 싣지 않는다 */
+  localCare?: { perPerson: number; people: number; collected: number; memo: string; updatedAt?: string; updatedBy?: string };
+  logs: FlowLog[];
+  createdAt: string;
+  updatedAt: string;
+}
+/** 일정표 양식(‘기존 일정 불러오기’). 지역 · 박수별로 저장해 두고 다른 문의에서 불러온다 */
+export interface ItineraryTemplate { id: string; name: string; region: string; itinerary: FlowItinerary; createdAt: string; updatedAt: string }
 
 /** 정산 항목 구분: 항공비 · 호텔비 · 골프비 · 차량/이동비 · 식비 · 보험료 · 기타경비 · 기타수익 */
 export type SettlementCategory = "air" | "hotel" | "golf" | "vehicle" | "meal" | "insurance" | "etc" | "income";

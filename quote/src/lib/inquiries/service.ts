@@ -14,7 +14,7 @@ const managed = () => collection<Inquiry>("inquiries");
 const web = () => recordCollection<CmsItem>("cms-inquiries");
 
 const s = (v: unknown) => (v == null ? "" : String(v));
-const STATUS_IN: Record<string, InquiryStatus> = { new: "new", in_progress: "in_progress", confirmed: "confirmed", closed: "closed", done: "closed" };
+const STATUS_IN: Record<string, InquiryStatus> = { new: "new", in_progress: "in_progress", quoted: "quoted", confirmed: "confirmed", closed: "closed", done: "closed" };
 const WEB_CHANNELS: InquiryChannel[] = ["instagram", "kakao", "direct", "web", "etc"];
 /**
  * 공개 폼 접수분 → 문의 한 건.
@@ -27,6 +27,7 @@ function fromWeb(it: CmsItem): Inquiry {
     id: it.id, channel: WEB_CHANNELS.find((c) => c === s(it.channel)) ?? "web", receivedDate: created.slice(0, 10), name: s(it.name), phone: s(it.phone) || undefined,
     departText: s(it.depart_text), departDate: s(it.depart_date) || undefined, productText: s(it.product_title), route: s(it.region),
     people: typeof it.people === "number" ? it.people : null, status: STATUS_IN[s(it.status)] ?? "new",
+    ...(s(it.consult) === "hold" || s(it.consult) === "quoting" ? { consult: s(it.consult) as "hold" | "quoting" } : {}), ...(s(it.return_date) ? { returnDate: s(it.return_date) } : {}),
     confirmText: s(it.confirm_text) || undefined, revisit: it.revisit === true || undefined, memo: s(it.admin_memo), message: s(it.message) || undefined,
     source: ownForm ? "sgl-form" : "sgl-web", createdAt: created, updatedAt: s(it.updated_at) || created,
   };
@@ -43,6 +44,8 @@ function toWebPatch(p: Partial<Inquiry>): Record<string, unknown> {
   if (p.route !== undefined) o.region = p.route;
   if (p.people !== undefined) o.people = p.people;
   if (p.status !== undefined) o.status = p.status;
+  if (p.consult !== undefined) o.consult = p.consult ?? "";
+  if (p.returnDate !== undefined) o.return_date = p.returnDate ?? "";
   if (p.confirmText !== undefined) o.confirm_text = p.confirmText ?? "";
   if (p.revisit !== undefined) o.revisit = !!p.revisit;
   if (p.memo !== undefined) o.admin_memo = p.memo;
@@ -104,7 +107,7 @@ export async function updateInquiry(id: string, patch: Partial<Inquiry>): Promis
   const cur = await managed().get(id);
   if (cur) {
     const next = { ...cur, ...patch, id, createdAt: cur.createdAt, updatedAt: nowIso() } as Record<string, unknown>;
-    for (const k of ["phone", "departDate", "people", "confirmText", "revisit", "message", "extraChannels"]) { const v = next[k]; if (v == null || v === "" || v === false || (Array.isArray(v) && !v.length)) delete next[k]; }
+    for (const k of ["phone", "departDate", "people", "confirmText", "revisit", "message", "extraChannels", "consult", "returnDate"]) { const v = next[k]; if (v == null || v === "" || v === false || (Array.isArray(v) && !v.length)) delete next[k]; }
     return managed().upsert(next as unknown as Inquiry);
   }
   const w = await web().get(id).catch(() => null);
@@ -142,4 +145,4 @@ export async function mergeInquiries(rows: Inquiry[], overwrite: boolean): Promi
   if (out.length) await managed().upsertMany(out);
   return sum;
 }
-const tidyInquiry = (q: Inquiry): Inquiry => { const o = { ...q } as Record<string, unknown>; for (const k of ["phone", "departDate", "people", "confirmText", "revisit", "message", "extraChannels"]) { const v = o[k]; if (v == null || v === "" || v === false || (Array.isArray(v) && !v.length)) delete o[k]; } return o as unknown as Inquiry; };
+const tidyInquiry = (q: Inquiry): Inquiry => { const o = { ...q } as Record<string, unknown>; for (const k of ["phone", "departDate", "people", "confirmText", "revisit", "message", "extraChannels", "consult", "returnDate"]) { const v = o[k]; if (v == null || v === "" || v === false || (Array.isArray(v) && !v.length)) delete o[k]; } return o as unknown as Inquiry; };

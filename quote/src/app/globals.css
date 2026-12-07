@@ -77,6 +77,8 @@ a { color: inherit; text-decoration: none; }
 .admin-chip--success { background: var(--admin-success-soft); color: var(--admin-success); }
 .admin-chip--warning { background: var(--admin-warning-soft); color: var(--admin-warning); }
 .admin-chip--danger { background: var(--admin-danger-soft); color: var(--admin-danger); }
+.admin-chip--strong { background: var(--admin-primary); color: var(--admin-text-inverse); }
+.admin-chip--go { background: var(--admin-success); color: var(--admin-text-inverse); }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.cell-input), select, textarea { background: var(--admin-input-bg); border: 1px solid var(--admin-border); border-radius: var(--radius-10); padding: 0 var(--space-12); height: 38px; font-size: var(--font-size-13); color: var(--admin-text); transition: border-color var(--duration-base), box-shadow var(--duration-base); }
 textarea { height: auto; padding: var(--space-8) var(--space-12); }
@@ -154,6 +156,19 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .doc-table__empty { height: 30mm; }
 .doc-foot { margin-top: auto; padding-top: 2.6mm; border-top: 1px solid var(--admin-border-strong); font-size: 8pt; line-height: 1.55; color: var(--admin-text-muted); break-inside: avoid; break-before: avoid; }
 .doc-foot b { color: var(--admin-text-strong); }
+/* 문의 진행 문서: 칸이 많은 표 · 내부 문서(수배서) 표시 */
+.doc-grid th, .doc-grid td { padding: 1.4mm 2mm; font-size: 9pt; text-align: center; border-left: 1px solid var(--admin-border-soft); }
+.doc-grid th:first-child, .doc-grid td:first-child { border-left: 0; }
+.doc-grid .doc-lines { text-align: left; }
+.doc-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doc-total td { background: var(--admin-primary-soft); font-weight: var(--font-weight-extrabold); }
+.doc-pre { white-space: pre-line; }
+.doc-draft { margin-right: 2mm; padding: 0.4mm 2mm; border: 1px solid var(--admin-danger); border-radius: 1mm; color: var(--admin-danger); }
+.doc-internal { padding: 1.4mm 3mm; border-radius: 1.5mm; background: var(--admin-warning-soft); color: var(--admin-warning); font-size: 9pt; font-weight: var(--font-weight-bold); }
+.doc-sheet--internal .doc-head { border-bottom-color: var(--admin-warning); }
+.doc-sheet--internal .doc-section h2::before { background: var(--admin-warning); }
+.doc-sheet--internal .doc-kv th { background: var(--admin-warning-soft); }
+.doc-sheet + .doc-sheet { margin-top: 6mm; }
 @media screen and (max-width: 640px) { .doc-sheet { min-height: 0; padding: 6mm 5mm; } .doc-two { grid-template-columns: 1fr; } .doc-head { flex-direction: column; align-items: flex-start; } .doc-head__title { text-align: left; } }
 @media print {
   body:has(.doc-sheet) { background: #fff; }
@@ -163,6 +178,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   /* 쪽 나눔이 브라우저마다 고르게 되도록 인쇄할 때는 flex 를 풀고 간격을 margin 으로 준다 */
   .doc-sheet { display: block; width: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
   .doc-sheet > * + * { margin-top: 3.4mm; }
+  .doc-sheet + .doc-sheet { margin-top: 0; break-before: page; }
+  .doc-internal, .doc-draft, .doc-total td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* ---------- 기능소개서(/features): 인쇄하면 화면 틀을 빼고 본문만 나간다 ---------- */
