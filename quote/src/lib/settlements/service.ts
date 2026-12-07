@@ -348,7 +348,8 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 export async function syncPaidBookings(): Promise<{ created: number; cancelled: string[] }> {
   const list = await bookings().list().catch((e) => { console.error("[settlements] 예약을 읽지 못했습니다", e); return [] as SglBooking[]; });
   const cancelled = list.filter((b) => b.status === "cancelled").map((b) => b.id);
-  const paid = list.filter((b) => (b.status === "paid" || b.status === "confirmed") && ISO_DAY.test(String(b.date ?? "")) && Number(b.people) >= 1);
+  // 문의 진행에서 만든 예약(source: inquiry)은 `inquiries/flow-booking.ts` 가 정산과 입금 줄을 맞춘다 — 여기서 또 넣으면 입금이 두 번 잡힌다
+  const paid = list.filter((b) => b.source !== "inquiry" && (b.status === "paid" || b.status === "confirmed") && ISO_DAY.test(String(b.date ?? "")) && Number(b.people) >= 1);
   if (!paid.length) return { created: 0, cancelled };
   const linked = new Map((await store().list()).filter((s) => s.bookingId).map((s) => [s.bookingId!, normalize(s)]));
   let created = 0;

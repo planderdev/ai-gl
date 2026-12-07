@@ -12,7 +12,7 @@ import { krw } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-/** 정산관리 › 정산 현황: 예약(행사)별 판매·입금·지급·수익 */
+/** 상담/예약 › 정산 현황: 예약(행사)별 판매·입금·지급·수익 */
 export default async function SettlementsPage() {
   const sync = await syncPaidBookings();
   const [items, list, groups, user, staff] = await Promise.all([listSettlements(), products().list(), productGroups().list(), currentActor(), staffNames()]);
@@ -24,7 +24,7 @@ export default async function SettlementsPage() {
   return (
     <>
       <PageHead
-        crumb="정산"
+        crumb="상담/예약"
         title="정산 현황"
         desc="예약 한 건마다 고객에게 받은 돈(판매·입금)과 호텔·골프장·차량·식비·항공으로 나갈 돈(지급 항목)을 맞춰 수익을 봅니다. 정산을 등록하면 원가표의 그 출발일 원가가 지급 항목으로 들어오고, 결제된 고객 사이트 예약은 자동으로 정산이 만들어집니다."
         stats={[

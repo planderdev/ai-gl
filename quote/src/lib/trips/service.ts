@@ -4,6 +4,8 @@ import { listItems, type CmsItem } from "@/lib/cms/service";
 import { products } from "@/lib/products/service";
 import { listSettlements } from "@/lib/settlements/service";
 import { addDays } from "@/lib/pricing/date";
+import type { FlowProgress } from "@/lib/inquiries/flow";
+import { ledgerHref, progressFrom } from "./labels";
 
 /**
  * 행사(Trip) = 예약 한 건을 예약관리(cms-bookings)와 정산(settlements) 양쪽에서 모아 본 것.
@@ -49,14 +51,19 @@ export interface Trip {
   channel: string; // 접수 경로
   manager: string;
   requestNote: string;
-  href: string; // 상세 화면
+  href: string; // 상세 화면(예약 수정 · 정산 상세)
+  /** 예약 한 건의 화면: 예약 정보 + 그 안의 정산 */
+  ledgerHref: string;
+  /** 문의 진행에서 만든 예약이면 그 문의 id 와 진행 체크(선금 · 항공 · 현지 · 확정서 · 잔금) */
+  inquiryId?: string;
+  progress: FlowProgress | null;
 }
 
 const s = (v: unknown) => (v == null ? "" : String(v));
 const n = (v: unknown) => Number(v) || 0;
 const DAY = /^\d{4}-\d{2}-\d{2}/;
 const day = (v: unknown) => (DAY.test(s(v)) ? s(v).slice(0, 10) : "");
-const CHANNEL: Record<string, string> = { "sgl-web": "고객 사이트", admin: "관리자 등록", manual: "관리자 등록" };
+const CHANNEL: Record<string, string> = { "sgl-web": "고객 사이트", admin: "관리자 등록", manual: "관리자 등록", inquiry: "문의 진행" };
 const channelOf = (b: CmsItem) => { const base = CHANNEL[s(b.source)] ?? (s(b.source) || "관리자 등록"); const utm = s(b.utm_source); return utm ? `${base} · ${utm}` : base; };
 const statusOf = (v: unknown): TripStatus => (["pending", "paid", "confirmed", "cancelled"].includes(s(v)) ? (s(v) as TripStatus) : "pending");
 const refundOf = (v: unknown): Trip["refundStatus"] => (s(v) === "requested" || s(v) === "done" ? (s(v) as Trip["refundStatus"]) : "none");
@@ -81,11 +88,12 @@ function fromBooking(b: CmsItem, st: Settlement | undefined, regionOf: Map<strin
   return {
     key: b.id, code: b.id, bookingId: b.id, settlementId: st?.id, settlementCode: st?.code,
     customerName: s(b.customer_name), phone: s(b.customer_phone), productId: s(b.product_id) || undefined, productName: st?.productName || s(b.product_title),
-    region: st?.region || regionOf.get(s(b.product_id)) || "", departDate: depart, returnDate: day(b.return_date) || (depart ? addDays(depart, nights) : ""), nights, people: n(b.people),
+    region: st?.region || regionOf.get(s(b.product_id)) || s(b.region), departDate: depart, returnDate: day(b.return_date) || (depart ? addDays(depart, nights) : ""), nights, people: n(b.people),
     saleAmount: sale, paidAmount: paid, receivable: status === "cancelled" ? 0 : sale - paid, status,
     bookedAt: day(b.created_at), ...cancelDayOf(b, status), cancelReason: s(b.cancel_reason),
     refundStatus: refundOf(b.refund_status), refundAmount: n(b.refund_amount), refundDate: day(b.refund_date),
     channel: channelOf(b), manager: st?.manager ?? "", requestNote: s(b.request_note), href: `/cms/bookings/${encodeURIComponent(b.id)}`,
+    ledgerHref: ledgerHref(b.id), inquiryId: s(b.inquiry_id) || undefined, progress: s(b.inquiry_id) ? progressFrom(b.flow_progress) : null,
   };
 }
 function fromSettlement(st: Settlement): Trip {
@@ -93,7 +101,7 @@ function fromSettlement(st: Settlement): Trip {
     key: st.id, code: st.code, settlementId: st.id, settlementCode: st.code, customerName: st.customerName, phone: "", productId: st.productId, productName: st.productName, region: st.region,
     departDate: st.departDate, returnDate: st.returnDate, nights: st.nights, people: st.people, saleAmount: st.saleAmount, paidAmount: st.paidAmount, receivable: st.saleAmount - st.paidAmount,
     status: "confirmed", bookedAt: st.createdAt.slice(0, 10), cancelDate: "", cancelDateFrom: "", cancelReason: "", refundStatus: "none", refundAmount: 0, refundDate: "",
-    channel: "정산 직접 등록", manager: st.manager ?? "", requestNote: "", href: `/settlements/${st.id}`,
+    channel: "정산 직접 등록", manager: st.manager ?? "", requestNote: "", href: `/settlements/${st.id}`, ledgerHref: ledgerHref(st.id), progress: null,
   };
 }
 

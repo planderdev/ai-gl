@@ -4,6 +4,7 @@ import { listItems } from "@/lib/cms/service";
 import { guardSite } from "@/lib/sgl/access";
 import { loadCatalog } from "@/lib/sgl/catalog";
 import { HERO_SLIDES, PAY_METHOD_LABEL, todayKstIso } from "@/lib/sgl/config";
+import { listPosters, posterHref } from "@/lib/sgl/posters";
 import { Icon } from "./_ui/icons";
 import Landing from "./_ui/Landing";
 
@@ -20,7 +21,8 @@ async function loadFaqs() {
 
 export default async function SglHome() {
   if (!(await guardSite()).allowed) return null;
-  const [{ config, packages }, faqs] = await Promise.all([loadCatalog(), loadFaqs()]);
+  // 포스터 상품을 읽지 못해도 첫 화면은 뜬다
+  const [{ config, packages }, faqs, posters] = await Promise.all([loadCatalog(), loadFaqs(), listPosters().catch(() => [])]);
   // 마지막 히어로 장의 설명에는 지금 판매 중인 지역을 적는다
   const regions = [...new Set(packages.map((p) => p.region))];
   const slides = HERO_SLIDES.map((s, i) => (i === 2 && regions.length ? { ...s, desc: `${regions.join(" · ")} — 직항으로 닿는 일본 골프 여행지` } : s));
@@ -29,6 +31,21 @@ export default async function SglHome() {
   return (
     <>
       <Landing packages={packages} slides={slides} today={todayKstIso()} minPax={config.minPax} maxPax={config.maxPax} />
+
+      {posters.length > 0 && (
+        <section className="sgl-sec" id="posters">
+          <div className="sgl-sec__head"><div><h2 className="sgl-h2">포스터 상품</h2><p className="sgl-sub">일정과 요금은 포스터에서 확인하시고, 출발일 · 인원에 맞는 안내는 상담으로 받아 보세요.</p></div></div>
+          <div className="sgl-posters">
+            {posters.map((p) => (
+              <Link key={p.id} href={posterHref(p.id)} className="sgl-poster">
+                {/* eslint-disable-next-line @next/next/no-img-element -- 비공개 저장소의 이미지를 공개 여부를 확인하는 경로로 내보낸다 */}
+                <img src={p.image} alt={p.alt} loading="lazy" />
+                <span className="sgl-poster__body"><b>{p.title}</b>{(p.region || p.period) && <small>{[p.region, p.period].filter(Boolean).join(" · ")}</small>}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="sgl-sec" id="how">
         <div className="sgl-sec__head"><div><h2 className="sgl-h2">상담부터 결제까지, 한 곳에서</h2><p className="sgl-sub">원하시는 방법으로 시작하세요. 일정이 정해졌다면 바로 예약하셔도 됩니다.</p></div></div>

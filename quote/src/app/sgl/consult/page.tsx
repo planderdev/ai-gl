@@ -3,6 +3,7 @@ import Link from "next/link";
 import { guardSite } from "@/lib/sgl/access";
 import { findSheet, loadCatalog } from "@/lib/sgl/catalog";
 import { dateKo } from "@/lib/sgl/config";
+import { findPoster } from "@/lib/sgl/posters";
 import { ConsultForm } from "../_ui/Forms";
 import { Icon } from "../_ui/icons";
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "상담 문의", description: "일정
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 
-/** 상담 신청. 상세에서 넘어오면 보던 상품·출발일·인원이 미리 채워진다 */
+/** 상담 신청. 상세에서 넘어오면 보던 상품·출발일·인원이 미리 채워진다. 포스터 상품에서 넘어오면(poster) 문의 내용에 그 상품 이름이 미리 적힌다 */
 export default async function ConsultPage({ searchParams }: Props) {
   if (!(await guardSite()).allowed) return null;
   const sp = await searchParams;
@@ -20,6 +21,7 @@ export default async function ConsultPage({ searchParams }: Props) {
   const packageId = packages.some((p) => p.id === one(sp.package)) ? one(sp.package) : "";
   const hit = packageId ? findSheet(catalog, one(sp.sheet)) : null;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(one(sp.date)) ? one(sp.date) : "";
+  const poster = one(sp.poster) ? await findPoster(one(sp.poster)).catch(() => null) : null;
   return (
     <div className="sgl-page">
       <div className="sgl-narrow">
@@ -29,9 +31,10 @@ export default async function ConsultPage({ searchParams }: Props) {
         <div className="sgl-two">
           <section className="sgl-panel">
             <ConsultForm tel={config.tel} regions={[...new Set(packages.map((p) => p.region))]} packages={packages.map((p) => ({ id: p.id, title: `${p.title}${p.airline ? ` (${p.airline})` : ""}`, region: p.region }))}
-              initial={{ packageId, sheetId: hit?.sheet.id ?? "", date, people: one(sp.pax).replace(/\D/g, "").slice(0, 2) }} />
+              initial={{ packageId, sheetId: hit?.sheet.id ?? "", date, people: one(sp.pax).replace(/\D/g, "").slice(0, 2), message: poster ? `[포스터 상품] ${poster.title} 문의드립니다.` : "" }} />
           </section>
           <aside>
+            {poster && <div className="sgl-panel"><h2 className="sgl-h3">보고 계신 상품</h2><p style={{ margin: 0 }}><b>{poster.title}</b></p>{(poster.region || poster.period) && <p className="sgl-muted" style={{ margin: "4px 0 0" }}>{[poster.region, poster.period].filter(Boolean).join(" · ")}</p>}</div>}
             {hit && <div className="sgl-panel"><h2 className="sgl-h3">보고 계신 상품</h2><p style={{ margin: 0 }}><b>{hit.pkg.title}</b></p><p className="sgl-muted" style={{ margin: "4px 0 0" }}>{hit.sheet.label}{date ? ` · ${dateKo(date)} 출발` : ""}</p></div>}
             <div className="sgl-panel">
               <h2 className="sgl-h3">바로 연락하기</h2>

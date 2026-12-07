@@ -146,6 +146,8 @@ export function salePerPersonOf(row: QuoteRow): number {
 /* ---------- 여러 정산을 묶어 보는 값(현황·수익·지급 화면과 엑셀 공용) ---------- */
 export type SettlementStage = keyof typeof STAGE_LABEL;
 export const STAGES: SettlementStage[] = ["open", "confirmed", "closed"];
+/** 단계 표시 색(정산 현황 · 정산 상세 · 예약 화면 공용 — 서버 컴포넌트에서도 쓰므로 클라이언트 컴포넌트 파일에 두지 않는다) */
+export const STAGE_CHIP: Record<SettlementStage, string> = { open: "admin-chip admin-chip--warning", confirmed: "admin-chip", closed: "admin-chip admin-chip--gray" };
 export const RECEIPT_METHOD_LABEL = { bank: "계좌이체", card: "카드", cash: "현금", etc: "기타" } as const;
 
 export interface GroupSummary {

@@ -36,7 +36,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
   const pick = cats.includes(cat as SettlementCategory) ? (cat as SettlementCategory) : "";
   const shown = pick ? lines.filter((l) => l.category === pick) : [...lines].sort((x, y) => CATEGORIES.indexOf(x.category) - CATEGORIES.indexOf(y.category));
   const counts: Partial<Record<DetailTab, number>> = { money: st?.receipts.length ?? 0, costs: lines.length, log: b?.logs.length ?? 0 };
-  const settleLink = st ? <Link href={`/settlements/${st.id}`} className="font-bold text-[var(--admin-primary)] hover:underline">정산 {st.code}</Link> : null;
+  const settleLink = st ? <Link href={`${t.ledgerHref}#settlement`} className="font-bold text-[var(--admin-primary)] hover:underline">정산 {st.code}</Link> : null;
 
   return (
     <RevealPanel watch={t.key} className="admin-card">
@@ -46,8 +46,9 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
           <p className="admin-card__desc mt-1">{t.productName || "(상품명 없음)"} · {t.customerName} · {t.departDate ? dayLabel(t.departDate) : "출발일 미정"}{t.returnDate ? ` ~ ${dayLabel(t.returnDate)}` : ""} · {t.people}명</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Link href={t.href} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-edit-line" /> {t.bookingId ? "예약 상세" : "정산 상세"}</Link>
-          {st && t.bookingId && <Link href={`/settlements/${st.id}`} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-calculator-line" /> 정산 상세</Link>}
+          <Link href={t.ledgerHref} className="admin-btn admin-btn--primary admin-btn--xs"><i className="ri-calculator-line" /> 예약 · 정산</Link>
+          {t.inquiryId && <Link href={`/inquiries/${encodeURIComponent(t.inquiryId)}`} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-chat-check-line" /> 문의 진행</Link>}
+          {t.bookingId && <Link href={t.href} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-edit-line" /> 예약 수정</Link>}
           {!off && <Link href={docHref(t.key)} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-file-list-3-line" /> 확정서</Link>}
           {!off && <Link href={docHref(t.key, "itinerary")} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-route-line" /> 일정표</Link>}
           <Link href={hrefOf("/bookings/status", query)} scroll={false} className="admin-btn admin-btn--light admin-btn--xs" aria-label="상세 닫기"><i className="ri-close-line" /> 닫기</Link>

@@ -343,7 +343,7 @@ export const depositMatchSchema = z.object({ matches: z.array(z.object({ settlem
 
 /**
  * 문의 진행(견적 · 수배 · 결제 · 확정서 · 일정표). 화면이 통째로 보내는 저장 본문이라 기본값을 두지 않는다.
- * 결제 요청 · 발행 기록 · 이력 · 현지 케어비는 이 본문으로 받지 않고 동작(flowActionSchema)으로만 바꾼다.
+ * 결제 요청 · 발행 기록 · 이력 · 현지 현금 수취 · 예약 연결은 이 본문으로 받지 않고 동작(flowActionSchema)으로만 바꾼다.
  */
 const dayOrEmpty = z.union([date, z.literal("")]);
 const txt = (max: number) => z.string().trim().max(max);
@@ -362,9 +362,9 @@ export const flowBodySchema = z.object({
   stays: z.array(z.object({ id: rowKey, hotel: txt(100), roomType: txt(40), checkIn: dayOrEmpty, nights: z.number().int().min(0).max(60), rooms: z.number().int().min(0).max(200), reservationNo: txt(60), tel: txt(40), address: txt(200) })).max(10),
   rounds: z.array(z.object({ id: rowKey, course: txt(100), date: dayOrEmpty, teeOff: txt(20), holes: z.number().int().min(0).max(54), memo: txt(200) })).max(20),
   travelers: z.array(z.object({ id: rowKey, nameKo: txt(40), surname: txt(40), given: txt(60), gender: z.enum(["", "M", "F"]), type: txt(10), phone: txt(30) })).max(60),
-  priceLines: z.array(z.object({ id: rowKey, item: txt(40), fareType: txt(60), paxType: txt(20), unit: z.number().int().min(0).max(1_000_000_000), qty: z.number().int().min(0).max(999) })).max(30),
+  priceLines: z.array(z.object({ id: rowKey, item: txt(40), fareType: txt(60), paxType: txt(20), unit: z.number().int().min(0).max(1_000_000_000), qty: z.number().int().min(0).max(999), alt: txt(30).optional() })).max(30),
   discount: z.number().int().min(0).max(1_000_000_000), discountNote: txt(100),
-  includes: z.array(txt(200)).max(40), excludes: z.array(txt(200)).max(40), quoteNote: z.string().max(2000), quoteValidUntil: dayOrEmpty,
+  includes: z.array(txt(200)).max(40), excludes: z.array(txt(200)).max(40), quoteNote: z.string().max(2000),
   arrange: z.object({ air: flowArrange, hotel: flowArrange, golf: flowArrange, memo: z.string().max(1000) }),
   booking: z.object({ meal: txt(100), insurance: txt(100), golfPack: txt(100), option: txt(200), remark: z.string().max(1000) }),
   itinerary: flowItinerary,
@@ -373,10 +373,11 @@ export const flowBodySchema = z.object({
 /** 결제 링크는 http(s) 주소만 받는다(화면에서 그대로 링크로 건다) */
 const payLink = z.union([z.literal(""), z.string().trim().max(500).regex(/^https?:\/\//i, "결제 링크는 http:// 또는 https:// 로 시작해야 합니다")]);
 export const flowActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("issue-quote") }),
+  z.object({ action: z.literal("issue-quote"), kind: z.enum(["check", "pay"]) }),
   z.object({ action: z.literal("stage"), to: z.enum(["new", "in_progress", "quoted", "confirmed", "closed"]), consult: z.enum(["hold", "quoting", ""]).nullable().optional(), force: z.boolean().optional(), note: txt(200).optional() }),
   z.object({ action: z.literal("pay-add"), kind: z.enum(["deposit", "balance", "full"]), method: z.enum(["card", "bank"]), amount: z.number().int().min(1, "요청 금액을 넣으세요").max(1_000_000_000), dueDate: dayOrEmpty, link: payLink, memo: txt(300) }),
   z.object({ action: z.literal("pay-set"), paymentId: rowKey, status: z.enum(["requested", "paid", "cancelled"]).optional(), paidDate: dayOrEmpty.optional(), dueDate: dayOrEmpty.optional(), link: payLink.optional(), memo: txt(300).optional() }),
-  z.object({ action: z.literal("local-care"), perPerson: z.number().int().min(0).max(100_000_000), people: z.number().int().min(0).max(999), collected: z.number().int().min(0).max(1_000_000_000), memo: z.string().max(1000) }),
+  z.object({ action: z.literal("local-add"), date, item: z.string().trim().min(1, "내역을 적으세요").max(80), currency: z.enum(["KRW", "JPY"]), amount: z.number().int().min(1, "금액을 넣으세요").max(1_000_000_000), memo: txt(300) }),
+  z.object({ action: z.literal("local-remove"), entryId: rowKey }),
 ]);
 export const itineraryTemplateSchema = z.object({ id: txt(60).optional(), name: z.string().trim().min(1, "양식 이름을 입력하세요").max(60), region: txt(40), itinerary: flowItinerary });

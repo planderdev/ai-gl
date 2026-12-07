@@ -16,7 +16,7 @@ import { can } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
-/** 정산관리 › 정산 상세(예약 한 건) */
+/** 상담/예약 › 정산 현황 › 정산 상세(예약 한 건). 예약에 붙은 정산은 예약 화면(`/bookings/[key]`) 안에서도 같은 편집 화면으로 연다 */
 export default async function SettlementPage({ params }: PageProps<"/settlements/[id]">) {
   const s = await getSettlement(decodeId((await params).id));
   if (!s) notFound();
@@ -34,12 +34,12 @@ export default async function SettlementPage({ params }: PageProps<"/settlements
   return (
     <>
       <PageHead
-        crumb="정산"
+        crumb="상담/예약"
         title={<>정산 {s.code}</>}
         desc={<><Link href="/settlements" className="font-bold text-[var(--admin-primary)]"><i className="ri-arrow-left-line" /> 정산 현황</Link> · {s.productName || "상품명 없음"} · {s.customerName} · {s.departDate} ~ {s.returnDate}</>}
         actions={<SettlementTabs current="list" />}
       />
-      <SettlementEditor key={s.updatedAt} initial={s} suppliers={suppliers} partnerActive={partnerActive} managers={[...new Set([...staff, ...all.map((x) => x.manager ?? "").filter(Boolean)])]} today={todayKst()} booking={s.bookingId ? { id: s.bookingId, cancelled: booking?.status === "cancelled" } : null} hasProduct={!!product} canStage={can(actor?.role, "settlement.stage")} canPay={can(actor?.role, "line.pay")} canProfit={can(actor?.role, "profit.view")} voucherOf={voucherOf} />
+      <SettlementEditor key={s.updatedAt} initial={s} suppliers={suppliers} partnerActive={partnerActive} managers={[...new Set([...staff, ...all.map((x) => x.manager ?? "").filter(Boolean)])]} today={todayKst()} booking={s.bookingId ? { id: s.bookingId, cancelled: booking?.status === "cancelled", source: booking?.source } : null} hasProduct={!!product} canStage={can(actor?.role, "settlement.stage")} canPay={can(actor?.role, "line.pay")} canProfit={can(actor?.role, "profit.view")} voucherOf={voucherOf} />
     </>
   );
 }

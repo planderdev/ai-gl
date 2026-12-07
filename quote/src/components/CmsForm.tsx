@@ -29,6 +29,43 @@ function SelectField({ f, value, onChange }: { f: FieldDef; value: string; onCha
   );
 }
 
+/**
+ * 이미지 칸: 고른 파일을 바로 올리고(`/api/cms-files`) 돌려받은 파일 이름을 값으로 둔다. 문서에 반영되는 것은 ‘저장’을 누른 뒤다.
+ * 크기 · 종류는 서버가 다시 본다(여기 검사는 미리 알리는 용도).
+ */
+const IMAGE_MAX = 4 * 1024 * 1024;
+function ImageField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > IMAGE_MAX) { setErr("이미지는 4MB 이하만 올릴 수 있습니다"); return; }
+    setBusy(true); setErr("");
+    try {
+      const res = await fetch("/api/cms-files", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || typeof j.name !== "string") { setErr(j.error ?? "이미지를 올리지 못했습니다"); return; }
+      onChange(j.name);
+    } catch { setErr("이미지를 올리지 못했습니다. 잠시 뒤 다시 해 주세요."); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="flex flex-wrap items-start gap-4">
+      {/* eslint-disable-next-line @next/next/no-img-element -- 비공개 저장소의 이미지를 로그인 세션으로 읽는다(이미지 최적화 경로를 거치지 않는다) */}
+      {value ? <img src={`/api/cms-files/${encodeURIComponent(value)}`} alt="올린 이미지 미리 보기" className="max-h-72 max-w-[240px] rounded-xl border border-[var(--admin-border)] object-contain" />
+        : <div className="grid h-40 w-32 place-items-center rounded-xl border border-dashed border-[var(--admin-border)] text-xs text-[var(--admin-text-soft)]">이미지 없음</div>}
+      <div className="flex flex-col gap-2">
+        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={pick} disabled={busy} aria-label="이미지 파일 고르기" />
+        {busy && <span className="text-xs text-[var(--admin-text-muted)]">올리는 중…</span>}
+        {value && !busy && <button type="button" className="admin-btn admin-btn--light admin-btn--xs w-fit" onClick={() => onChange("")}><i className="ri-close-line" /> 이미지 빼기</button>}
+        {err && <span className="text-xs text-[var(--admin-danger)]" role="alert">{err}</span>}
+      </div>
+    </div>
+  );
+}
+
 /** 섹션·필드 정의로 폼을 그리는 공용 에디터 (컬렉션 문서 / 설정 탭 공용) */
 export function FieldGrid({ sections, value, onChange }: { sections: SectionDef[]; value: Rec; onChange: (k: string, v: unknown) => void }) {
   const [showPw, setShowPw] = useState(false);
@@ -41,6 +78,14 @@ export function FieldGrid({ sections, value, onChange }: { sections: SectionDef[
             {s.fields.map((f) => {
               const v = value[f.name];
               const cls = f.full || ["textarea", "html", "list", "json"].includes(f.type) ? "md:col-span-2 xl:col-span-3" : "";
+              // 이미지 칸은 label 로 감싸지 않는다(미리 보기 그림을 눌렀을 때 파일 고르기가 열리지 않게)
+              if (f.type === "image") return (
+                <div key={f.name} className={`block text-sm ${cls}`}>
+                  <span className="admin-label mb-1 block">{f.label}</span>
+                  <ImageField value={toInput(f, v)} onChange={(x) => onChange(f.name, x)} />
+                  {f.help && <span className="admin-help mt-1 block">{f.help}</span>}
+                </div>
+              );
               return (
                 <label key={f.name} className={`block text-sm ${cls}`}>
                   <span className="admin-label mb-1 block">{f.label}</span>

@@ -5,7 +5,7 @@ import PageHead from "@/components/PageHead";
 import PrintButton from "@/components/PrintButton";
 import { decodeId } from "@/lib/api";
 import { todayKst } from "@/lib/crawler/airseoul";
-import { ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, FLOW_DOCS, FLOW_DOC_ICON, FLOW_DOC_LABEL, PAY_KIND_LABEL, PAY_STATUS_LABEL, checkOutOf, dayShort, dayText, flowDocHref, flowExcelHref, flowHref, isInternalDoc, lineTotal, needsConfirm, periodText, won, type FlowDocKind } from "@/lib/inquiries/flow";
+import { AIRFARE_NOTICE, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, FLOW_DOCS, FLOW_DOC_ICON, FLOW_DOC_LABEL, PAY_KIND_LABEL, PAY_STATUS_LABEL, QUOTE_KIND_LABEL, SCHEDULE_TERMS, checkOutOf, dayShort, dayText, flowDocHref, flowExcelHref, flowHref, isInternalDoc, lineTotal, needsConfirm, periodText, won, type FlowDocKind } from "@/lib/inquiries/flow";
 import { docSubject, flowDocData, type FlowDocData } from "@/lib/inquiries/flow-docs";
 import { oneOf } from "@/lib/period";
 
@@ -22,7 +22,8 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/inq
 
 /**
  * 상담/예약 › 문의관리 › 문서: 문의 한 건의 견적서 · 수배서 · 확정서 · 일정표를 인쇄 · PDF 저장용으로 연다.
- * 견적서 · 확정서 · 일정표는 고객 문서, 수배서는 내부 문서(주황색 머리 + ‘내부용’ 표시)다. 현지 케어비 기록은 어느 문서에도 없다.
+ * 견적서 · 확정서 · 일정표는 고객 문서, 수배서는 내부 문서(주황색 머리 + ‘내부용’ 표시)다. 현지 현금 수취 기록은 어느 문서에도 없다.
+ * 견적서는 받은 양식의 순서를 따른다: 여행정보 → 요금안내(선택안별 총합계) → 상품정보 → 상세일정 → 참고사항 → 결제 안내 → 안내(일정 변경 조건 · 항공 요금 · 취소).
  */
 export default async function InquiryDocPage({ params, searchParams }: PageProps<"/inquiries/[id]/docs">) {
   const [{ id: raw }, sp] = await Promise.all([params, searchParams]);
@@ -33,6 +34,8 @@ export default async function InquiryDocPage({ params, searchParams }: PageProps
   const sheets: Exclude<FlowDocKind, "pack">[] = kind === "pack" ? ["confirm", "itinerary"] : [kind];
   const warn = "rounded-xl bg-[var(--admin-warning-soft)] px-3 py-2 text-sm text-[var(--admin-warning)]";
   const note = "rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2 text-sm text-[var(--admin-text-muted)]";
+  // 선택안이 둘 이상이면 결제용으로 발행했더라도 확인용 견적이다(고객이 아직 고르지 않았다)
+  const quoteKind = d.alts.length > 1 && d.quoteKind ? "check" : d.quoteKind;
   return (
     <>
       <div className="doc-noprint flex flex-col gap-4">
@@ -47,7 +50,10 @@ export default async function InquiryDocPage({ params, searchParams }: PageProps
           </>}
         />
         {needsConfirm(kind) && !d.issued && <p className={warn}><i className="ri-error-warning-line" /> 아직 출발 확정 전이라 ‘미리 보기 · 미확정’ 표시가 함께 인쇄됩니다. 진행 화면에서 ‘확정서로 변환하기’를 누르면 정식 문서가 됩니다.</p>}
-        {kind === "quote" && !d.flow.quote.issuedAt && <p className={warn}><i className="ri-error-warning-line" /> 아직 발행하지 않은 견적서입니다. 진행 화면에서 ‘견적서 발행’을 누르면 발행 기록이 남습니다.</p>}
+        {kind === "quote" && !d.flow.quote.issuedAt && <p className={warn}><i className="ri-error-warning-line" /> 아직 발행하지 않은 견적서입니다. 진행 화면에서 ‘확인용 견적서 발행’(고객이 보고 고르는 견적) 또는 ‘결제용 견적서 발행’(최종 금액)을 누르면 발행 기록이 남습니다.</p>}
+        {kind === "quote" && quoteKind === "check" && <p className={note}><i className="ri-information-line" /> 확인용 견적서입니다. 고객이 확인한 뒤 진행 화면에서 ‘결제용 견적서(최종)’를 발행해야 결제를 요청할 수 있습니다.{d.alts.length > 1 ? ` 선택안 ${d.alts.length}개의 총합계가 따로 나옵니다.` : ""}</p>}
+        {kind === "quote" && !d.cancelLines.length && <p className={note}><i className="ri-information-line" /> 취소 · 환불 안내는 설정 › 취소/환불 설정에 취소 수수료 표를 넣으면 견적서에 함께 나옵니다. <Link href="/cms/settings/cancellation" className="font-bold underline">취소/환불 설정 열기</Link></p>}
+        {kind === "booking" && !d.paidOk && <p className={warn}><i className="ri-error-warning-line" /> 아직 입금이 확인되지 않은 건입니다. 수배는 결제(선금 또는 전액)가 확인된 뒤에 시작합니다 — 이 수배서에는 ‘결제 확인 전’ 표시가 함께 인쇄됩니다.</p>}
         {kind === "quote" && d.quoteStale && <p className={warn}><i className="ri-error-warning-line" /> 견적서를 발행한 뒤 총액이 바뀌었습니다({won(d.flow.quote.total ?? 0)} → {won(d.total)}). 진행 화면에서 다시 발행하세요.</p>}
         {!isInternalDoc(kind) && kind !== "itinerary" && !d.bank && <p className={note}><i className="ri-information-line" /> 입금 계좌는 설정 › 결제 설정에서 ‘예약 문서에 계좌 표시’를 켜야 문서에 나옵니다. <Link href="/cms/settings/payment" className="font-bold underline">결제 설정 열기</Link></p>}
       </div>
@@ -57,9 +63,9 @@ export default async function InquiryDocPage({ params, searchParams }: PageProps
           {isInternalDoc(k) && <p className="doc-internal"><i className="ri-lock-2-line" /> 내부용 · 현지 수배(컨펌 요청) 문서 — 고객에게 보내지 않습니다</p>}
           <header className="doc-head">
             <div><p className="doc-brand">{d.issuer.brand}</p><p className="doc-company">{d.issuer.company}</p></div>
-            <div className="doc-head__title"><h1>{TITLE[k]}</h1><p>{needsConfirm(k) && !d.issued ? <b className="doc-draft">미리 보기 · 미확정</b> : null} 발행일 {dayText(d.today)}{k === "quote" && d.flow.quote.version > 1 ? ` · ${d.flow.quote.version}판` : ""}</p></div>
+            <div className="doc-head__title"><h1>{TITLE[k]}</h1><p>{needsConfirm(k) && !d.issued ? <b className="doc-draft">미리 보기 · 미확정</b> : null}{k === "booking" && !d.paidOk ? <b className="doc-draft">결제 확인 전</b> : null}{k === "quote" && quoteKind ? <b className="doc-kind">{QUOTE_KIND_LABEL[quoteKind]}{quoteKind === "pay" ? " · 최종" : ""}</b> : null} 발행일 {dayText(d.today)}{k === "quote" && d.flow.quote.version > 1 ? ` · ${d.flow.quote.version}판` : ""}</p></div>
           </header>
-          {k === "quote" && <QuoteDoc d={d} />}
+          {k === "quote" && <QuoteDoc d={d} final={quoteKind === "pay"} />}
           {k === "booking" && <BookingDoc d={d} />}
           {k === "confirm" && <ConfirmDoc d={d} />}
           {k === "itinerary" && <ItineraryDoc d={d} />}
@@ -89,18 +95,18 @@ function Summary({ d }: { d: FlowDocData }) {
     </section>
   );
 }
-function Price({ d }: { d: FlowDocData }) {
+function Price({ d, title = "판매요금" }: { d: FlowDocData; title?: string }) {
   const f = d.flow;
   return (
     <section className="doc-section">
-      <h2>판매요금</h2>
+      <h2>{title}</h2>
       <table className="doc-table doc-grid">
         <thead><tr><th>판매항목</th><th>요금구분</th><th>구분</th><th className="doc-num">금액</th><th className="doc-num">인원</th><th className="doc-num">합계금액</th></tr></thead>
         <tbody>
-          {f.priceLines.map((l) => <tr key={l.id}><td>{l.item}</td><td>{l.fareType}</td><td>{l.paxType}</td><td className="doc-num">{won(l.unit)}</td><td className="doc-num">{l.qty}</td><td className="doc-num">{won(lineTotal(l))}</td></tr>)}
+          {f.priceLines.map((l) => <tr key={l.id}><td>{l.item}{d.alts.length > 1 && l.alt?.trim() ? <span className="doc-table__detail">{l.alt.trim()}</span> : null}</td><td>{l.fareType}</td><td>{l.paxType}</td><td className="doc-num">{won(l.unit)}</td><td className="doc-num">{l.qty}</td><td className="doc-num">{won(lineTotal(l))}</td></tr>)}
           {!f.priceLines.length && <tr><td colSpan={6}>&nbsp;</td></tr>}
           {f.discount > 0 && <tr><td colSpan={5} className="doc-num">할인{f.discountNote ? ` (${f.discountNote})` : ""}</td><td className="doc-num">−{won(f.discount)}</td></tr>}
-          <tr className="doc-total"><td colSpan={5} className="doc-num">총합계</td><td className="doc-num">{won(d.total)}</td></tr>
+          {d.alts.map((a) => <tr key={a.alt} className="doc-total"><td colSpan={5} className="doc-num">총합계{d.alts.length > 1 ? ` · ${a.alt}` : ""}{a.perPerson != null && a.total > 0 ? <span className="doc-muted"> (1인 {won(a.perPerson)})</span> : null}</td><td className="doc-num">{won(a.total)}</td></tr>)}
         </tbody>
       </table>
     </section>
@@ -157,28 +163,83 @@ function Bank({ d }: { d: FlowDocData }) {
   return d.bank ? <tr><th>입금 계좌</th><td colSpan={3}>{[d.bank.name, d.bank.account, d.bank.holder && `예금주 ${d.bank.holder}`].filter(Boolean).join(" · ")}</td></tr> : null;
 }
 
-function QuoteDoc({ d }: { d: FlowDocData }) {
+function QuoteDoc({ d, final }: { d: FlowDocData; final: boolean }) {
   const f = d.flow;
   const live = f.payments.filter((p) => p.status !== "cancelled");
+  const hotels = [...new Set(f.stays.map((x) => [x.hotel, x.roomType].filter(Boolean).join(" ")).filter(Boolean))];
+  const courses = [...new Set(f.rounds.map((g) => g.course).filter(Boolean))];
+  const holes = f.rounds.reduce((a, g) => a + (g.holes || 0), 0);
   return (
     <>
-      <p className="doc-lead">{f.bookerName ? <><b>{f.bookerName}</b> 님께 </> : null}아래와 같이 견적을 안내해 드립니다.{f.quoteValidUntil ? ` 이 견적은 ${dayText(f.quoteValidUntil)}까지 유효합니다.` : ""}</p>
-      <Summary d={d} />
-      <Price d={d} />
-      <Trip d={d} reservationNo={false} />
-      <Notes d={d} />
-      {(live.length > 0 || d.bank || f.quoteNote.trim()) && (
+      <p className="doc-lead">{f.bookerName ? <><b>{f.bookerName}</b> 님께 </> : null}{final ? "확인하신 내용으로 최종 견적(결제 금액)을 안내해 드립니다." : "아래와 같이 견적을 안내해 드립니다."}</p>
+      <section className="doc-section">
+        <h2>여행정보</h2>
+        <table className="doc-kv">
+          <tbody>
+            <tr><th>상품명</th><td colSpan={3}>{f.title || f.code}</td></tr>
+            <tr><th>여행기간</th><td colSpan={3}>{[dayText(f.departDate), dayText(f.returnDate)].filter(Boolean).join(" ~ ") || "미정"} {periodText(f)}</td></tr>
+            <tr><th>예약자</th><td>{f.bookerName ? `${f.bookerName} 님` : ""}</td><th>인원</th><td>{f.people > 0 ? `${f.people}명` : ""}</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <Price d={d} title="요금안내" />
+      {(hotels.length > 0 || courses.length > 0 || f.includes.length > 0 || f.excludes.length > 0) && (
+        <section className="doc-section">
+          <h2>상품정보</h2>
+          <table className="doc-kv">
+            <tbody>
+              {hotels.length > 0 && <tr><th>호텔</th><td>{hotels.join(" · ")}</td></tr>}
+              {courses.length > 0 && <tr><th>이용 골프장</th><td>{courses.join(" · ")}{holes > 0 ? ` (총 ${holes}홀)` : ""}</td></tr>}
+              {f.includes.length > 0 && <tr><th>포함사항</th><td><ol className="doc-list doc-list--num">{f.includes.map((x, i) => <li key={i}>{x}</li>)}</ol></td></tr>}
+              {f.excludes.length > 0 && <tr><th>불포함사항</th><td><ol className="doc-list doc-list--num">{f.excludes.map((x, i) => <li key={i}>{x}</li>)}</ol></td></tr>}
+            </tbody>
+          </table>
+        </section>
+      )}
+      {d.days.some((day) => day.lines.length > 0) && (
+        <section className="doc-section doc-section--flow">
+          <h2>상세일정</h2>
+          <table className="doc-table doc-grid">
+            <thead><tr><th>날짜</th><th>일정</th><th>식사</th></tr></thead>
+            {d.days.map((day) => (
+              <tbody key={day.n}>
+                <tr>
+                  <td className="doc-table__day">{day.n}일차{day.date && <span className="doc-table__detail">{dayShort(day.date)}</span>}</td>
+                  <td><ul className="doc-lines">{day.lines.map((l, i) => <li key={i}>{l}</li>)}</ul></td>
+                  <td className="doc-table__stay"><ul className="doc-lines">{day.meals.map((m) => <li key={m}>{m}</li>)}</ul></td>
+                </tr>
+              </tbody>
+            ))}
+          </table>
+        </section>
+      )}
+      {f.quoteNote.trim() && (
+        <section className="doc-section">
+          <h2>참고사항</h2>
+          <p className="doc-pre">{f.quoteNote.trim()}</p>
+        </section>
+      )}
+      {(live.length > 0 || d.bank) && (
         <section className="doc-section">
           <h2>결제 안내</h2>
           <table className="doc-kv">
             <tbody>
               {live.map((p) => <tr key={p.id}><th>{PAY_KIND_LABEL[p.kind]}</th><td>{won(p.amount)}</td><th>기한</th><td>{p.dueDate ? `${dayText(p.dueDate)}까지` : ""}{p.status === "paid" ? ` · ${PAY_STATUS_LABEL.paid}` : ""}</td></tr>)}
               <Bank d={d} />
-              {f.quoteNote.trim() && <tr><th>안내</th><td colSpan={3} className="doc-pre">{f.quoteNote.trim()}</td></tr>}
             </tbody>
           </table>
         </section>
       )}
+      <section className="doc-section doc-notice">
+        <h2>안내</h2>
+        <div>
+          <h3>일정 변경</h3>
+          <p>{SCHEDULE_TERMS.head}</p>
+          <ol className="doc-list doc-list--num">{SCHEDULE_TERMS.items.map((x) => <li key={x}>{x}</li>)}</ol>
+        </div>
+        {d.airNotice && <div><h3>항공 요금</h3><p>{AIRFARE_NOTICE}</p></div>}
+        {d.cancelLines.length > 0 && <div><h3>취소 · 환불</h3><ul className="doc-list">{d.cancelLines.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+      </section>
     </>
   );
 }

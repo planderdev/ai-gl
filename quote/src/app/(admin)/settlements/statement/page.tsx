@@ -32,7 +32,7 @@ export default async function StatementPage({ searchParams }: PageProps<"/settle
   return (
     <>
       <PageHead
-        crumb="정산"
+        crumb="상담/예약"
         title="수지계산서"
         desc="출발일이 이 기간에 드는 정산을 한 줄씩 펼쳤습니다. 수익 = 판매금액 + 기타수익 − 총경비. 정산중인 건은 금액이 바뀔 수 있으니 확정된 숫자만 보려면 범위를 ‘확정 이상’이나 ‘마감만’으로 바꾸세요."
         stats={[

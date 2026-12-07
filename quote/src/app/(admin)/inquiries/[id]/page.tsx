@@ -17,8 +17,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "문의 진행" };
 
 /**
- * 상담/예약 › 문의관리 › 문의 진행: 문의 한 건을 견적서 → 수배서 → 결제 → 확정서 · 일정표 순서로 진행한다.
- * 현지 케어비 기록은 `localfee.view` 가 있는 역할에만 내려보낸다(화면에서 숨기는 것이 아니라 서버에서 뺀다).
+ * 상담/예약 › 문의관리 › 문의 진행: 문의 한 건을 견적서(확인용 → 결제용) → 결제 → 수배서 → 확정서 · 일정표 순서로 진행한다.
+ * 입금이 확인되면 예약 · 정산이 자동으로 만들어진다(`flow-booking.ts`). 현지 현금 수취 기록은 `localfee.view` 가 있는 역할에만 내려보낸다(화면에서 숨기는 것이 아니라 서버에서 뺀다).
  */
 export default async function InquiryFlowPage({ params }: PageProps<"/inquiries/[id]">) {
   const id = decodeId((await params).id);
@@ -36,7 +36,7 @@ export default async function InquiryFlowPage({ params }: PageProps<"/inquiries/
       <PageHead
         crumb="상담/예약"
         title={<>문의 진행 <span className="text-[var(--admin-text-muted)]">· {q.name || "(이름 없음)"}</span></>}
-        desc={<><Link href="/inquiries" className="font-bold text-[var(--admin-primary)]"><i className="ri-arrow-left-line" /> 문의관리</Link> · {q.receivedDate ? `${mdLabel(q.receivedDate)} 접수` : "접수일 없음"} · {CHANNEL_LABEL[q.channel]}{q.productText ? ` · ${q.productText}` : ""}{q.route ? ` · ${q.route}` : ""}. 견적서 → (고객 OK) → 수배서(현지 컨펌) → 결제 → 확정서 · 일정표 순서로 진행합니다.</>}
+        desc={<><Link href="/inquiries" className="font-bold text-[var(--admin-primary)]"><i className="ri-arrow-left-line" /> 문의관리</Link> · {q.receivedDate ? `${mdLabel(q.receivedDate)} 접수` : "접수일 없음"} · {CHANNEL_LABEL[q.channel]}{q.productText ? ` · ${q.productText}` : ""}{q.route ? ` · ${q.route}` : ""}. 견적서(확인용) → 고객 확인 → 견적서(결제용) → 결제 → 수배서(현지 컨펌) → 확정서 · 일정표 순서로 진행합니다. 입금이 확인되면 예약이 자동으로 만들어집니다.</>}
         stats={[
           { label: "출발일", value: v.confirmDate || v.departIso || q.departText || "미정" },
           { label: "인원", value: v.confirmPeople ?? v.peopleCount ?? "-" },

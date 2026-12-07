@@ -1,12 +1,13 @@
 import ExcelJS from "exceljs";
-import { ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, FLOW_DOC_LABEL, PAY_KIND_LABEL, PAY_STATUS_LABEL, checkOutOf, dayShort, dayText, lineTotal, periodText, type FlowDocKind } from "./flow";
+import { AIRFARE_NOTICE, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, FLOW_DOC_LABEL, PAY_KIND_LABEL, PAY_STATUS_LABEL, QUOTE_KIND_LABEL, SCHEDULE_TERMS, checkOutOf, dayShort, dayText, lineTotal, periodText, type FlowDocKind } from "./flow";
 import type { FlowDocData } from "./flow-docs";
 
 /**
  * 문의 진행 문서의 엑셀. 담당자가 쓰던 양식(확정서 · 일정표 · 예약서)의 구역 순서와 칸 이름을 그대로 따른다 — 구역이나 칸을 바꾸려면 사용자 확인.
+ * - 견적서: 여행정보 → 요금안내(선택안별 총합계 · 합계는 엑셀 수식) → 상품정보(호텔 · 이용 골프장 · 포함 · 불포함) → 상세일정 → 참고사항 → 결제 안내 → 안내(일정 변경 조건 · 항공 요금 · 취소). 유효기간 칸은 없다.
  * - 확정서: 예약정보 → 판매요금(합계는 엑셀 수식) → 항공정보 → 숙박정보 → 골프장정보 → 예약일행 → 비고(포함 · 불포함)
  * - 일정표: 날짜 | 일정 | 비고(식사) + 호텔정보 · 입국심사등록 · 현지안내문의처 · 유의사항
- * - 수배서(예약서 Booking Form): 기간 · 대리점 · 인원 · 담당 · 항공 · 보험 · 호텔 · 식사 · 상품명 · 상품가 … + Name list. 여권번호 · 생년월일 칸은 저장하지 않는 값이라 빈칸으로 나간다.
+ * - 수배서(예약서 Booking Form): 기간 · 대리점 · 인원 · 담당 · 항공 · 보험 · 호텔 · 식사 · 상품명 · 상품가 … + Name list. 여권번호 · 생년월일 칸은 저장하지 않는 값이라 빈칸으로 나간다. 입금이 확인되지 않은 건은 제목에 ‘결제 확인 전’이 붙는다.
  * 고객 문서(견적서 · 확정서 · 일정표)는 남색, 내부 문서(수배서)는 주황색 머리로 구분한다.
  */
 type Cell = [value: ExcelJS.CellValue, span: number, opt?: Opt];
@@ -54,20 +55,28 @@ const footer = (ws: ExcelJS.Worksheet, r: number, cols: number, d: FlowDocData, 
 
 /** 확정서 · 견적서가 함께 쓰는 40칸짜리 표(원본 확정서의 칸 나눔) */
 const N = 40;
-function priceBlock(ws: ExcelJS.Worksheet, r: number, d: FlowDocData, t: { head: string; soft: string }) {
-  const f = d.flow;
-  r = line(ws, r, [["■ 판매요금", N, { bold: true, align: "left", fill: t.soft }]]);
+function priceBlock(ws: ExcelJS.Worksheet, r: number, d: FlowDocData, t: { head: string; soft: string }, title = "■ 판매요금") {
+  const f = d.flow, many = d.alts.length > 1;
+  r = line(ws, r, [[title, N, { bold: true, align: "left", fill: t.soft }]]);
   const H: Opt = { bold: true, fill: t.soft };
   r = line(ws, r, [["판매항목", 8, H], ["요금구분", 8, H], ["구분", 4, H], ["금액", 7, H], ["인원", 4, H], ["합계금액", 9, H]]);
-  const first = r;
+  const SUMCOL = colLetter(32), first = r, rowOf = new Map<string, number>();
   for (const l of f.priceLines) {
+    rowOf.set(l.id, r);
     // 금액(21~27번째 칸) × 인원(28~31번째 칸) — 원본 양식처럼 합계는 수식으로 둔다
-    r = line(ws, r, [[l.item, 8], [l.fareType, 8], [l.paxType, 4], [l.unit, 7, { fmt: WON, align: "right" }], [l.qty, 4], [{ formula: `${colLetter(21)}${r}*${colLetter(28)}${r}`, result: lineTotal(l) }, 9, { fmt: WON, align: "right" }]]);
+    r = line(ws, r, [[many && l.alt?.trim() ? `${l.item}\n[${l.alt.trim()}]` : l.item, 8], [l.fareType, 8], [l.paxType, 4], [l.unit, 7, { fmt: WON, align: "right" }], [l.qty, 4], [{ formula: `${colLetter(21)}${r}*${colLetter(28)}${r}`, result: lineTotal(l) }, 9, { fmt: WON, align: "right" }]], 1, many && l.alt?.trim() ? 32 : undefined);
   }
   if (!f.priceLines.length) r = line(ws, r, [["", 8], ["", 8], ["", 4], ["", 7], ["", 4], ["", 9]]);
-  const last = r - 1, sum = `SUM(${colLetter(32)}${first}:${colLetter(32)}${last})`;
-  if (f.discount > 0) r = line(ws, r, [[`할인${f.discountNote ? ` (${f.discountNote})` : ""}`, 31, { align: "right" }], [-f.discount, 9, { fmt: WON, align: "right" }]]);
-  r = line(ws, r, [["총합계", 31, { bold: true, align: "right", fill: t.soft }], [{ formula: f.discount > 0 ? `${sum}+${colLetter(32)}${r - 1}` : sum, result: d.total }, 9, { bold: true, fmt: WON, align: "right", fill: t.soft }]]);
+  const last = r - 1;
+  let discountRow = 0;
+  if (f.discount > 0) { discountRow = r; r = line(ws, r, [[`할인${f.discountNote ? ` (${f.discountNote})` : ""}`, 31, { align: "right" }], [-f.discount, 9, { fmt: WON, align: "right" }]]); }
+  // 총합계: 선택안이 하나 이하면 전체 합, 둘 이상이면 선택안마다 한 줄(공통 줄 + 그 안의 줄)
+  for (const a of d.alts) {
+    const rows = f.priceLines.filter((l) => !l.alt?.trim() || l.alt.trim() === a.alt).map((l) => rowOf.get(l.id)!);
+    const sum = !many ? `SUM(${SUMCOL}${first}:${SUMCOL}${last})` : rows.length ? rows.map((n) => `${SUMCOL}${n}`).join("+") : "0";
+    const label = `총합계${many ? ` · ${a.alt}` : ""}${a.perPerson != null && a.total > 0 ? ` (1인 ${a.perPerson.toLocaleString("ko-KR")}원)` : ""}`;
+    r = line(ws, r, [[label, 31, { bold: true, align: "right", fill: t.soft }], [{ formula: discountRow ? `MAX(0,${sum}+${SUMCOL}${discountRow})` : sum, result: a.total }, 9, { bold: true, fmt: WON, align: "right", fill: t.soft }]]);
+  }
   return r;
 }
 function tripBlocks(ws: ExcelJS.Worksheet, r: number, d: FlowDocData, t: { head: string; soft: string }, opt: { reservationNo: boolean }) {
@@ -127,16 +136,52 @@ function confirmSheet(wb: ExcelJS.Workbook, d: FlowDocData) {
 function quoteSheet(wb: ExcelJS.Workbook, d: FlowDocData) {
   const t = TONE.customer, f = d.flow;
   const ws = sheet(wb, "견적서", Array(N).fill(2.6));
-  const L: Opt = { bold: true, fill: t.soft }, V: Opt = { align: "left" };
-  let r = headBlock(ws, "견 적 서", d, t, f.quoteValidUntil ? [[["견적 유효기간", 6, L], [`${dayText(f.quoteValidUntil)}까지`, 34, V]]] : []);
-  r = priceBlock(ws, r, d, t);
-  r = tripBlocks(ws, r, d, t, { reservationNo: false });
-  r = noteBlock(ws, r, d, t);
+  const L: Opt = { bold: true, fill: t.soft }, V: Opt = { align: "left" }, S: Opt = { bold: true, align: "left", fill: t.soft };
+  // 선택안이 둘 이상이면 결제용으로 발행했더라도 확인용 견적이다
+  const kind = d.alts.length > 1 && d.quoteKind ? "check" : d.quoteKind;
+  put(ws, 1, 1, N, `견 적 서${kind ? ` (${QUOTE_KIND_LABEL[kind]}${kind === "pay" ? " · 최종" : ""})` : ""}`, { bold: true, size: 20, fill: t.head, color: "FFFFFFFF", border: false });
+  ws.getRow(1).height = 40;
+  put(ws, 2, 1, N, `발신 ${d.issuer.brand}${d.issuer.company ? ` · ${d.issuer.company}` : ""}   발행일 ${dayText(d.today)}${f.quote.version > 1 ? ` · ${f.quote.version}판` : ""}`, { align: "right", size: 9, color: "FF6B7280", border: false });
+  let r = line(ws, 4, [["■ 여행정보", N, S]]);
+  r = line(ws, r, [["상품명", 6, L], [f.title || f.code, 34, V]]);
+  r = line(ws, r, [["여행기간", 6, L], [[[dayText(f.departDate), dayText(f.returnDate)].filter(Boolean).join(" ~ "), periodText(f)].filter(Boolean).join("  "), 34, V]]);
+  r = line(ws, r, [["예약자", 6, L], [f.bookerName ? `${f.bookerName} 님` : "", 14, V], ["인원", 6, L], [f.people ? `${f.people}명` : "", 14, V]]);
+  r = priceBlock(ws, r + 1, d, t, "■ 요금안내");
+
+  const hotels = [...new Set(f.stays.map((x) => [x.hotel, x.roomType].filter(Boolean).join(" ")).filter(Boolean))].join(" · ");
+  const courses = [...new Set(f.rounds.map((g) => g.course).filter(Boolean))].join(" · ");
+  const holes = f.rounds.reduce((a, g) => a + (g.holes || 0), 0);
+  const numbered = (list: string[]) => list.map((x, i) => `${i + 1}. ${x}`).join("\n");
+  r = line(ws, r + 1, [["■ 상품정보", N, S]]);
+  if (hotels) r = line(ws, r, [["호텔", 6, L], [hotels, 34, V]]);
+  if (courses) r = line(ws, r, [["이용 골프장", 6, L], [`${courses}${holes > 0 ? ` (총 ${holes}홀)` : ""}`, 34, V]]);
+  r = line(ws, r, [["포함사항", 6, L], [numbered(f.includes), 34, V]], 1, linesHeight(numbered(f.includes)));
+  r = line(ws, r, [["불포함사항", 6, L], [numbered(f.excludes), 34, V]], 1, linesHeight(numbered(f.excludes)));
+
+  if (d.days.some((day) => day.lines.length > 0)) {
+    r = line(ws, r + 1, [["■ 상세일정", N, S]]);
+    r = line(ws, r, [["날짜", 6, L], ["일정", 25, L], ["식사", 9, L]]);
+    for (const day of d.days) {
+      const lines = day.lines.join("\n"), meals = day.meals.join("\n");
+      r = line(ws, r, [[`${day.n}일차${day.date ? `\n${dayShort(day.date)}` : ""}`, 6, { bold: true }], [lines, 25, V], [meals, 9, { align: "left", size: 9 }]], 1, linesHeight(lines.split("\n").length >= meals.split("\n").length ? lines : meals, 15, 32));
+    }
+  }
+  if (f.quoteNote.trim()) {
+    r = line(ws, r + 1, [["■ 참고사항", N, S]]);
+    r = line(ws, r, [[f.quoteNote.trim(), N, V]], 1, linesHeight(f.quoteNote.trim()));
+  }
   const live = f.payments.filter((p) => p.status !== "cancelled");
-  r = line(ws, r + 1, [["■ 결제 안내", N, { bold: true, align: "left", fill: t.soft }]]);
-  for (const p of live) r = line(ws, r, [[PAY_KIND_LABEL[p.kind], 6, L], [p.amount, 10, { fmt: WON, align: "right" }], [p.dueDate ? `${dayText(p.dueDate)}까지` : "", 14, V], [PAY_STATUS_LABEL[p.status], 10]]);
-  if (d.bank) r = line(ws, r, [["입금 계좌", 6, L], [[d.bank.name, d.bank.account, d.bank.holder && `예금주 ${d.bank.holder}`].filter(Boolean).join(" · "), 34, V]]);
-  if (f.quoteNote.trim()) r = line(ws, r, [["안내", 6, L], [f.quoteNote.trim(), 34, V]], 1, linesHeight(f.quoteNote.trim()));
+  if (live.length || d.bank) {
+    r = line(ws, r + 1, [["■ 결제 안내", N, S]]);
+    for (const p of live) r = line(ws, r, [[PAY_KIND_LABEL[p.kind], 6, L], [p.amount, 10, { fmt: WON, align: "right" }], [p.dueDate ? `${dayText(p.dueDate)}까지` : "", 14, V], [PAY_STATUS_LABEL[p.status], 10]]);
+    if (d.bank) r = line(ws, r, [["입금 계좌", 6, L], [[d.bank.name, d.bank.account, d.bank.holder && `예금주 ${d.bank.holder}`].filter(Boolean).join(" · "), 34, V]]);
+  }
+  const terms = `${SCHEDULE_TERMS.head}\n${SCHEDULE_TERMS.items.map((x, i) => `${i + 1}. ${x}`).join("\n")}`;
+  const small: Opt = { align: "left", size: 9 };
+  r = line(ws, r + 1, [["■ 안내", N, S]]);
+  r = line(ws, r, [["일정 변경", 6, L], [terms, 34, small]], 1, linesHeight(terms, 15) + 15);
+  if (d.airNotice) r = line(ws, r, [["항공 요금", 6, L], [AIRFARE_NOTICE, 34, small]], 1, 32);
+  if (d.cancelLines.length) { const text = d.cancelLines.map((x) => `- ${x}`).join("\n"); r = line(ws, r, [["취소 · 환불", 6, L], [text, 34, small]], 1, linesHeight(text)); }
   footer(ws, r, N, d);
 }
 function itinerarySheet(wb: ExcelJS.Workbook, d: FlowDocData) {
@@ -178,7 +223,7 @@ function bookingSheet(wb: ExcelJS.Workbook, d: FlowDocData) {
   const t = TONE.internal, f = d.flow;
   const ws = sheet(wb, "예약서", [13, 13, 14, 9, 18, 16, 14, 16, 16], true);
   put(ws, 1, 1, 9, "내부용 · 현지 수배(컨펌 요청) 문서 — 고객에게 보내지 않습니다", { align: "left", size: 9, bold: true, color: "FFB45309", border: false });
-  put(ws, 2, 1, 9, "예약서(Booking Form)", { bold: true, size: 18, fill: t.head, color: "FFFFFFFF", border: false });
+  put(ws, 2, 1, 9, `예약서(Booking Form)${d.paidOk ? "" : " — 결제 확인 전"}`, { bold: true, size: 18, fill: t.head, color: "FFFFFFFF", border: false });
   ws.getRow(2).height = 36;
   const L: Opt = { bold: true, fill: t.soft }, V: Opt = { align: "left" };
   const pair = (r: number, a: string, av: ExcelJS.CellValue, b: string, bv: ExcelJS.CellValue, h?: number) => line(ws, r, [[a, 1, L], [av, 3, V], [b, 1, L], [bv, 4, V]], 1, h);

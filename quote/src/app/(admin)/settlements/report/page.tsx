@@ -55,7 +55,7 @@ export default async function SettlementReportPage({ searchParams }: PageProps<"
   return (
     <>
       <PageHead
-        crumb="정산"
+        crumb="상담/예약"
         title="수익 현황"
         desc="정산을 출발 월·지역·담당자·상품으로 묶은 수지입니다. 수익 = 판매금액 + 기타수익 − 총경비. 정산중인 건은 금액이 바뀔 수 있으니, 확정된 숫자만 보려면 ‘확정 이상’이나 ‘마감만’을 고르세요."
         stats={[

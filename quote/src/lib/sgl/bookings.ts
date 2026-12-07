@@ -29,7 +29,8 @@ const inquiries = () => recordCollection<CmsItem>("cms-inquiries");
 /* ---------- 예약번호 · 열람 토큰 ---------- */
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 헷갈리는 0·O·1·I 제외
 const randomCode = (n: number) => [...randomBytes(n)].map((b) => ALPHABET[b % ALPHABET.length]).join("");
-const newBookingNo = () => `SGL${nowLocal().slice(2, 10).replace(/-/g, "")}${randomCode(5)}`;
+/** 예약번호(SGL + 날짜 + 5자). 문의 진행에서 만드는 예약(`flow-booking.ts`)도 같은 번호를 쓴다 */
+export const newBookingNo = () => `SGL${nowLocal().slice(2, 10).replace(/-/g, "")}${randomCode(5)}`;
 export const normalizeBookingNo = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 const secret = () => process.env.AUTH_SECRET || process.env.CRAWLER_API_KEY || "aigl-dev-secret";

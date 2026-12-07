@@ -1,4 +1,4 @@
-import type { FlowArrange, FlowLog, FlowPayment, Inquiry, InquiryConsult, InquiryFlow, InquiryStatus, ItineraryTemplate } from "@/types";
+import type { FlowArrange, FlowLocalCash, FlowLog, FlowPayment, FlowQuoteKind, Inquiry, InquiryConsult, InquiryFlow, InquiryStatus, ItineraryTemplate } from "@/types";
 import { assertCan, can, type Actor, type Role } from "@/lib/auth/roles";
 import { collectionById } from "@/lib/cms/schema";
 import { listItems } from "@/lib/cms/service";
@@ -10,7 +10,8 @@ import { buildContext, productGroups, products } from "@/lib/products/service";
 import { publicOutline, publicTitleOf } from "@/lib/sgl/catalog";
 import { airportName } from "@/lib/sgl/config";
 import { collection, newId, nowIso, recordCollection } from "@/lib/store/collection";
-import { type FlowBody, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, PAY_KIND_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, confirmTextOf, defaultItinerary, isIsoDay, overRequestMessage, paySummary, quoteTotal, rowId, stageGate, won } from "./flow";
+import { type FlowBody, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, PAY_KIND_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, QUOTE_KIND_LABEL, altsOf, arrangeGateMessage, confirmTextOf, defaultItinerary, isIsoDay, localMoney, overRequestMessage, payGateMessage, paySummary, quoteTotal, rowId, stageGate, won } from "./flow";
+import { syncBooking } from "./flow-booking";
 import { CONSULT_LABEL, STATUS_LABEL, viewOf } from "./parse";
 import { getInquiry, updateInquiry } from "./service";
 
@@ -18,8 +19,10 @@ import { getInquiry, updateInquiry } from "./service";
  * 문의 진행 기록(견적 · 수배 · 결제 · 확정서 · 일정표)의 저장소.
  * - 문의 한 건에 기록 하나(`inquiry-flows`, 건별 저장). 문의 목록은 이 기록을 읽지 않는다.
  * - 단계는 `moveStage` 한 곳에서만 넘긴다(문의 목록의 상태 칸 · 진행 화면 · ‘확정서로 변환하기’ 모두). 조건이 남아 있으면 409 + reasons, `force` 면 넘기고 이력에 강제로 남긴다.
- * - 결제 요청은 `addPayment` · `setPayment` 로만 바꾼다(요청 합계가 견적 총액을 넘지 못한다). 화면이 보낸 저장 본문에서는 결제 · 발행 기록 · 이력 · 현지 케어비를 받지 않는다.
- * - 현지 케어비(`localCare`)는 `localfee.view` 가 있는 역할에만 내보낸다(`forRole`).
+ * - 결제 요청은 `addPayment` · `setPayment` 로만 바꾼다(요청 합계가 견적 총액을 넘지 못하고, **결제용 견적서**를 발행한 뒤에만 요청한다). 화면이 보낸 저장 본문에서는 결제 · 발행 기록 · 이력 · 현지 현금 수취 · 예약 연결을 받지 않는다.
+ * - 수배 체크를 ‘수배 요청 · 수배 확정’으로 바꾸는 일은 입금이 확인된 뒤에만 한다(`arrangeGateMessage` — 결제 없이는 수배하지 않는다).
+ * - 입금이 확인되면 예약 · 정산을 만들고 맞춘다(`flow-booking.ts` 의 `syncBooking`). 실패해도 문의 쪽 동작은 성공시키고 이력에 적는다.
+ * - 현지 현금 수취(`localCash`)는 `localfee.view` 가 있는 역할에만 내보낸다(`forRole`).
  */
 export class FlowError extends Error {
   constructor(message: string, public status = 409, public extra: Record<string, unknown> = {}) { super(message); }
@@ -38,21 +41,27 @@ export function blankFlow(q: Inquiry, today: string): InquiryFlow {
   const saleType: InquiryFlow["saleType"] = v.landOnly ? "land" : "";
   return {
     id: q.id, code: "", title: q.productText, agent: q.channel === "direct" ? "직판" : "", manager: "", saleType, departDate, returnDate, people: v.confirmPeople ?? v.peopleCount ?? 0,
-    bookerName: q.name, bookerPhone: q.phone ?? "", flights: [], stays: [], rounds: [], travelers: [], priceLines: [], discount: 0, discountNote: "", includes: [], excludes: [], quoteNote: "", quoteValidUntil: "",
+    bookerName: q.name, bookerPhone: q.phone ?? "", flights: [], stays: [], rounds: [], travelers: [], priceLines: [], discount: 0, discountNote: "", includes: [], excludes: [], quoteNote: "",
     quote: { version: 0 }, arrange: { air: saleType === "land" ? "na" : "none", hotel: "none", golf: "none", memo: "" }, booking: { meal: "", insurance: "", golfPack: "", option: "", remark: "" },
     payments: [], confirm: {}, itinerary: defaultItinerary({ departDate, returnDate, saleType }), assignees: { quote: "", arrange: "", confirm: "" }, logs: [], createdAt: now, updatedAt: now,
   };
 }
-export const getFlow = (id: string) => flows().get(id);
+/** 예전 기록 읽기: 현지 케어비(2026-12-07 양식)는 현지 현금 수취 한 줄로 바꿔 읽는다(받은 금액이 있을 때만) */
+function normalizeFlow(f: InquiryFlow): InquiryFlow {
+  if (f.localCash || !f.localCare) return f;
+  const { localCare: c, ...rest } = f, at = c.updatedAt ?? f.updatedAt;
+  return { ...rest, localCash: c.collected > 0 ? [{ id: "lc_legacy", date: at.slice(0, 10), item: "현지 케어비", currency: "KRW", amount: c.collected, memo: c.memo, at, by: c.updatedBy ?? "" }] : [] };
+}
+export const getFlow = async (id: string) => { const f = await flows().get(id); return f ? normalizeFlow(f) : null; };
 /** 화면 · 문서용: 저장된 기록, 없으면 빈 기록(saved 로 구분) */
 export async function loadFlow(q: Inquiry, today: string): Promise<{ flow: InquiryFlow; saved: boolean }> {
   const cur = await getFlow(q.id);
   return cur ? { flow: cur, saved: true } : { flow: blankFlow(q, today), saved: false };
 }
-/** 역할에 맞게 내보낸다: 현지 케어비와 그 이력은 권한이 있을 때만 */
+/** 역할에 맞게 내보낸다: 현지 현금 수취 기록과 그 이력은 권한이 있을 때만 */
 export function forRole(f: InquiryFlow, role: Role | null | undefined): InquiryFlow {
   if (can(role, "localfee.view")) return f;
-  const rest = { ...f }; delete rest.localCare;
+  const rest = { ...f }; delete rest.localCare; delete rest.localCash;
   return { ...rest, logs: f.logs.filter((l) => l.type !== "local") };
 }
 
@@ -72,6 +81,27 @@ async function syncInquiry(q: Inquiry, before: InquiryFlow | null, f: InquiryFlo
   if (Object.keys(patch).length) await updateInquiry(q.id, patch);
 }
 
+/**
+ * 예약 · 정산을 문의 진행에 맞춘다(입금이 확인된 문의만 예약이 생긴다). 맞추다 실패해도 던지지 않고 이력에 적는다 — 입금 확인 · 저장 · 단계 넘기기가 이 때문에 실패하면 안 된다.
+ * 바뀐 것이 있으면(예약 생성 · 알림) 기록을 다시 저장해 돌려준다.
+ */
+async function withBooking(q: Inquiry, f: InquiryFlow, actor: Actor | null | undefined, today: string): Promise<InquiryFlow> {
+  if (!f.bookingId && !f.payments.some((p) => p.status === "paid")) return f;
+  try {
+    const r = await syncBooking(q, f, today);
+    if (!r.created && !r.notes.length) return f;
+    if (r.created) { f.bookingId = r.bookingId; log(f, actor, "booking", `입금이 확인되어 예약 ${r.bookingId} 을 만들었습니다${r.settlementCode ? ` · 정산 ${r.settlementCode}` : ""}`); }
+    for (const n of r.notes) if (f.logs.at(-1)?.text !== n) log(f, actor, "booking", n);
+  } catch (e) {
+    console.error("[inquiry-flow] 예약 · 정산을 맞추지 못했습니다", f.id, String((e as Error)?.message ?? e).slice(0, 160));
+    const text = `예약 · 정산을 맞추지 못했습니다 — ${String((e as Error)?.message ?? "알 수 없는 오류").slice(0, 120)}`;
+    if (f.logs.at(-1)?.text === text) return f;
+    log(f, actor, "booking", text);
+  }
+  f.updatedAt = nowIso();
+  return flows().upsert(f);
+}
+
 export async function saveFlow(id: string, body: FlowBody, opts: { expect?: string; actor: Actor | null; today: string }): Promise<InquiryFlow> {
   const q = await need(id);
   const stored = await getFlow(id);
@@ -82,21 +112,28 @@ export async function saveFlow(id: string, body: FlowBody, opts: { expect?: stri
   if (productId) next.productId = productId; else if (productId === null) delete next.productId;
   const pay = paySummary(next);
   if (pay.requested > pay.total) throw new FlowError(`견적 총액(${won(pay.total)})이 이미 요청한 결제 금액(${won(pay.requested)})보다 적습니다. 결제 요청을 먼저 취소하거나 금액을 다시 확인하세요.`);
+  if (pay.requested > 0 && altsOf(next).length > 1) throw new FlowError("결제를 요청한 견적에는 선택안을 둘 이상 둘 수 없습니다. 고객이 고른 안만 남기세요.");
+  const arrangeBlock = arrangeGateMessage(cur, next);
+  if (arrangeBlock) throw new FlowError(arrangeBlock);
   const moved = ARRANGE_KEYS.filter((k) => cur.arrange[k] !== next.arrange[k]);
   if (moved.length) log(next, opts.actor, "arrange", `수배 체크 — ${moved.map((k) => `${ARRANGE_ITEM_LABEL[k]}: ${FLOW_ARRANGE_LABEL[cur.arrange[k]]} → ${FLOW_ARRANGE_LABEL[next.arrange[k]]}`).join(" · ")}`);
   const saved = await flows().upsert(next);
   await syncInquiry(q, stored, saved);
-  return saved;
+  return withBooking((await getInquiry(id)) ?? q, saved, opts.actor, opts.today);
 }
 
-/** 견적서 발행(다시 발행하면 판이 오른다). 그때의 총액을 적어 두어, 그 뒤에 금액을 고치면 화면이 ‘다시 발행’을 알린다 */
-export async function issueQuote(id: string, actor: Actor | null, today: string): Promise<InquiryFlow> {
+/**
+ * 견적서 발행(다시 발행하면 판이 오른다). 확인용 → (고객 확인) → 결제용 두 단계로 발행한다. 그때의 총액을 적어 두어, 그 뒤에 금액을 고치면 화면이 ‘다시 발행’을 알린다.
+ * 결제용은 선택안이 하나로 정해진 뒤에만 발행한다(결제 요청의 기준 금액이 하나여야 한다).
+ */
+export async function issueQuote(id: string, kind: FlowQuoteKind, actor: Actor | null, today: string): Promise<InquiryFlow> {
   const q = await need(id);
   const f = (await getFlow(id)) ?? blankFlow(q, today);
-  const total = quoteTotal(f);
+  const total = quoteTotal(f), alts = altsOf(f);
   if (total <= 0) throw new FlowError("판매요금이 비어 있습니다. 금액을 넣고 저장한 뒤 발행하세요.");
-  f.quote = { version: f.quote.version + 1, issuedAt: nowIso(), issuedBy: who(actor), total };
-  log(f, actor, "quote", `견적서 ${f.quote.version > 1 ? `다시 발행(${f.quote.version}판)` : "발행"} · 총액 ${won(total)}`);
+  if (kind === "pay" && alts.length > 1) throw new FlowError(`선택안이 ${alts.length}개 있습니다(${alts.join(" · ")}). 고객이 고른 안만 남기고 결제용 견적서를 발행하세요.`);
+  f.quote = { version: f.quote.version + 1, issuedAt: nowIso(), issuedBy: who(actor), total, kind };
+  log(f, actor, "quote", `견적서(${QUOTE_KIND_LABEL[kind]}) ${f.quote.version > 1 ? `다시 발행(${f.quote.version}판)` : "발행"} · ${alts.length > 1 ? `선택안 ${alts.length}개` : `총액 ${won(total)}`}`);
   f.updatedAt = nowIso();
   return flows().upsert(f);
 }
@@ -105,17 +142,18 @@ export interface PaymentInput { kind: FlowPayment["kind"]; method: FlowPayment["
 export async function addPayment(id: string, input: PaymentInput, actor: Actor | null, today: string): Promise<InquiryFlow> {
   const q = await need(id);
   const f = (await getFlow(id)) ?? blankFlow(q, today);
-  const over = overRequestMessage(f, input.amount);
+  const over = payGateMessage(f) || overRequestMessage(f, input.amount);
   if (over) throw new FlowError(over);
   f.payments = [...f.payments, { id: rowId("pay"), ...input, status: "requested", requestedAt: nowIso(), requestedBy: who(actor) }];
   log(f, actor, "payment", `결제 요청 — ${PAY_KIND_LABEL[input.kind]} ${won(input.amount)} (${PAY_METHOD_LABEL[input.method]})`);
   f.updatedAt = nowIso();
-  return flows().upsert(f);
+  // 예약이 이미 있으면 진행 체크(잔금 요청)와 결제 예정 금액을 맞춘다
+  return withBooking(q, await flows().upsert(f), actor, today);
 }
 export interface PaymentPatch { status?: FlowPayment["status"]; paidDate?: string; dueDate?: string; link?: string; memo?: string }
 /** 결제 요청 한 건의 상태(결제 대기 ↔ 결제 완료, 요청 취소 ↔ 되살리기)와 기한 · 링크 · 메모. 금액은 고치지 않는다(취소하고 다시 요청한다) */
 export async function setPayment(id: string, payId: string, patch: PaymentPatch, actor: Actor | null, today: string): Promise<InquiryFlow> {
-  await need(id);
+  const q = await need(id);
   const f = await getFlow(id);
   const p = f?.payments.find((x) => x.id === payId);
   if (!f || !p) throw new FlowError("결제 요청을 찾지 못했습니다", 404);
@@ -130,7 +168,8 @@ export async function setPayment(id: string, payId: string, patch: PaymentPatch,
   if (patch.link !== undefined) p.link = patch.link;
   if (patch.memo !== undefined) p.memo = patch.memo;
   f.updatedAt = nowIso();
-  return flows().upsert(f);
+  // 입금 확인 · 되돌리기는 예약 · 정산의 입금 내역으로 이어진다
+  return withBooking(q, await flows().upsert(f), actor, today);
 }
 
 export interface StageMove { to: InquiryStatus; consult?: InquiryConsult | "" | null; force?: boolean; note?: string }
@@ -161,19 +200,42 @@ export async function moveStage(id: string, move: StageMove, actor: Actor | null
   if (q.status === "confirmed" && move.to !== "confirmed" && q.confirmText && q.confirmText === confirmTextOf(f)) patch.confirmText = "";
   const inquiry = await updateInquiry(id, patch);
   if (!inquiry) throw new FlowError("문의를 찾지 못했습니다", 404);
-  return { inquiry, flow };
+  // 출발 확정 ↔ 그 밖의 단계는 예약 상태(예약확정 ↔ 결제완료)로 이어진다
+  return { inquiry, flow: same ? flow : await withBooking(inquiry, flow, actor, today) };
 }
 
-export interface LocalCareInput { perPerson: number; people: number; collected: number; memo: string }
-/** 현지 케어비(현지 수금) 기록. 권한이 있는 역할만 고친다 */
-export async function saveLocalCare(id: string, input: LocalCareInput, actor: Actor | null, today: string): Promise<InquiryFlow> {
+export type LocalCashInput = Pick<FlowLocalCash, "date" | "item" | "currency" | "amount" | "memo">;
+/**
+ * 현지 현금 수취 한 건을 적는다(골프장 점심비처럼 현지에서 현금으로 받은 금액 — 공식 결제금액에 더해지는 ‘알파’). 권한이 있는 역할만 적고 지운다.
+ * 매출 · 결제 요청 · 정산에는 넣지 않는다(어느 건에서 생긴 금액인지 따라가기 위한 기록).
+ */
+export async function addLocalCash(id: string, input: LocalCashInput, actor: Actor | null, today: string): Promise<InquiryFlow> {
   assertCan(actor, "localfee.view");
   const q = await need(id);
   const f = (await getFlow(id)) ?? blankFlow(q, today);
-  f.localCare = { ...input, updatedAt: nowIso(), updatedBy: who(actor) };
-  log(f, actor, "local", "현지 케어비 기록을 고쳤습니다");
+  f.localCash = [...(f.localCash ?? []), { id: rowId("lc"), ...input, at: nowIso(), by: who(actor) }].slice(-200);
+  delete f.localCare;
+  log(f, actor, "local", `현지 현금 수취 — ${input.item} ${localMoney(input.currency, input.amount)} (${input.date})`);
   f.updatedAt = nowIso();
   return flows().upsert(f);
+}
+export async function removeLocalCash(id: string, entryId: string, actor: Actor | null): Promise<InquiryFlow> {
+  assertCan(actor, "localfee.view");
+  await need(id);
+  const f = await getFlow(id);
+  const hit = f?.localCash?.find((x) => x.id === entryId);
+  if (!f || !hit) throw new FlowError("현지 현금 수취 기록을 찾지 못했습니다", 404);
+  f.localCash = (f.localCash ?? []).filter((x) => x.id !== entryId);
+  delete f.localCare;
+  log(f, actor, "local", `현지 현금 수취 기록을 지웠습니다 — ${hit.item} ${localMoney(hit.currency, hit.amount)}`);
+  f.updatedAt = nowIso();
+  return flows().upsert(f);
+}
+export interface LocalCashRow extends FlowLocalCash { inquiryId: string; bookerName: string; title: string; departDate: string; bookingId: string; total: number; paid: number }
+/** 히든 메뉴(현지 현금 수취 현황)용: 모든 문의의 수취 기록을 건별로 편다. 공식 결제금액(견적 총액 · 입금 확인액)을 함께 준다. 권한 검사는 부르는 쪽(`requirePage`)이 한다 */
+export async function listLocalCash(): Promise<LocalCashRow[]> {
+  const all = (await flows().list()).map(normalizeFlow);
+  return all.flatMap((f) => { const s = paySummary(f); return (f.localCash ?? []).map((x) => ({ ...x, inquiryId: f.id, bookerName: f.bookerName, title: f.title, departDate: f.departDate, bookingId: f.bookingId ?? "", total: s.total, paid: s.paid })); }).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
 }
 export async function removeFlow(id: string) { if (await getFlow(id)) await flows().remove(id); }
 

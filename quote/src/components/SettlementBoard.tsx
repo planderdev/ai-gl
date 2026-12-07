@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import type { Settlement } from "@/types";
-import { CATEGORY_LABEL, STAGE_LABEL, STAGES, stageOf, sumOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
+import { CATEGORY_LABEL, STAGE_CHIP, STAGE_LABEL, STAGES, stageOf, sumOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
 import { krw, pct } from "@/lib/format";
 import { whoCan } from "@/lib/auth/roles";
 
@@ -11,7 +11,6 @@ import { whoCan } from "@/lib/auth/roles";
 export type ProductOption = { id: string; name: string; region: string; group: string; dateFrom: string; dateTo: string; nights: number; land: boolean };
 type Filters = { q: string; stage: string; month: string; region: string; flag: "" | "receivable" | "unpaid" };
 const NONE: Filters = { q: "", stage: "", month: "", region: "", flag: "" };
-export const STAGE_CHIP: Record<SettlementStage, string> = { open: "admin-chip admin-chip--warning", confirmed: "admin-chip", closed: "admin-chip admin-chip--gray" };
 const monthLabel = (ym: string) => `${ym.slice(2, 4)}년 ${Number(ym.slice(5, 7))}월`;
 const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 const Field = ({ label, children, wide, hint }: { label: string; children: React.ReactNode; wide?: boolean; hint?: React.ReactNode }) => (<label className={`block text-sm ${wide ? "md:col-span-2" : ""}`}><span className="admin-label mb-1 block">{label}{hint && <span className="admin-help ml-1.5">{hint}</span>}</span>{children}</label>);

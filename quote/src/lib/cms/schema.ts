@@ -7,7 +7,7 @@ import type { Permission } from "@/lib/auth/roles";
 import { AIRLINES } from "@/lib/format";
 import { ACCOUNTS, ACCOUNTS_SETTING, ACCOUNT_MAX, SETTLEMENT_ACCOUNT_SETTING } from "@/lib/expenses/labels";
 
-export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password";
+export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password" | "image"; // image = 올린 이미지 한 장의 파일 이름(`/api/cms-files`)
 export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; help?: string; full?: boolean; readonly?: boolean }
 export interface SectionDef { title: string; fields: FieldDef[] }
 export interface ColumnDef { key: string; label: string; type?: "text" | "status" | "number" | "date" | "boolean" | "money"; width?: string }
@@ -186,6 +186,24 @@ COLLECTIONS.push(
     ],
   },
 );
+
+/** 포스터 상품: 일정표 · 요금표 없이 이미지 한 장 + 상담 문의로 고객 사이트(/sgl)에 올리는 상품. 고객 화면은 `src/lib/sgl/posters.ts` 가 만든 값만 쓴다 */
+COLLECTIONS.push({
+  id: "sgl-posters", label: "포스터 상품", singular: "포스터 상품", titleField: "title", searchFields: ["title", "region", "period", "summary"],
+  desc: "일정표 · 요금표를 넣지 않고 포스터 이미지 한 장과 ‘상담 문의’ 버튼만으로 올리는 상품입니다. 상태가 ‘공개’이고 이미지가 있는 것만 고객 사이트(/sgl) 첫 화면의 ‘포스터 상품’에 순서대로 보입니다. 고객 사이트 공개 스위치가 꺼져 있는 동안에는 고객에게 보이지 않고, 로그인한 계정만 미리 볼 수 있습니다. 금액 · 출발일은 포스터 그림과 상담으로 안내합니다(이 상품으로는 바로 예약 · 결제하지 않습니다).",
+  statusField: "status", statusOptions: PUBLISH,
+  columns: [{ key: "title", label: "상품명" }, { key: "region", label: "지역" }, { key: "period", label: "기간 안내" }, { key: "status", label: "상태", type: "status" }, { key: "sort_order", label: "순서", type: "number" }, { key: "updated_at", label: "수정일", type: "date" }],
+  defaults: { status: "draft", sort_order: 1 }, sortBy: { key: "sort_order", dir: "asc" },
+  sections: [
+    { title: "공개 설정", fields: [status(PUBLISH), n("sort_order", "순서", { help: "작은 숫자가 앞에 보입니다" })] },
+    { title: "내용", fields: [
+      t("title", "상품명", { full: true }), t("region", "지역", { help: "예: 마쓰야마" }), t("period", "기간 · 출발일 안내", { help: "예: 2월 출발 · 3박 4일" }),
+      ta("summary", "소개 문구", { help: "포스터 옆에 보이는 짧은 설명. 비워도 됩니다" }),
+      { name: "image", label: "포스터 이미지", type: "image", full: true, help: "PNG · JPG · WEBP 한 장, 4MB 이하. 올린 뒤 ‘저장’을 눌러야 반영됩니다" },
+      t("image_alt", "이미지 설명(대체 텍스트)", { full: true, help: "화면을 읽어 주는 프로그램이 읽는 문장. 비우면 ‘상품명 포스터’로 읽습니다" }),
+    ] },
+  ],
+});
 
 /** 기준정보: 거래처·부서·직원·사내 공지·안내 문구. 정산·지출결의서·대시보드가 읽어 쓴다 */
 export const PARTNER_KINDS: [string, string][] = [["hotel", "호텔"], ["golf", "골프장"], ["land", "랜드사"], ["airline", "항공"], ["vehicle", "차량"], ["restaurant", "식당"], ["insurance", "보험"], ["agency", "여행사·판매처"], ["etc", "기타"]];

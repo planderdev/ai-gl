@@ -5,10 +5,11 @@ import { useState } from "react";
 import { can, type Permission, type Role } from "@/lib/auth/roles";
 
 /**
- * 관리자 메뉴. 여행사 업무가 흘러가는 순서(상품 → 상담·예약 → 정산 → 고객 → 회계 → 인사 → 부가정보 → 사이트)로 묶는다.
+ * 관리자 메뉴. 여행사 업무가 흘러가는 순서(상품 → 상담·예약(정산 포함) → 고객 → 회계 → 인사 → 부가정보 → 사이트)로 묶는다.
+ * 정산은 따로 묶지 않고 상담/예약 안에 둔다 — 예약 한 건 안에 그 정산이 들어 있다(`/bookings/[key]`).
  * 한 화면은 한 묶음에만 둔다(같은 주소를 두 곳에 넣으면 두 묶음이 함께 펼쳐진다).
  */
-type Child = { label: string; href: string; external?: boolean; newTab?: boolean; perm?: Permission }; // perm 이 있으면 그 권한이 있는 역할에게만 보인다(화면도 서버에서 막는다)
+type Child = { label: string; href: string; external?: boolean; newTab?: boolean; perm?: Permission; under?: string }; // perm 이 있으면 그 권한이 있는 역할에게만 보인다(화면도 서버에서 막는다). under = 메뉴에 없는 아래 화면(예약 한 건 · 예약 문서)이 열렸을 때도 이 줄을 켜는 주소 앞머리
 type Section = { section: string }; // 묶음 안의 작은 제목
 type Group = { key: string; label: string; icon: string; href?: string; children?: (Child | Section)[] };
 const isSection = (c: Child | Section): c is Section => "section" in c;
@@ -22,22 +23,21 @@ const MENU: Group[] = [
     { section: "단가 · 운임" },
     { label: "호텔·골프장·차량 단가", href: "/masters" }, { label: "항공 운임·크롤러", href: "/fares" }, { label: "차량 요금표(MK택시)", href: "/vehicles" },
   ] },
-  // 문의(상담) → 예약 → 수배 → 입금·미수 → 실적
+  // 문의(상담) → 예약 → 수배 → 정산 → 입금·미수 → 실적
   { key: "booking", label: "상담/예약", icon: "ri-calendar-check-line", children: [
     { section: "상담" },
-    { label: "문의관리", href: "/inquiries" },
+    { label: "문의관리", href: "/inquiries" }, { label: "현지 현금 수취", href: "/inquiries/local-cash", perm: "localfee.view" },
     { section: "예약" },
-    { label: "예약 목록", href: "/cms/bookings" }, { label: "예약 등록", href: "/cms/bookings/new" }, { label: "예약 현황", href: "/bookings/status" }, { label: "예약 캘린더", href: "/cms/bookings/calendar" },
+    { label: "예약 목록", href: "/cms/bookings" }, { label: "예약 등록", href: "/cms/bookings/new" }, { label: "예약 현황", href: "/bookings/status", under: "/bookings" }, { label: "예약 캘린더", href: "/cms/bookings/calendar" },
     { section: "수배" },
     { label: "라운딩 · 숙박 현황", href: "/bookings/rounds" },
+    // 예약(행사)별 판매·입금과 호텔·골프장·차량·식비·항공 지급을 맞추는 정산 — 예약 화면 안에서도 같은 정산을 연다
+    { section: "정산" },
+    { label: "정산 현황", href: "/settlements" }, { label: "수지계산서", href: "/settlements/statement", perm: "profit.view" }, { label: "수익 현황", href: "/settlements/report", perm: "profit.view" },
     { section: "입금 · 미수" },
     { label: "입금 현황", href: "/settlements/receipts" }, { label: "환불 현황", href: "/settlements/refunds" }, { label: "미수 현황", href: "/settlements/receivables" },
     { section: "실적" },
     { label: "실적 현황", href: "/bookings/performance" },
-  ] },
-  // 예약(행사)별 판매·입금과 호텔·골프장·차량·식비·항공 지급을 맞추는 정산
-  { key: "settlement", label: "정산", icon: "ri-calculator-line", children: [
-    { label: "정산 현황", href: "/settlements" }, { label: "수지계산서", href: "/settlements/statement", perm: "profit.view" }, { label: "수익 현황", href: "/settlements/report", perm: "profit.view" },
   ] },
   { key: "customer", label: "고객", icon: "ri-user-3-line", children: [{ label: "고객 목록", href: "/cms/customers" }, { label: "고객 등록", href: "/cms/customers/new" }, { label: "고객 분석", href: "/customers/analysis" }] },
   // 거래처에 보낼 돈(결의 → 결재 → 지급)과 통장에 들어온 돈
@@ -48,7 +48,7 @@ const MENU: Group[] = [
   // 고객이 보는 사이트(SGL)와 캐디스 사이트에 올리는 상품·이벤트·콘텐츠
   { key: "site", label: "사이트관리", icon: "ri-global-line", children: [
     { section: "고객 사이트" },
-    { label: "고객 사이트 열기", href: "/sgl", external: true, newTab: true }, { label: "고객 사이트 설정", href: "/cms/settings/sgl" },
+    { label: "고객 사이트 열기", href: "/sgl", external: true, newTab: true }, { label: "고객 사이트 설정", href: "/cms/settings/sgl" }, { label: "포스터 상품", href: "/cms/sgl-posters" },
     { section: "사이트 상품" },
     { label: "전체 상품", href: "/cms/products" }, { label: "골프장 등록", href: "/cms/products/new?type=golf_course" }, { label: "패키지 등록", href: "/cms/products/new?type=travel_package" },
     { label: "호텔 관리", href: "/cms/hotels" }, { label: "국가 관리", href: "/cms/taxonomy-countries" }, { label: "지역 관리", href: "/cms/taxonomy-regions" }, { label: "테마 관리", href: "/cms/taxonomy-themes" }, { label: "배지 관리", href: "/cms/taxonomy-badges" },
@@ -71,7 +71,9 @@ export default function AdminNav({ role }: { role: Role }) {
     return path === p || path.startsWith(p + "/");
   };
   /** 지금 주소에 가장 길게 맞는 메뉴 한 줄. 주소가 겹쳐도(/settlements 와 /settlements/receipts) 그 줄이 든 묶음 하나만 펼친다 */
-  const cur = MENU.flatMap((g) => (g.children ?? []).filter((c): c is Child => !isSection(c) && !c.external && isCur(c.href)).map((c) => ({ group: g.key, href: c.href }))).sort((a, b) => b.href.length - a.href.length)[0];
+  const cur = MENU.flatMap((g) => (g.children ?? []).filter((c): c is Child => !isSection(c) && !c.external)
+    .map((c) => ({ group: g.key, href: c.href, score: isCur(c.href) ? c.href.length : c.under && path.startsWith(c.under + "/") ? c.under.length : 0 })))
+    .filter((x) => x.score > 0).sort((a, b) => b.score - a.score)[0];
   const [open, setOpen] = useState<Record<string, boolean>>({});
   return (
     <nav className="admin-nav" aria-label="관리자 메뉴">

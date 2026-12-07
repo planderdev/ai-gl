@@ -1,5 +1,6 @@
 import { blobReadJson, blobWriteJson } from "@/lib/store/blob-collection";
 import { collection, isBlobEnabled, nowIso, readDoc, recordCollection, writeDoc } from "@/lib/store/collection";
+import { isFileName } from "@/lib/store/files";
 import { allFields, collectionById, type CollectionDef } from "./schema";
 
 export type CmsItem = { id: string; [k: string]: unknown };
@@ -52,6 +53,7 @@ export function normalize(c: CollectionDef, input: Record<string, unknown>): Rec
     if (v === undefined) continue;
     switch (f.type) {
       case "number": out[f.name] = v === "" || v === null ? null : Number(v); break;
+      case "image": if (v == null || v === "") out[f.name] = ""; else if (isFileName(v)) out[f.name] = v; else throw new Error(`${f.label}: 이미지를 다시 올려 주세요`); break; // 서버가 만든 파일 이름만 받는다
       case "boolean": out[f.name] = v === true || v === "true" || v === "1" || v === 1 || v === "on"; break;
       case "list": out[f.name] = Array.isArray(v) ? v : String(v ?? "").split("\n").map((s) => s.trim()).filter(Boolean); break;
       case "json": if (typeof v === "string") { try { out[f.name] = v.trim() ? JSON.parse(v) : null; } catch { throw new Error(`${f.label}: JSON 형식 오류`); } } break;

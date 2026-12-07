@@ -3,11 +3,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { PayStatus, PayTiming, Settlement, SettlementCategory, SettlementLine, SettlementReceipt } from "@/types";
-import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, PAY_STATUSES, RECEIPT_METHOD_LABEL, STAGE_LABEL, TIMING_LABEL, lineForeign, lineKrw, newLineId, paidEditMessage, paidLockMessage, paidRemoveMessage, stageOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
+import { CATEGORIES, CATEGORY_LABEL, PAY_LABEL, PAY_STATUSES, RECEIPT_METHOD_LABEL, STAGE_CHIP, STAGE_LABEL, TIMING_LABEL, lineForeign, lineKrw, newLineId, paidEditMessage, paidLockMessage, paidRemoveMessage, stageOf, totalsOf, type SettlementStage } from "@/lib/settlements/calc";
 import { krw } from "@/lib/format";
-import { docHref } from "@/lib/trips/labels";
+import { docHref, ledgerHref } from "@/lib/trips/labels";
 import { lineKey, linkedEditMessage, linkedLockMessage, linkedRemoveMessage } from "@/lib/expenses/labels";
-import { STAGE_CHIP } from "./SettlementBoard";
 import { whoCan } from "@/lib/auth/roles";
 
 /**
@@ -63,7 +62,7 @@ const Field = ({ label, children, wide, hint }: { label: string; children: React
  * 지급완료된 줄을 지우는 것도 지급완료를 되돌리는 일이라, canPay 가 없으면 그 줄의 ‘이 줄 지우기’와 그런 줄이 있는 정산의 ‘정산 삭제’도 잠근다.
  * 지급완료된 줄의 내용(구분·거래처·내역·화폐·단가·수량·환율·원화합계)도 canPay 가 없으면 잠그고, 인원·기준 환율을 바꿀 때 그 줄은 따라 바꾸지 않는다(비고·직후불은 그대로 고친다).
  */
-export default function SettlementEditor({ initial, suppliers, partnerActive = {}, managers = [], today, booking, hasProduct, canStage, canPay, canProfit, voucherOf = {} }: { initial: Settlement; suppliers: string[]; partnerActive?: Record<string, boolean>; managers?: string[]; today: string; booking: { id: string; cancelled: boolean } | null; hasProduct: boolean; canStage: boolean; canPay: boolean; canProfit: boolean; voucherOf?: Record<string, string> }) {
+export default function SettlementEditor({ initial, suppliers, partnerActive = {}, managers = [], today, booking, hasProduct, canStage, canPay, canProfit, voucherOf = {}, backHref = "/settlements", embedded = false }: { initial: Settlement; suppliers: string[]; partnerActive?: Record<string, boolean>; managers?: string[]; today: string; booking: { id: string; cancelled: boolean; source?: string } | null; hasProduct: boolean; canStage: boolean; canPay: boolean; canProfit: boolean; voucherOf?: Record<string, string>; /** 정산을 지운 뒤 돌아갈 곳 */ backHref?: string; /** 예약 화면 안에 들어가 있는가(예약으로 가는 안내 링크를 뺀다) */ embedded?: boolean }) {
   const router = useRouter();
   const [s, setS] = useState<Settlement>(initial);
   const [base, setBase] = useState(() => JSON.stringify(initial));
@@ -142,7 +141,7 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
   async function remove() {
     if (!confirm(`정산 ${s.code} 을 지울까요? 지급 항목과 입금 내역이 함께 지워지고 되돌릴 수 없습니다.`)) return;
     const j = await call(`/api/settlements/${s.id}`, "DELETE");
-    if (j) { setBase(JSON.stringify(s)); router.push("/settlements"); router.refresh(); }
+    if (j) { setBase(JSON.stringify(s)); router.push(backHref); router.refresh(); }
   }
 
   /* ---------- 편집 ---------- */
@@ -242,7 +241,7 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
         {open && linkLockCodes.length > 0 && <span className="text-xs text-[var(--admin-text-soft)]" title={linkedEditMessage(linkLockCodes)}><i className="ri-lock-line" /> 결의서에 올린 줄의 금액·거래처는 결의서를 지운 뒤 고칩니다</span>}
         {!closed && (open || canStage) && <span className="ml-auto" title={removeNote || undefined}><button type="button" className="btn-ghost" disabled={busy || !!removeNote} onClick={remove}><i className={removeNote ? "ri-lock-line" : "ri-delete-bin-line"} /> 정산 삭제</button></span>}
       </div>
-      {booking && <p className={`rounded-xl px-3 py-2 text-sm ${booking.cancelled ? "bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]" : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"}`}><i className={booking.cancelled ? "ri-error-warning-line" : "ri-global-line"} /> 고객 사이트 예약 <Link href={`/cms/bookings/${booking.id}`} className="font-bold underline">{booking.id}</Link> {booking.cancelled ? "이 취소되었습니다. 환불·취소 수수료를 반영한 뒤 정산을 정리하세요." : "에서 만들어진 정산입니다. 예약의 결제 금액은 입금 내역에 자동으로 맞춰집니다."}</p>}
+      {booking && (!embedded || booking.cancelled || booking.source === "inquiry") && <p className={`rounded-xl px-3 py-2 text-sm ${booking.cancelled ? "bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]" : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"}`}><i className={booking.cancelled ? "ri-error-warning-line" : booking.source === "inquiry" ? "ri-chat-check-line" : "ri-global-line"} /> {booking.source === "inquiry" ? "문의 진행에서 만든 예약" : booking.source === "sgl-web" ? "고객 사이트 예약" : "예약"} {embedded ? <b>{booking.id}</b> : <Link href={ledgerHref(booking.id)} className="font-bold underline">{booking.id}</Link>} {booking.cancelled ? "이 취소되었습니다. 환불·취소 수수료를 반영한 뒤 정산을 정리하세요." : booking.source === "inquiry" ? "의 정산입니다. 문의 진행에서 확인한 입금이 입금 내역에 자동으로 들어옵니다 — 같은 입금을 은행 입금에서 다시 연결하면 두 번 잡히니 연결하지 마세요." : booking.source === "sgl-web" ? "에서 만들어진 정산입니다. 예약의 결제 금액은 입금 내역에 자동으로 맞춰집니다." : "의 정산입니다. 예약의 결제 금액은 입금 내역에 자동으로 맞춰집니다."}</p>}
 
       <section className="admin-card overflow-hidden">
         <div className={`grid grid-cols-2 divide-x divide-[var(--admin-border-soft)] md:grid-cols-3 ${canProfit ? "xl:grid-cols-6" : ""}`}>

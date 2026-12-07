@@ -334,8 +334,13 @@ export interface FlowStay { id: string; hotel: string; roomType: string; checkIn
 export interface FlowRound { id: string; course: string; date: string; teeOff: string; holes: number; memo: string }
 /** 예약 일행. 여권번호 · 생년월일 · 주민등록번호 · 여권 사본은 저장하지 않는다(수배서 엑셀의 그 칸은 빈칸으로 나간다) */
 export interface FlowTraveler { id: string; nameKo: string; surname: string; given: string; gender: "" | "M" | "F"; type: string; phone: string }
-/** 판매요금 한 줄: 판매항목(기본상품가 · 추가요금) · 요금구분 · 구분(성인) · 금액 · 인원 */
-export interface FlowPriceLine { id: string; item: string; fareType: string; paxType: string; unit: number; qty: number }
+/**
+ * 판매요금 한 줄: 판매항목(기본상품가 · 추가요금) · 요금구분 · 구분(성인) · 금액 · 인원.
+ * alt = 선택안 이름(‘2/7 출발’ · ‘2/21 출발’처럼 확인용 견적서에 요금을 나란히 낼 때). 비우면 모든 선택안에 함께 들어가는 공통 줄이다.
+ */
+export interface FlowPriceLine { id: string; item: string; fareType: string; paxType: string; unit: number; qty: number; alt?: string }
+/** 견적서의 종류: 확인용(고객이 보고 고르는 견적) → 결제용(고객이 확인한 최종 금액 — 결제 요청의 기준) */
+export type FlowQuoteKind = "check" | "pay";
 export type FlowPayKind = "deposit" | "balance" | "full";
 export type FlowPayMethod = "card" | "bank";
 export type FlowPayStatus = "requested" | "paid" | "cancelled";
@@ -344,7 +349,12 @@ export interface FlowPayment { id: string; kind: FlowPayKind; method: FlowPayMet
 /** 일정표의 하루. 줄에는 `{출발편}` · `{귀국편}` · `{호텔}` · `{골프}` 같은 자리표를 쓸 수 있다(문서를 만들 때 그날의 값으로 바뀐다) */
 export interface FlowDay { lines: string[]; breakfast: string; lunch: string; dinner: string }
 export interface FlowItinerary { head: string; days: FlowDay[]; notes: { label: string; text: string }[] }
-export interface FlowLog { at: string; by: string; type: "stage" | "quote" | "arrange" | "payment" | "confirm" | "local"; text: string; forced?: boolean }
+export interface FlowLog { at: string; by: string; type: "stage" | "quote" | "arrange" | "payment" | "confirm" | "local" | "booking"; text: string; forced?: boolean }
+/**
+ * 현지 현금 수취 한 건(골프장 점심비처럼 현지에서 현금으로 받은 금액 — 공식 결제금액에 더해지는 ‘알파’).
+ * 매출 · 결제 요청에 넣지 않고 어느 문의에서 생긴 금액인지만 적어 둔다. `localfee.view` 가 있는 역할에만 보낸다.
+ */
+export interface FlowLocalCash { id: string; date: string; item: string; currency: "KRW" | "JPY"; amount: number; memo: string; at: string; by: string }
 /**
  * 문의 한 건의 진행 기록(견적 · 수배 · 결제 · 확정서 · 일정표). 문의 id 와 같은 id 로 건별 저장한다(`inquiry-flows`).
  * 문의 목록(한 파일)은 가볍게 두려고 여기에 따로 둔다 — 목록은 이 기록을 읽지 않는다.
@@ -372,9 +382,10 @@ export interface InquiryFlow {
   includes: string[];
   excludes: string[];
   quoteNote: string;
-  quoteValidUntil: string;
-  /** 견적서 발행 기록. 고쳐서 다시 발행하면 version 이 오른다 */
-  quote: { version: number; issuedAt?: string; issuedBy?: string; total?: number };
+  /** 예전 기록에만 남아 있는 칸(견적 유효기간). 2026-12-08 부터 유효기간을 두지 않아 화면 · 문서에서 쓰지 않는다 */
+  quoteValidUntil?: string;
+  /** 견적서 발행 기록. 고쳐서 다시 발행하면 version 이 오른다. kind 가 없는 예전 발행은 확인용으로 읽는다 */
+  quote: { version: number; issuedAt?: string; issuedBy?: string; total?: number; kind?: FlowQuoteKind };
   /** 수배 체크(항공 · 호텔 · 골프장)와 수배서의 그 밖의 칸 */
   arrange: { air: FlowArrange; hotel: FlowArrange; golf: FlowArrange; memo: string };
   booking: { meal: string; insurance: string; golfPack: string; option: string; remark: string };
@@ -384,8 +395,12 @@ export interface InquiryFlow {
   itinerary: FlowItinerary;
   /** 단계별 담당자: 견적서 · 수배서 · 확정서 */
   assignees: { quote: string; arrange: string; confirm: string };
-  /** 현지 케어비(현지 수금 현금). 매출에 넣지 않는 금액이라 `localfee.view` 가 있는 역할에만 보내고 문서에는 싣지 않는다 */
+  /** 현지 현금 수취 기록. `localfee.view` 가 있는 역할에만 보내고 문서에는 싣지 않는다 */
+  localCash?: FlowLocalCash[];
+  /** 예전 양식의 현지 케어비 기록(2026-12-07 하루). 읽을 때 `localCash` 한 줄로 바꿔 읽고 새로 쓰지 않는다 */
   localCare?: { perPerson: number; people: number; collected: number; memo: string; updatedAt?: string; updatedBy?: string };
+  /** 입금이 처음 확인될 때 자동으로 만든 예약(예약 목록 `cms-bookings`)의 예약번호 */
+  bookingId?: string;
   logs: FlowLog[];
   createdAt: string;
   updatedAt: string;

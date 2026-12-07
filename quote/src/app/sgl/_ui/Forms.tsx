@@ -176,8 +176,8 @@ export function PaymentPanel({ no, k, total, deposit, methods, tossClientKey, de
 }
 
 /* ---------- 상담 ---------- */
-export function ConsultForm({ packages, regions, initial, tel }: { packages: { id: string; title: string; region: string }[]; regions: string[]; initial: { packageId: string; sheetId: string; date: string; people: string }; tel: string }) {
-  const [v, setV] = useState({ name: "", phone: "", contact: "phone", region: packages.find((p) => p.id === initial.packageId)?.region ?? "", packageId: initial.packageId, date: initial.date, people: initial.people, message: "", website: "" });
+export function ConsultForm({ packages, regions, initial, tel }: { packages: { id: string; title: string; region: string }[]; regions: string[]; initial: { packageId: string; sheetId: string; date: string; people: string; message?: string }; tel: string }) {
+  const [v, setV] = useState({ name: "", phone: "", contact: "phone", region: packages.find((p) => p.id === initial.packageId)?.region ?? "", packageId: initial.packageId, date: initial.date, people: initial.people, message: initial.message ?? "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
