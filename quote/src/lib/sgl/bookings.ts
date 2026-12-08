@@ -1,12 +1,13 @@
 /**
  * SGL 고객 사이트의 예약·결제·상담 접수. 예약은 관리자 예약관리(cms-bookings), 상담은 상담 문의(cms-inquiries)에 쌓인다.
- * 금액은 항상 서버가 카탈로그에서 다시 계산한다(화면에서 보낸 금액은 받지 않는다).
+ * 금액은 항상 서버가 다시 계산한다 — 원가표 예약은 카탈로그에서, 포스터 상품 예약은 포스터에 적은 1인 요금에서(화면에서 보낸 금액은 받지 않는다).
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { nowLocal, type CmsItem } from "@/lib/cms/service";
 import type { OwnInquiryInput, SglBookingInput, SglInquiryInput } from "@/lib/schemas";
 import { recordCollection } from "@/lib/store/collection";
-import { findDeparture, findSheet, loadCatalog, tossKeys } from "./catalog";
+import { findDeparture, findSheet, loadCatalog, loadConfig, tossKeys } from "./catalog";
+import { findPoster } from "./posters";
 import { addDaysIso, depositOf, formatPhone, INQUIRY_FORM_CONSENT_VERSION, INQUIRY_FORM_CONSENT_VERSION_NOTICE, normalizePhone, SGL_CONSENT_VERSION, type PayMethod, type SglConfig } from "./config";
 
 export interface SglBooking extends CmsItem {
@@ -48,23 +49,36 @@ const log = (b: SglBooking, status: string, label: string): SglBooking["status_l
 export class BookingError extends Error { constructor(public code: string, message: string) { super(message); } }
 
 /* ---------- 예약 ---------- */
-export async function createBooking(input: SglBookingInput): Promise<SglBooking> {
+/** 예약할 대상에서 정해지는 값(상품 · 날짜 · 1인 요금). 원가표 예약은 카탈로그에서, 포스터 상품 예약은 포스터 기록에서 서버가 읽는다 */
+interface BookingTarget { config: SglConfig; product_id: string; product_group_id: string; product_title: string; date: string; nights: number; unit: number; extra: Record<string, unknown> }
+async function bookingTarget(input: SglBookingInput): Promise<BookingTarget> {
+  if (input.posterId) {
+    // 포스터 상품: ‘예약 받기’를 켜고 1인 요금 · 출발일을 적은 공개 포스터만. 금액은 포스터에 적은 1인 요금(원가표와 이어지지 않는다)
+    const [config, poster] = await Promise.all([loadConfig(), findPoster(input.posterId)]);
+    if (!poster) throw new BookingError("not_found", "선택하신 상품을 찾을 수 없어요. 상품 화면에서 다시 선택해 주세요.");
+    if (!poster.booking || !poster.booking.departures.includes(input.date)) throw new BookingError("not_bookable", "이 출발일은 온라인 예약을 받지 않아요. 상담으로 문의해 주세요.");
+    return { config, product_id: "", product_group_id: "", product_title: poster.title, date: input.date, nights: poster.booking.nights, unit: poster.booking.price, extra: { poster_id: poster.id, region: poster.region } };
+  }
   const catalog = await loadCatalog(true);
   const hit = findDeparture(catalog, input.sheetId, input.date);
   if (!hit) throw new BookingError("not_found", "선택하신 상품이나 출발일을 찾을 수 없어요. 상품 화면에서 다시 선택해 주세요.");
   const { pkg, sheet, dep } = hit;
-  const { config } = catalog;
   if (dep.s !== "o" || dep.p == null) throw new BookingError("not_bookable", "이 출발일은 온라인 예약을 받지 않아요. 상담으로 문의해 주세요.");
+  return { config: catalog.config, product_id: sheet.id, product_group_id: pkg.id, product_title: `${pkg.title} · ${sheet.label}`, date: dep.d, nights: sheet.nights, unit: dep.p, extra: {} };
+}
+export async function createBooking(input: SglBookingInput): Promise<SglBooking> {
+  const t = await bookingTarget(input);
+  const { config } = t;
   if (input.people < config.minPax || input.people > config.maxPax) throw new BookingError("people", `온라인 예약은 ${config.minPax}~${config.maxPax}명까지 가능해요. 그 밖의 인원은 상담으로 문의해 주세요.`);
-  const total = dep.p * input.people;
+  const total = t.unit * input.people;
   const deposit = depositOf(total, input.people, config) ?? 0;
   const at = nowLocal();
   for (let attempt = 0; attempt < 5; attempt++) {
     const b: SglBooking = {
       id: newBookingNo(),
-      product_id: sheet.id, product_group_id: pkg.id, product_title: `${pkg.title} · ${sheet.label}`,
-      date: dep.d, return_date: addDaysIso(dep.d, sheet.nights), nights: sheet.nights, people: input.people,
-      unit_price: dep.p, total_price: total, deposit_amount: deposit, balance_amount: 0,
+      product_id: t.product_id, product_group_id: t.product_group_id, product_title: t.product_title,
+      date: t.date, return_date: t.nights > 0 ? addDaysIso(t.date, t.nights) : "", nights: t.nights, people: input.people,
+      unit_price: t.unit, total_price: total, deposit_amount: deposit, balance_amount: 0,
       status: "pending", payment_method: "", payment_plan: "", payment_status: "pending", payment_due: 0, payment_amount: 0, payment_date: "",
       customer_name: input.name, customer_phone: formatPhone(input.phone), customer_email: input.email, companions: input.companions, request_note: input.request,
       depositor_name: "", bank_deadline: "", pg_order_id: "", pg_order_amount: 0, pg_payment_key: "", pg_receipt_url: "",
@@ -72,6 +86,7 @@ export async function createBooking(input: SglBookingInput): Promise<SglBooking>
       status_logs: [{ status: "pending", label: "예약 접수", changed_at: at.slice(0, 16) }],
       source: "sgl-web", privacy_consent_at: at, terms_consent_at: at, consent_version: SGL_CONSENT_VERSION,
       utm_source: input.utm_source, utm_medium: input.utm_medium, utm_campaign: input.utm_campaign, utm_content: input.utm_content, referrer: input.referrer,
+      ...t.extra,
       created_at: at, updated_at: at,
     };
     if (await bookings().createIfAbsent(b)) return b;
@@ -134,7 +149,8 @@ export async function confirmCardPayment(b: SglBooking, q: { orderId: string; pa
 }
 
 /* ---------- 상담 ---------- */
-export async function createInquiry(input: SglInquiryInput) {
+/** retention: 폼의 동의 문구에 보인 보유 기간 줄(`SglConfig.inquiryRetention`) — 고객이 무엇에 동의했는지 접수 기록에 남긴다 */
+export async function createInquiry(input: SglInquiryInput, retention = "") {
   const at = nowLocal();
   const hit = input.sheetId ? findSheet(await loadCatalog(), input.sheetId) : null;
   const pkg = hit?.pkg ?? (input.packageId ? (await loadCatalog()).packages.find((p) => p.id === input.packageId) : null);
@@ -143,7 +159,7 @@ export async function createInquiry(input: SglInquiryInput) {
     name: input.name, phone: formatPhone(input.phone), contact_method: input.contact, status: "new",
     region: input.region || pkg?.region || "", product_title: pkg ? `${pkg.title}${hit ? ` · ${hit.sheet.label}` : ""}` : "", product_id: hit?.sheet.id ?? "", product_group_id: pkg?.id ?? "",
     depart_date: input.date, people: input.people, message: input.message, admin_memo: "",
-    marketing_consent: input.marketingConsent, privacy_consent_at: at, consent_version: SGL_CONSENT_VERSION,
+    marketing_consent: input.marketingConsent, privacy_consent_at: at, consent_version: SGL_CONSENT_VERSION, consent_retention: retention,
     utm_source: input.utm_source, utm_medium: input.utm_medium, utm_campaign: input.utm_campaign, utm_content: input.utm_content, referrer: input.referrer,
     source: "sgl-web", created_at: at, updated_at: at,
   };
@@ -159,7 +175,7 @@ const OWN_FORM_DUP_MS = 10 * 60_000;
  * id 를 이름 · 전화 · 내용과 10분 단위 시각에서 정해, 같은 내용을 다시 보내도 한 건으로 남는다.
  * 이미 있으면 다시 쓰지 않는다(`createIfAbsent` — 거의 동시에 두 번 와도, 담당자가 그사이 상태 · 비고를 적었어도 덮어쓰지 않는다).
  */
-export async function createOwnInquiry(input: OwnInquiryInput): Promise<{ id: string; duplicate: boolean }> {
+export async function createOwnInquiry(input: OwnInquiryInput, retention = ""): Promise<{ id: string; duplicate: boolean }> {
   const at = nowLocal();
   const squash = (v: string) => v.replace(/\s+/g, "");
   const seed = [squash(input.name), normalizePhone(input.phone), squash(input.message), input.date, squash(input.when), Math.floor(Date.now() / OWN_FORM_DUP_MS)].join("|");
@@ -170,7 +186,7 @@ export async function createOwnInquiry(input: OwnInquiryInput): Promise<{ id: st
     region: [input.departure, input.destination].filter(Boolean).join("-"), // 문의관리의 표기(인천-가고시마)
     product_title: input.plan, product_id: "", product_group_id: "",
     depart_date: input.date, depart_text: input.date ? "" : input.when, people: input.people, message: input.message, admin_memo: "",
-    marketing_consent: input.marketingConsent, privacy_consent_at: at, consent_version: input.alimtalkNotice ? INQUIRY_FORM_CONSENT_VERSION_NOTICE : INQUIRY_FORM_CONSENT_VERSION,
+    marketing_consent: input.marketingConsent, privacy_consent_at: at, consent_version: input.alimtalkNotice ? INQUIRY_FORM_CONSENT_VERSION_NOTICE : INQUIRY_FORM_CONSENT_VERSION, consent_retention: retention,
     utm_source: input.utm_source, utm_medium: input.utm_medium, utm_campaign: input.utm_campaign, utm_content: input.utm_content, referrer: input.referrer,
     source: "sgl-form", created_at: at, updated_at: at,
   };

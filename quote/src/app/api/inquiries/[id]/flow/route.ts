@@ -12,7 +12,7 @@ async function reply(id: string) {
   const [inquiry, actor] = await Promise.all([getInquiry(id), currentActor()]);
   if (!inquiry) return fail("not_found", 404);
   const { flow, saved } = await loadFlow(inquiry, todayKst());
-  return json({ inquiry, flow: forRole(flow, actor?.role), saved });
+  return json({ inquiry, flow: forRole(flow, actor), saved });
 }
 export const GET = withFlow(async (_req: Request, ctx: Ctx) => reply(decodeId((await ctx.params).id)));
 /** 진행 화면의 저장(견적 · 일정 · 수배 체크 · 일정표 · 담당자). 결제 · 발행 기록 · 현지 현금 수취 · 예약 연결은 받지 않는다 */

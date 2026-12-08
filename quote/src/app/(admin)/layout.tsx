@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <div className="admin-layout">
-        <aside className="admin-sidebar" id="adminSidebar" aria-label="관리자 사이드바"><div className="admin-sidebar__inner"><AdminNav role={role} /></div></aside>
+        <aside className="admin-sidebar" id="adminSidebar" aria-label="관리자 사이드바"><div className="admin-sidebar__inner"><AdminNav role={role} pending={setup.pending} /></div></aside>
         <main className="admin-main"><div className="admin-content">
           {setup.pending && <p role="status" className="doc-noprint rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2 text-sm text-[var(--admin-text-muted)]"><i className="ri-information-line" /> {setup.notice}</p>}
           {children}

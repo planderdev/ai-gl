@@ -39,6 +39,19 @@ export interface AlimtalkSettings {
   dailyMax: number;
 }
 /** 설정 값(`cms-settings`) → 알림톡 설정. 번호는 줄바꿈 · 쉼표로 나눠 읽는다 */
+/** 알림 설정 칸의 이름 앞머리(`cms-settings`). 이 칸을 바꾸는 저장은 관리자만 한다(`notify.manage` — `/api/cms/settings`) */
+export const NOTIFY_SETTING_PREFIX = "alimtalk_";
+/** 설정 값이 같은가(저장 모양의 차이는 무시한다: 비어 있음 = 없음 · 0 · 꺼짐 · 빈 목록, 켜짐 = true · 1 · "1", 숫자 = 숫자 글자) */
+export function sameSetting(a: unknown, b: unknown): boolean {
+  const norm = (v: unknown): string => {
+    if (v == null || v === "" || v === 0 || v === "0" || v === false) return "";
+    if (v === true) return "1";
+    if (Array.isArray(v)) { const x = v.map((i) => String(i ?? "").trim()).filter(Boolean); return x.length ? JSON.stringify(x) : ""; }
+    if (typeof v === "string" && v.includes("\n")) return norm(v.split("\n"));
+    return typeof v === "object" ? JSON.stringify(v) : String(v).trim();
+  };
+  return norm(a) === norm(b);
+}
 export function alimtalkSettings(s: Record<string, unknown>): AlimtalkSettings {
   const raw = s.alimtalk_staff_phones;
   const lines = (Array.isArray(raw) ? raw.map(String) : typeof raw === "string" ? raw.split(/[\r\n,]+/) : []).map((x) => x.trim()).filter(Boolean);

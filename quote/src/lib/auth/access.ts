@@ -1,9 +1,10 @@
 import { allowedIds, currentUser, displayName, hasOwnPassword, isAllowedId } from "./session";
-import { assertCan, can, type Actor, type Permission } from "./roles";
+import { ForbiddenError, assertCan, canActor, type Actor, type Permission } from "./roles";
 
 /**
  * 계정 → 역할(서버 전용). 관리자 아이디를 환경 변수 `LOGIN_ADMIN_IDS`(콤마 구분, `LOGIN_ALLOWED_IDS` 와 같은 형식)에 적는다. 나머지 계정은 담당자다.
  * 적용되는 관리자가 한 명도 없으면 ‘관리자 지정 전’이다: 역할을 넣기 전처럼 모든 계정(크롤러 키 요청 포함)이 관리자로 동작하고 화면에 그 사실을 알린다.
+ * 다만 관리자를 지정해야만 열리는 일(`roles.ts` 의 `named` — 현지 현금 수취)은 그동안 아무에게도 열리지 않는다.
  * 역할은 세션 쿠키에 넣지 않고 요청마다 다시 읽으므로, 값을 바꿔 배포하면 다시 로그인하지 않아도 적용된다.
  */
 const norm = (id: string) => id.trim().toLowerCase();
@@ -31,8 +32,8 @@ export function roleSetup(): { admins: string[]; pending: boolean; notice?: stri
   return {
     admins, pending: true,
     notice: all.length
-      ? "관리자 지정 전입니다. LOGIN_ADMIN_IDS 에 적은 계정이 적용되지 않아(로그인 허용 계정이 아니거나 다른 계정과 같은 비밀번호를 씁니다) 지금은 모든 계정이 관리자 권한으로 동작합니다. 관리자 계정의 개별 비밀번호(LOGIN_ACCOUNTS)를 만들면 적용됩니다."
-      : "관리자 지정 전입니다. 지금은 모든 계정이 관리자 권한으로 동작합니다. 환경 변수 LOGIN_ADMIN_IDS 에 관리자 아이디를 넣으면 나머지 계정은 담당자가 됩니다.",
+      ? "관리자 지정 전입니다. LOGIN_ADMIN_IDS 에 적은 계정이 적용되지 않아(로그인 허용 계정이 아니거나 다른 계정과 같은 비밀번호를 씁니다) 지금은 모든 계정이 관리자 권한으로 동작합니다(현지 현금 수취 기록만 관리자를 지정할 때까지 아무에게도 보이지 않습니다). 관리자 계정의 개별 비밀번호(LOGIN_ACCOUNTS)를 만들면 적용됩니다."
+      : "관리자 지정 전입니다. 지금은 모든 계정이 관리자 권한으로 동작합니다(현지 현금 수취 기록만 관리자를 지정할 때까지 아무에게도 보이지 않습니다). 환경 변수 LOGIN_ADMIN_IDS 에 관리자 아이디를 넣으면 나머지 계정은 담당자가 됩니다.",
   };
 }
 
@@ -49,12 +50,21 @@ export async function currentActor(): Promise<Actor | null> {
 /** 페이지(서버 컴포넌트)용: 권한이 없으면 403 화면(`forbidden.tsx`)으로 넘긴다 */
 export async function requirePage(perm: Permission): Promise<Actor> {
   const actor = await currentActor();
-  if (!actor || !can(actor.role, perm)) { const { forbidden } = await import("next/navigation"); forbidden(); }
+  if (!actor || !canActor(actor, perm)) { const { forbidden } = await import("next/navigation"); forbidden(); }
   return actor!;
 }
 /** API 라우트용: 권한이 없으면 ForbiddenError(→ 403) */
 export async function requireActor(perm: Permission): Promise<Actor> {
   const actor = await currentActor();
   assertCan(actor, perm);
+  return actor;
+}
+/**
+ * API 라우트용: **로그인한 세션**의 요청만 통과시킨다(연동 키 `x-api-key` 로 들어온 요청은 거절 — 403).
+ * 여권 정보처럼 ‘누가 봤는지’를 남겨야 하는 일에 쓴다. 역할은 가리지 않는다(담당자도 통과).
+ */
+export async function requireSession(what = "이 일은"): Promise<Actor> {
+  const [user, actor] = await Promise.all([currentUser(), currentActor()]);
+  if (!user || !actor) throw new ForbiddenError(`${what} 로그인한 계정으로만 할 수 있습니다(연동 키로는 열리지 않습니다).`);
   return actor;
 }

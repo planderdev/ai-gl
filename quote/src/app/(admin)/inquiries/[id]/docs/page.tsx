@@ -339,7 +339,7 @@ function BookingDoc({ d }: { d: FlowDocData }) {
           <thead><tr><th>한글이름</th><th>성(Surname)</th><th>이름(Given name)</th><th>성별</th><th>생년월일</th><th>여권번호</th><th>여권만료일</th><th>대표자 연락처</th></tr></thead>
           <tbody>{people.map((p, i) => <tr key={p.id}><td>{p.nameKo}</td><td>{p.surname}</td><td>{p.given}</td><td>{p.gender === "M" ? "남" : p.gender === "F" ? "여" : ""}</td><td></td><td></td><td></td><td>{p.phone || (i === 0 ? f.bookerPhone : "")}</td></tr>)}</tbody>
         </table>
-        <p className="doc-small">생년월일 · 여권번호 · 여권만료일은 시스템에 저장하지 않습니다. 필요한 경우 엑셀로 받아 직접 적어 보내세요.</p>
+        <p className="doc-small">여권번호 · 여권만료일은 이 문서에 싣지 않습니다(문의 진행 화면 수배서 탭의 ‘여권 정보’에서 확인). 생년월일은 시스템에 저장하지 않습니다. 필요한 경우 엑셀로 받아 직접 적어 보내세요.</p>
       </section>
     </>
   );

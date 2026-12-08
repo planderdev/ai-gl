@@ -2,7 +2,7 @@ import Link from "next/link";
 import PageHead from "@/components/PageHead";
 import PrintButton from "@/components/PrintButton";
 import { currentActor } from "@/lib/auth/access";
-import { can, whoCan } from "@/lib/auth/roles";
+import { can, canActor, whoCan } from "@/lib/auth/roles";
 import { FEATURE_MODULES, FEATURES_AS_OF, FLOW, PLANNED, TAG_LABEL, featureCount, tagCount, type Feature } from "@/lib/features/catalog";
 
 export const dynamic = "force-dynamic";
@@ -15,11 +15,11 @@ const PAGE_CSS = "@page { size: A4; margin: 12mm; }";
  * 인쇄하면 사이드바·버튼을 빼고 본문만 나간다. 관리자만 여는 화면은 담당자에게 링크 대신 잠금 표시를 보여 준다.
  */
 export default async function FeaturesPage() {
-  const role = (await currentActor())?.role;
+  const actor = await currentActor(), role = actor?.role;
   const labelOf = (id: string) => FEATURE_MODULES.find((m) => m.id === id)?.label ?? "";
   const open = (f: Feature) => {
     if (!f.href) return <span className="text-[var(--admin-text-soft)]">—</span>;
-    if (f.gated && f.perm && !can(role, f.perm)) return <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan(f.perm)}><i className="ri-lock-line" /> 관리자 전용</span>;
+    if (f.gated && f.perm && !canActor(actor, f.perm)) return <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan(f.perm)}><i className="ri-lock-line" /> {actor?.pending && can(role, f.perm) ? "관리자 지정 뒤에 열림" : "관리자 전용"}</span>;
     const cls = "feat-link whitespace-nowrap text-[13px] font-bold hover:underline";
     return f.newTab
       ? <a href={f.href} target="_blank" rel="noreferrer" className={cls}>새 창으로 열기 <i className="ri-external-link-line" /></a>

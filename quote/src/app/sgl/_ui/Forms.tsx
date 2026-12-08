@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { formatPhone, INQUIRY_DESTINATIONS, INQUIRY_ORIGINS, isValidPhone, normalizePhone, PAY_METHOD_LABEL, won, type PayMethod } from "@/lib/sgl/config";
+import { formatPhone, INQUIRY_DESTINATIONS, INQUIRY_ORIGINS, INQUIRY_RETENTION_DEFAULT, isValidPhone, normalizePhone, PAY_METHOD_LABEL, won, type PayMethod } from "@/lib/sgl/config";
 import { Icon } from "./icons";
 
 type Errors = Record<string, string | undefined>;
@@ -42,8 +42,11 @@ const Honeypot = ({ value, onChange }: { value: string; onChange: (v: string) =>
 const focusFirst = (prefix: string, errors: Errors) => { const k = Object.keys(errors).find((x) => errors[x]); if (k) document.getElementById(`${prefix}-${k}`)?.focus(); return !!k; };
 
 /* ---------- 예약 ---------- */
-/** scope: 담당자가 확인하는 수배 범위(`arrangeScope(판매 유형)` — 현지착은 항공이 빠진다). 동의 문구에 들어가므로 바꾸면 `SGL_CONSENT_VERSION` 을 올린다 */
-export function BookForm({ sheetId, date, people, tel, cancelSummary, scope }: { sheetId: string; date: string; people: number; tel: string; cancelSummary: string[]; scope: string }) {
+/**
+ * scope: 담당자가 확인하는 수배 범위(`arrangeScope(판매 유형)` — 현지착은 항공이 빠진다). 동의 문구에 들어가므로 바꾸면 `SGL_CONSENT_VERSION` 을 올린다.
+ * 예약 대상은 원가표(sheetId) 아니면 포스터 상품(posterId) 하나. 포스터 상품은 판매 유형을 모르므로 scope 를 비워 ‘예약 내용을 확인해’로 보인다(이미 있던 문구라 버전은 그대로).
+ */
+export function BookForm({ sheetId = "", posterId = "", date, people, tel, cancelSummary, scope }: { sheetId?: string; posterId?: string; date: string; people: number; tel: string; cancelSummary: string[]; scope: string }) {
   const [v, setV] = useState({ name: "", phone: "", email: "", companions: "", request: "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -64,7 +67,7 @@ export function BookForm({ sheetId, date, people, tel, cancelSummary, scope }: {
     setErrors(next); setFormError("");
     if (focusFirst("book", next)) return;
     setBusy(true);
-    const r = await post<{ url: string }>("/api/public/sgl/bookings", { sheetId, date, people, ...v, privacyConsent: privacy, termsConsent: terms, ...tracking() });
+    const r = await post<{ url: string }>("/api/public/sgl/bookings", { sheetId, posterId, date, people, ...v, privacyConsent: privacy, termsConsent: terms, ...tracking() });
     if (r.ok) { window.location.assign(r.data.url); return; }
     setBusy(false);
     if (r.status === 422 && r.fields) { setErrors(r.fields); focusFirst("book", r.fields); } else setFormError(failText(r, tel));
@@ -176,7 +179,8 @@ export function PaymentPanel({ no, k, total, deposit, methods, tossClientKey, de
 }
 
 /* ---------- 상담 ---------- */
-export function ConsultForm({ packages, regions, initial, tel }: { packages: { id: string; title: string; region: string }[]; regions: string[]; initial: { packageId: string; sheetId: string; date: string; people: string; message?: string }; tel: string }) {
+/** retention: 동의 문구의 보유 기간 줄(설정에 적은 회사 처리방침의 문장 — `SglConfig.inquiryRetention`). 접수할 때 서버가 같은 문장을 기록에 남긴다 */
+export function ConsultForm({ packages, regions, initial, tel, retention = INQUIRY_RETENTION_DEFAULT }: { packages: { id: string; title: string; region: string }[]; regions: string[]; initial: { packageId: string; sheetId: string; date: string; people: string; message?: string }; tel: string; retention?: string }) {
   const [v, setV] = useState({ name: "", phone: "", contact: "phone", region: packages.find((p) => p.id === initial.packageId)?.region ?? "", packageId: initial.packageId, date: initial.date, people: initial.people, message: initial.message ?? "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -237,7 +241,7 @@ export function ConsultForm({ packages, regions, initial, tel }: { packages: { i
         <dl>
           <div><dt>수집 항목</dt><dd>필수: 이름, 휴대폰 번호 / 선택: 여행지, 관심 상품, 희망 출발일, 인원, 문의 내용</dd></div>
           <div><dt>이용 목적</dt><dd>골프여행 상담과 견적 안내</dd></div>
-          <div><dt>보유 기간</dt><dd>상담 접수일로부터 1년 또는 삭제 요청 시까지</dd></div>
+          <div><dt>보유 기간</dt><dd>{retention}</dd></div>
         </dl>
         <p>동의를 거부할 수 있으나, 거부하시면 상담을 신청하실 수 없습니다.</p>
       </Consent>
@@ -253,12 +257,12 @@ export function ConsultForm({ packages, regions, initial, tel }: { packages: { i
 /**
  * 고객 사이트(/sgl)와 따로 여닫는 문의폼. 접수하면 문의관리에 ‘문의폼’ 표시가 붙은 문의 한 건이 생긴다.
  * channel: 링크의 `?ch=` 로 정해진 접수 채널(인스타그램 · 카카오톡 · 직접문의 · 홈페이지).
- * 동의 문구(수집 항목 · 이용 목적 · 보유 기간)를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION` 을 올린다.
+ * 동의 문구(수집 항목 · 이용 목적)를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION` 을 올린다. 보유 기간 줄(retention)은 설정에 적은 회사 처리방침의 문장이고, 접수할 때 서버가 그 문장을 `consent_retention` 으로 남긴다.
  * confirmNotice: 고객 접수 확인 알림톡이 켜져 있고 보낼 준비가 된 상태(설정 › 알림 설정). 참이면 이용 목적 · 처리 위탁 줄에 알림톡 안내를 더해 보여 주고,
  * 그 안내를 본 접수라는 표시(`alimtalkNotice`)를 함께 보낸다 — 서버는 이 표시가 있는 접수에만 접수 확인을 보낸다.
  * 이 안내 문구를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION_NOTICE` 를 올린다.
  */
-export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = false }: { tel: string; hours: string; channel: string; today: string; confirmNotice?: boolean }) {
+export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = false, retention = INQUIRY_RETENTION_DEFAULT }: { tel: string; hours: string; channel: string; today: string; confirmNotice?: boolean; retention?: string }) {
   const [v, setV] = useState({ name: "", phone: "", contact: "phone", departure: "", destination: "", date: "", when: "", people: "", plan: "", message: "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -326,7 +330,7 @@ export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = fal
         <dl>
           <div><dt>수집 항목</dt><dd>필수: 이름, 휴대폰 번호 / 선택: 출발 공항, 희망 지역, 희망 출발일(시기), 인원, 희망 일정, 문의 내용</dd></div>
           <div><dt>이용 목적</dt><dd>골프여행 상담과 견적 안내{confirmNotice && ", 문의 접수 확인 안내(카카오 알림톡)"}</dd></div>
-          <div><dt>보유 기간</dt><dd>상담 접수일로부터 1년 또는 삭제 요청 시까지</dd></div>
+          <div><dt>보유 기간</dt><dd>{retention}</dd></div>
           {confirmNotice && <div><dt>처리 위탁</dt><dd>접수 확인 메시지를 보내기 위해 휴대폰 번호를 카카오 알림톡 발송 대행 서비스(솔라피)에 전달합니다.</dd></div>}
         </dl>
         <p>동의를 거부할 수 있으나, 거부하시면 문의를 남기실 수 없습니다.</p>

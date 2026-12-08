@@ -1,5 +1,5 @@
 import type { FlowArrange, FlowLocalCash, FlowLog, FlowPayment, FlowQuoteKind, Inquiry, InquiryConsult, InquiryFlow, InquiryStatus, ItineraryTemplate } from "@/types";
-import { assertCan, can, type Actor, type Role } from "@/lib/auth/roles";
+import { assertCan, canActor, type Actor } from "@/lib/auth/roles";
 import { collectionById } from "@/lib/cms/schema";
 import { listItems } from "@/lib/cms/service";
 import { airlineName } from "@/lib/format";
@@ -12,6 +12,7 @@ import { airportName } from "@/lib/sgl/config";
 import { collection, newId, nowIso, recordCollection } from "@/lib/store/collection";
 import { type FlowBody, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, PAY_KIND_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, QUOTE_KIND_LABEL, altsOf, arrangeGateMessage, confirmTextOf, defaultItinerary, isIsoDay, localMoney, overRequestMessage, payGateMessage, paySummary, quoteTotal, rowId, stageGate, won } from "./flow";
 import { syncBooking } from "./flow-booking";
+import { clearPassports, prunePassports } from "./passport-store";
 import { CONSULT_LABEL, STATUS_LABEL, viewOf } from "./parse";
 import { getInquiry, updateInquiry } from "./service";
 
@@ -22,7 +23,8 @@ import { getInquiry, updateInquiry } from "./service";
  * - 결제 요청은 `addPayment` · `setPayment` 로만 바꾼다(요청 합계가 견적 총액을 넘지 못하고, **결제용 견적서**를 발행한 뒤에만 요청한다). 화면이 보낸 저장 본문에서는 결제 · 발행 기록 · 이력 · 현지 현금 수취 · 예약 연결을 받지 않는다.
  * - 수배 체크를 ‘수배 요청 · 수배 확정’으로 바꾸는 일은 입금이 확인된 뒤에만 한다(`arrangeGateMessage` — 결제 없이는 수배하지 않는다).
  * - 입금이 확인되면 예약 · 정산을 만들고 맞춘다(`flow-booking.ts` 의 `syncBooking`). 실패해도 문의 쪽 동작은 성공시키고 이력에 적는다.
- * - 현지 현금 수취(`localCash`)는 `localfee.view` 가 있는 역할에만 내보낸다(`forRole`).
+ * - 현지 현금 수취(`localCash`)는 `localfee.view` 가 있는 사람에게만 내보낸다(`forRole` — 관리자 지정 전에는 아무에게도).
+ * - 여권 정보는 이 기록에 넣지 않는다(`passport-store.ts` 에 잠가서 따로). 여기서는 정리만 한다: 일행에서 빠진 사람의 여권 정보는 저장할 때, 문의를 지우면 그 문의의 여권 정보를 모두 지운다.
  */
 export class FlowError extends Error {
   constructor(message: string, public status = 409, public extra: Record<string, unknown> = {}) { super(message); }
@@ -58,9 +60,9 @@ export async function loadFlow(q: Inquiry, today: string): Promise<{ flow: Inqui
   const cur = await getFlow(q.id);
   return cur ? { flow: cur, saved: true } : { flow: blankFlow(q, today), saved: false };
 }
-/** 역할에 맞게 내보낸다: 현지 현금 수취 기록과 그 이력은 권한이 있을 때만 */
-export function forRole(f: InquiryFlow, role: Role | null | undefined): InquiryFlow {
-  if (can(role, "localfee.view")) return f;
+/** 요청한 사람에 맞게 내보낸다: 현지 현금 수취 기록과 그 이력은 권한이 있을 때만(관리자 지정 전에는 아무에게도 내보내지 않는다) */
+export function forRole(f: InquiryFlow, actor: Pick<Actor, "role" | "pending"> | null | undefined): InquiryFlow {
+  if (canActor(actor, "localfee.view")) return f;
   const rest = { ...f }; delete rest.localCare; delete rest.localCash;
   return { ...rest, logs: f.logs.filter((l) => l.type !== "local") };
 }
@@ -117,9 +119,25 @@ export async function saveFlow(id: string, body: FlowBody, opts: { expect?: stri
   if (arrangeBlock) throw new FlowError(arrangeBlock);
   const moved = ARRANGE_KEYS.filter((k) => cur.arrange[k] !== next.arrange[k]);
   if (moved.length) log(next, opts.actor, "arrange", `수배 체크 — ${moved.map((k) => `${ARRANGE_ITEM_LABEL[k]}: ${FLOW_ARRANGE_LABEL[cur.arrange[k]]} → ${FLOW_ARRANGE_LABEL[next.arrange[k]]}`).join(" · ")}`);
-  const saved = await flows().upsert(next);
+  let saved = await flows().upsert(next);
+  // 일행에서 빠진 사람의 여권 정보는 닿을 화면이 없어지므로 함께 지운다(실패해도 저장은 성공 — 보관 현황 화면에서 다시 지울 수 있다)
+  const keep = new Set(next.travelers.map((t) => t.id));
+  if (cur.travelers.some((t) => !keep.has(t.id))) {
+    const dropped = await prunePassports(id, [...keep]).catch((e) => { console.error("[inquiry-flow] 빠진 일행의 여권 정보를 지우지 못했습니다", id, String((e as Error)?.message ?? e).slice(0, 120)); return 0; });
+    if (dropped) { log(saved, opts.actor, "passport", `일행에서 빠진 ${dropped}명의 여권 정보를 지웠습니다`); saved = await flows().upsert(saved); }
+  }
   await syncInquiry(q, stored, saved);
   return withBooking((await getInquiry(id)) ?? q, saved, opts.actor, opts.today);
+}
+/**
+ * 이력 한 줄만 더한다(여권 정보처럼 진행 기록 밖에 저장하는 일의 기록). `updatedAt` 을 바꾸지 않아 열어 둔 화면의 저장(`expect`)을 막지 않는다.
+ * 저장된 진행 기록이 없으면 아무것도 하지 않는다.
+ */
+export async function noteFlow(id: string, actor: Actor | null | undefined, type: FlowLog["type"], text: string): Promise<InquiryFlow | null> {
+  const f = await getFlow(id);
+  if (!f) return null;
+  log(f, actor, type, text);
+  return flows().upsert(f);
 }
 
 /**
@@ -237,7 +255,14 @@ export async function listLocalCash(): Promise<LocalCashRow[]> {
   const all = (await flows().list()).map(normalizeFlow);
   return all.flatMap((f) => { const s = paySummary(f); return (f.localCash ?? []).map((x) => ({ ...x, inquiryId: f.id, bookerName: f.bookerName, title: f.title, departDate: f.departDate, bookingId: f.bookingId ?? "", total: s.total, paid: s.paid })); }).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
 }
-export async function removeFlow(id: string) { if (await getFlow(id)) await flows().remove(id); }
+/** 문의를 지울 때: 진행 기록과 그 문의의 여권 정보(번호 · 사본 파일)를 함께 지운다 */
+export async function removeFlow(id: string) {
+  // 여권 정보를 지우다 실패해도 진행 기록은 지우고, 실패는 부른 쪽에 알린다(남은 여권 정보는 보관 현황 화면에 ‘지워진 문의’로 보여 다시 지울 수 있다)
+  const failed: unknown[] = [];
+  await clearPassports(id).catch((e) => failed.push(e));
+  if (await getFlow(id)) await flows().remove(id);
+  if (failed.length) throw failed[0];
+}
 
 /* ── 원가표에서 불러오기 ── */
 export type ProductDraft = Pick<InquiryFlow, "title" | "saleType" | "departDate" | "returnDate" | "people" | "flights" | "stays" | "rounds" | "priceLines" | "includes" | "excludes"> & { productId: string; arrangeAir: FlowArrange; notes: string[] };

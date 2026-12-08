@@ -332,7 +332,10 @@ export type FlowArrange = "none" | "requested" | "confirmed" | "na";
 export interface FlowFlight { id: string; label: "out" | "in"; airline: string; flightNo: string; date: string; dep: string; from: string; to: string; arrDate: string; arr: string }
 export interface FlowStay { id: string; hotel: string; roomType: string; checkIn: string; nights: number; rooms: number; reservationNo: string; tel: string; address: string }
 export interface FlowRound { id: string; course: string; date: string; teeOff: string; holes: number; memo: string }
-/** 예약 일행. 여권번호 · 생년월일 · 주민등록번호 · 여권 사본은 저장하지 않는다(수배서 엑셀의 그 칸은 빈칸으로 나간다) */
+/**
+ * 예약 일행. 여권번호 · 만료일 · 여권 사본은 **이 기록에 넣지 않고** 따로 잠가서 저장한다(`inquiries/passport-store.ts` — 2026-12-08 사용자 결정).
+ * 생년월일 · 주민등록번호는 저장하지 않는다. 수배서 엑셀 · 인쇄 화면의 여권 칸은 빈칸으로 나간다.
+ */
 export interface FlowTraveler { id: string; nameKo: string; surname: string; given: string; gender: "" | "M" | "F"; type: string; phone: string }
 /**
  * 판매요금 한 줄: 판매항목(기본상품가 · 추가요금) · 요금구분 · 구분(성인) · 금액 · 인원.
@@ -349,7 +352,7 @@ export interface FlowPayment { id: string; kind: FlowPayKind; method: FlowPayMet
 /** 일정표의 하루. 줄에는 `{출발편}` · `{귀국편}` · `{호텔}` · `{골프}` 같은 자리표를 쓸 수 있다(문서를 만들 때 그날의 값으로 바뀐다) */
 export interface FlowDay { lines: string[]; breakfast: string; lunch: string; dinner: string }
 export interface FlowItinerary { head: string; days: FlowDay[]; notes: { label: string; text: string }[] }
-export interface FlowLog { at: string; by: string; type: "stage" | "quote" | "arrange" | "payment" | "confirm" | "local" | "booking"; text: string; forced?: boolean }
+export interface FlowLog { at: string; by: string; type: "stage" | "quote" | "arrange" | "payment" | "confirm" | "local" | "booking" | "passport"; text: string; forced?: boolean }
 /**
  * 현지 현금 수취 한 건(골프장 점심비처럼 현지에서 현금으로 받은 금액 — 공식 결제금액에 더해지는 ‘알파’).
  * 매출 · 결제 요청에 넣지 않고 어느 문의에서 생긴 금액인지만 적어 둔다. `localfee.view` 가 있는 역할에만 보낸다.

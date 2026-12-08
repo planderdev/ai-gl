@@ -99,7 +99,7 @@ export const COLLECTIONS: CollectionDef[] = [
       { title: "결제 정보", fields: [sel("payment_method", "결제 수단", [["card", "카드결제"], ["bank", "무통장입금"], ["onsite", "현장결제"], ["partial", "부분결제"]]), sel("payment_plan", "결제 구분", [["full", "전액"], ["deposit", "예약금"]]), sel("payment_status", "결제 상태", [["pending", "결제대기"], ["paid", "결제완료"], ["refunded", "환불완료"]]), n("payment_due", "결제 요청 금액"), n("payment_amount", "결제된 금액"), { name: "payment_date", label: "결제 일시", type: "datetime" }, n("deposit_amount", "예약금"), n("balance_amount", "잔금"), t("depositor_name", "입금자명"), t("bank_deadline", "입금 기한", { readonly: true }), t("pg_order_id", "PG 주문번호", { readonly: true }), t("pg_payment_key", "PG 결제키", { readonly: true }), t("pg_receipt_url", "영수증 URL", { readonly: true, full: true })] },
       { title: "취소 / 환불", fields: [ta("cancel_reason", "취소 사유"), { name: "cancel_date", label: "취소일", type: "date" }, sel("refund_status", "환불 상태", [["none", "없음"], ["requested", "요청"], ["done", "완료"]]), n("refund_amount", "환불 금액"), { name: "refund_date", label: "환불일", type: "date" }, ta("refund_memo", "환불 메모")] },
       { title: "내부 메모", fields: [ta("admin_memo", "운영 메모"), js("status_logs", "상태 변경 이력")] },
-      { title: "접수 경로 / 동의", fields: [t("source", "접수 경로", { readonly: true }), t("created_at", "접수 일시", { readonly: true }), t("privacy_consent_at", "개인정보 동의 일시", { readonly: true }), t("terms_consent_at", "규정 확인 일시", { readonly: true }), t("consent_version", "동의 문구 버전", { readonly: true }), t("utm_source", "utm_source", { readonly: true }), t("utm_medium", "utm_medium", { readonly: true }), t("utm_campaign", "utm_campaign", { readonly: true }), t("referrer", "유입 페이지", { readonly: true, full: true })] },
+      { title: "접수 경로 / 동의", fields: [t("source", "접수 경로", { readonly: true }), t("poster_id", "포스터 상품 ID(포스터 상품으로 접수된 예약)", { readonly: true }), t("created_at", "접수 일시", { readonly: true }), t("privacy_consent_at", "개인정보 동의 일시", { readonly: true }), t("terms_consent_at", "규정 확인 일시", { readonly: true }), t("consent_version", "동의 문구 버전", { readonly: true }), t("utm_source", "utm_source", { readonly: true }), t("utm_medium", "utm_medium", { readonly: true }), t("utm_campaign", "utm_campaign", { readonly: true }), t("referrer", "유입 페이지", { readonly: true, full: true })] },
     ],
   },
   {
@@ -111,7 +111,7 @@ export const COLLECTIONS: CollectionDef[] = [
     sections: [
       { title: "문의자", fields: [t("name", "이름"), t("phone", "휴대폰"), sel("contact_method", "연락 방법", [["phone", "전화"], ["kakao", "카카오톡"]]), sel("status", "상태", [["new", "신규"], ["in_progress", "상담중"], ["confirmed", "출발 확정"], ["closed", "종료"], ["done", "상담완료(이전 값)"]])] },
       { title: "문의 내용", fields: [t("region", "지역"), t("product_title", "관심 상품"), t("product_id", "상품(원가표) ID"), { name: "depart_date", label: "희망 출발일", type: "date" }, t("depart_text", "출발날짜(글)"), n("people", "인원"), ta("message", "문의 내용"), t("confirm_text", "출발 확정 내용"), b("revisit", "재방문 고객"), ta("admin_memo", "상담 메모")] },
-      { title: "동의 / 유입 경로", fields: [t("created_at", "접수 일시", { readonly: true }), t("privacy_consent_at", "개인정보 동의 일시", { readonly: true }), b("marketing_consent", "마케팅 수신 동의"), t("consent_version", "동의 문구 버전", { readonly: true }), t("utm_source", "utm_source", { readonly: true }), t("utm_medium", "utm_medium", { readonly: true }), t("utm_campaign", "utm_campaign", { readonly: true }), t("referrer", "유입 페이지", { readonly: true, full: true })] },
+      { title: "동의 / 유입 경로", fields: [t("created_at", "접수 일시", { readonly: true }), t("privacy_consent_at", "개인정보 동의 일시", { readonly: true }), b("marketing_consent", "마케팅 수신 동의"), t("consent_version", "동의 문구 버전", { readonly: true }), t("consent_retention", "동의한 보유 기간 문구", { readonly: true, full: true }), t("utm_source", "utm_source", { readonly: true }), t("utm_medium", "utm_medium", { readonly: true }), t("utm_campaign", "utm_campaign", { readonly: true }), t("referrer", "유입 페이지", { readonly: true, full: true })] },
     ],
   },
   {
@@ -190,10 +190,10 @@ COLLECTIONS.push(
 /** 포스터 상품: 일정표 · 요금표 없이 이미지 한 장 + 상담 문의로 고객 사이트(/sgl)에 올리는 상품. 고객 화면은 `src/lib/sgl/posters.ts` 가 만든 값만 쓴다 */
 COLLECTIONS.push({
   id: "sgl-posters", label: "포스터 상품", singular: "포스터 상품", titleField: "title", searchFields: ["title", "region", "period", "summary"],
-  desc: "일정표 · 요금표를 넣지 않고 포스터 이미지 한 장과 ‘상담 문의’ 버튼만으로 올리는 상품입니다. 상태가 ‘공개’이고 이미지가 있는 것만 고객 사이트(/sgl) 첫 화면의 ‘포스터 상품’에 순서대로 보입니다. 고객 사이트 공개 스위치가 꺼져 있는 동안에는 고객에게 보이지 않고, 로그인한 계정만 미리 볼 수 있습니다. 금액 · 출발일은 포스터 그림과 상담으로 안내합니다(이 상품으로는 바로 예약 · 결제하지 않습니다).",
+  desc: "일정표 · 요금표를 넣지 않고 포스터 이미지 한 장으로 올리는 상품입니다. 상태가 ‘공개’이고 이미지가 있는 것만 고객 사이트(/sgl) 첫 화면의 ‘포스터 상품’에 순서대로 보입니다. 고객 사이트 공개 스위치가 꺼져 있는 동안에는 고객에게 보이지 않고, 로그인한 계정만 미리 볼 수 있습니다. 기본은 ‘상담 문의’ 버튼만 보이고, ‘예약 받기’를 켜고 1인 요금과 출발일을 적으면 그 포스터로 예약까지 받습니다(금액 = 1인 요금 × 인원, 결제 방법은 설정 › 결제 설정을 따릅니다).",
   statusField: "status", statusOptions: PUBLISH,
-  columns: [{ key: "title", label: "상품명" }, { key: "region", label: "지역" }, { key: "period", label: "기간 안내" }, { key: "status", label: "상태", type: "status" }, { key: "sort_order", label: "순서", type: "number" }, { key: "updated_at", label: "수정일", type: "date" }],
-  defaults: { status: "draft", sort_order: 1 }, sortBy: { key: "sort_order", dir: "asc" },
+  columns: [{ key: "title", label: "상품명" }, { key: "region", label: "지역" }, { key: "period", label: "기간 안내" }, { key: "booking_on", label: "예약 받기", type: "boolean" }, { key: "price", label: "1인 요금", type: "money" }, { key: "status", label: "상태", type: "status" }, { key: "sort_order", label: "순서", type: "number" }, { key: "updated_at", label: "수정일", type: "date" }],
+  defaults: { status: "draft", sort_order: 1, booking_on: false }, sortBy: { key: "sort_order", dir: "asc" },
   sections: [
     { title: "공개 설정", fields: [status(PUBLISH), n("sort_order", "순서", { help: "작은 숫자가 앞에 보입니다" })] },
     { title: "내용", fields: [
@@ -201,6 +201,12 @@ COLLECTIONS.push({
       ta("summary", "소개 문구", { help: "포스터 옆에 보이는 짧은 설명. 비워도 됩니다" }),
       { name: "image", label: "포스터 이미지", type: "image", full: true, help: "PNG · JPG · WEBP 한 장, 4MB 이하. 올린 뒤 ‘저장’을 눌러야 반영됩니다" },
       t("image_alt", "이미지 설명(대체 텍스트)", { full: true, help: "화면을 읽어 주는 프로그램이 읽는 문장. 비우면 ‘상품명 포스터’로 읽습니다" }),
+    ] },
+    // 읽는 곳은 `sgl/posters.ts` 의 `posterBookingOf`. 셋 중 하나라도 빠지면 그 포스터는 상담 문의만 받는다
+    { title: "예약 받기(선택 — 비워 두면 상담 문의만)", fields: [
+      b("booking_on", "이 포스터로 예약 받기", { full: true, help: "켜고 아래 1인 요금과 출발일을 적으면 포스터 화면에 ‘예약하기’가 생깁니다. 금액은 원가표가 아니라 여기 적은 1인 요금 × 인원으로 계산되니, 포스터 그림의 금액과 같은지 확인한 뒤 켜세요. 인원 범위 · 온라인 예약 마감 일수 · 예약금 · 결제 수단 · 취소 규정은 고객 사이트 예약과 같은 설정을 씁니다." }),
+      n("price", "1인 요금(원)", { help: "예: 1290000. 비우거나 0이면 예약을 받지 않습니다" }), n("nights", "숙박 일수(박)", { help: "예: 3. 귀국일(출발일 + 박 수) 계산에 씁니다. 비우면 귀국일을 적지 않습니다" }),
+      list("departures", "출발일", "한 줄에 하나씩 2027-02-14 처럼 적습니다(60개까지). 지난 날짜와 온라인 예약 마감(출발 며칠 전 — 설정 › 고객 사이트)에 걸린 날짜는 고객 화면에서 빠집니다. 남은 출발일이 없으면 상담 문의만 받습니다."),
     ] },
   ],
 });
@@ -332,7 +338,8 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
   ] },
   { id: "sgl", label: "고객 사이트", sections: [
     { title: "공개 상태", fields: [b("sgl_site_open", "고객 사이트(/sgl) 공개", { full: true, help: "꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 결제 설정의 입금 계좌와 상품·사진을 확인한 뒤 켜세요." })] },
-    { title: "문의폼(고객 사이트와 따로 공개)", fields: [b("inquiry_form_open", "문의폼(/sgl-inquiry) 공개", { full: true, help: "켜면 /sgl-inquiry 주소의 문의폼이 누구에게나 열리고, 접수된 문의는 문의관리에 ‘문의폼’ 표시로 쌓입니다. 꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 고객 사이트(/sgl)가 닫혀 있어도 따로 켤 수 있습니다. 화면의 브랜드·고객센터 전화·사업자 정보는 아래 값을 씁니다. 채널별 주소는 문의관리 화면에서 복사합니다." })] },
+    { title: "문의폼(고객 사이트와 따로 공개)", fields: [b("inquiry_form_open", "문의폼(/sgl-inquiry) 공개", { full: true, help: "켜면 /sgl-inquiry 주소의 문의폼이 누구에게나 열리고, 접수된 문의는 문의관리에 ‘문의폼’ 표시로 쌓입니다. 꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 고객 사이트(/sgl)가 닫혀 있어도 따로 켤 수 있습니다. 화면의 브랜드·고객센터 전화·사업자 정보는 아래 값을 씁니다. 채널별 주소는 문의관리 화면에서 복사합니다." }),
+      t("inquiry_retention_text", "상담 문의 보유 기간(동의 문구)", { full: true, help: "문의폼(/sgl-inquiry)과 고객 사이트 상담 폼의 개인정보 동의 문구 가운데 ‘보유 기간’ 줄에 그대로 보이는 문장입니다. 회사 개인정보처리방침에 적힌 상담 문의 보유 기간을 그대로 적으세요(80자까지). 비워 두면 ‘상담 접수일로부터 1년 또는 삭제 요청 시까지’로 보입니다. 접수할 때 고객이 본 문장이 그 문의에 함께 남습니다. 보유 기간이 지난 문의는 자동으로 지워지지 않으니 문의관리에서 직접 지우세요." })] },
     { title: "브랜드 · 상담 채널", fields: [t("sgl_brand_name", "브랜드명", { help: "비우면 SGL" }), t("sgl_tel", "고객센터 전화", { help: "비우면 1544-7567" }), t("sgl_hours", "상담 시간", { help: "비우면 평일 09:00~18:00" }), t("sgl_kakao_url", "카카오톡 채널 주소", { help: "https://pf.kakao.com/… 넣으면 상담 버튼이 생깁니다" }), t("sgl_instagram_url", "인스타그램 주소")] },
     { title: "가격 노출", fields: [sel("sgl_price_mode", "판매가 기준", [["direct_first", "원가표의 실제 판매가 우선, 없으면 마진 판매가"], ["direct_only", "실제 판매가를 적은 날짜만 가격 공개"]]), n("sgl_price_margin", "마진 판매가에 쓸 마진(%)", { help: "비우면 원가표 마진 중 가장 높은 값" }), sel("sgl_price_round", "올림 단위(원)", [["1000", "1,000원"], ["10000", "10,000원"], ["100", "100원"]])] },
     { title: "예약 조건", fields: [n("sgl_min_people", "최소 인원", { help: "비우면 2명" }), n("sgl_max_people", "온라인 예약 최대 인원", { help: "비우면 8명 · 넘으면 상담으로 안내" }), n("sgl_booking_lead_days", "온라인 예약 마감(출발 며칠 전)", { help: "비우면 7일 · 그보다 임박한 출발일은 상담으로 안내" })] },

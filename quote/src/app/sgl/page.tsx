@@ -3,7 +3,7 @@ import { collectionById } from "@/lib/cms/schema";
 import { listItems } from "@/lib/cms/service";
 import { guardSite } from "@/lib/sgl/access";
 import { loadCatalog } from "@/lib/sgl/catalog";
-import { HERO_SLIDES, PAY_METHOD_LABEL, todayKstIso } from "@/lib/sgl/config";
+import { HERO_SLIDES, PAY_METHOD_LABEL, todayKstIso, won } from "@/lib/sgl/config";
 import { listPosters, posterHref } from "@/lib/sgl/posters";
 import { Icon } from "./_ui/icons";
 import Landing from "./_ui/Landing";
@@ -40,7 +40,7 @@ export default async function SglHome() {
               <Link key={p.id} href={posterHref(p.id)} className="sgl-poster">
                 {/* eslint-disable-next-line @next/next/no-img-element -- 비공개 저장소의 이미지를 공개 여부를 확인하는 경로로 내보낸다 */}
                 <img src={p.image} alt={p.alt} loading="lazy" />
-                <span className="sgl-poster__body"><b>{p.title}</b>{(p.region || p.period) && <small>{[p.region, p.period].filter(Boolean).join(" · ")}</small>}</span>
+                <span className="sgl-poster__body"><b>{p.title}</b>{(p.region || p.period) && <small>{[p.region, p.period].filter(Boolean).join(" · ")}</small>}{p.booking && <small style={{ color: "var(--ink)", fontWeight: 600 }}>1인 {won(p.booking.price)} · 예약 가능</small>}</span>
               </Link>
             ))}
           </div>

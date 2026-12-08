@@ -21,7 +21,8 @@ function Readiness({ label, on, ready, missing }: { label: string; on: boolean; 
  * 설정 › 알림 설정 아래의 연동 상태 · 시험 발송 · 권장 템플릿 문안 · 최근 발송 기록.
  * 전화번호는 화면에 싣지 않는다(개수만). 시험 발송은 위에 저장된 담당자 번호로만 나간다.
  */
-export default function AlimtalkPanel({ status, brand }: { status: AlimtalkStatus; brand: string }) {
+/** lockNote: 시험 발송을 할 수 없는 계정이면 그 이유(버튼을 잠근다 — 실제로 막는 곳은 서버의 `notify.manage`) */
+export default function AlimtalkPanel({ status, brand, lockNote = "" }: { status: AlimtalkStatus; brand: string; lockNote?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
@@ -61,10 +62,11 @@ export default function AlimtalkPanel({ status, brand }: { status: AlimtalkStatu
             <div><dt className="inline">알림 받을 번호: </dt><dd className="inline font-semibold text-[var(--admin-text-strong)]">{s.staffCount}개{s.staffLines > s.staffCount && ` (적은 ${s.staffLines}줄 중 휴대폰 번호가 아니거나 겹치거나 10개를 넘는 줄은 빠짐)`}</dd></div>
           </dl>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={!!busy} onClick={() => test("staff")}><i className="ri-send-plane-line" /> {busy === "staff" ? "보내는 중…" : "담당자 알림 시험 발송"}</button>
-            <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={!!busy} onClick={() => test("customer")}><i className="ri-send-plane-line" /> {busy === "customer" ? "보내는 중…" : "고객 접수 확인 시험 발송"}</button>
+            <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={!!busy || !!lockNote} title={lockNote || undefined} onClick={() => test("staff")}><i className="ri-send-plane-line" /> {busy === "staff" ? "보내는 중…" : "담당자 알림 시험 발송"}</button>
+            <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={!!busy || !!lockNote} title={lockNote || undefined} onClick={() => test("customer")}><i className="ri-send-plane-line" /> {busy === "customer" ? "보내는 중…" : "고객 접수 확인 시험 발송"}</button>
             <span className="text-[var(--admin-text-muted)]">두 시험 모두 위에 <b>저장된</b> 담당자 번호로만 나갑니다(스위치가 꺼져 있어도 보냅니다).</span>
           </div>
+          {lockNote && <p className="admin-help"><i className="ri-lock-line" /> {lockNote}</p>}
           {msg && <p className="admin-help" role="status">{msg}</p>}
         </div>
       </section>

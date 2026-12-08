@@ -30,7 +30,7 @@ const MENU: Group[] = [
     { section: "예약" },
     { label: "예약 목록", href: "/cms/bookings" }, { label: "예약 등록", href: "/cms/bookings/new" }, { label: "예약 현황", href: "/bookings/status", under: "/bookings" }, { label: "예약 캘린더", href: "/cms/bookings/calendar" },
     { section: "수배" },
-    { label: "라운딩 · 숙박 현황", href: "/bookings/rounds" },
+    { label: "라운딩 · 숙박 현황", href: "/bookings/rounds" }, { label: "여권 정보 보관 현황", href: "/inquiries/passports" },
     // 예약(행사)별 판매·입금과 호텔·골프장·차량·식비·항공 지급을 맞추는 정산 — 예약 화면 안에서도 같은 정산을 연다
     { section: "정산" },
     { label: "정산 현황", href: "/settlements" }, { label: "수지계산서", href: "/settlements/statement", perm: "profit.view" }, { label: "수익 현황", href: "/settlements/report", perm: "profit.view" },
@@ -61,7 +61,8 @@ const MENU: Group[] = [
   { key: "help", label: "도움말", icon: "ri-book-open-line", children: [{ label: "사용 가이드", href: "/guide" }, { label: "기능소개서", href: "/features" }] }, // 기능소개서 = 지금 제공하는 기능을 업무 영역별로 정리한 문서
 ];
 
-export default function AdminNav({ role }: { role: Role }) {
+/** pending = 관리자 지정 전. 그동안에는 관리자를 지정해야 열리는 메뉴(현지 현금 수취)를 아무에게도 보여 주지 않는다 */
+export default function AdminNav({ role, pending = false }: { role: Role; pending?: boolean }) {
   const path = usePathname();
   const isCur = (href: string) => {
     const p = href.split(/[?#]/)[0];
@@ -86,7 +87,7 @@ export default function AdminNav({ role }: { role: Role }) {
         const hasCur = cur?.group === m.key;
         const isOpen = open[m.key] ?? hasCur;
         // 권한으로 가린 뒤, 아래에 메뉴가 하나도 남지 않은 작은 제목은 뺀다
-        const visible = m.children.filter((c) => isSection(c) || !c.perm || can(role, c.perm));
+        const visible = m.children.filter((c) => isSection(c) || !c.perm || can(role, c.perm, pending));
         const items = visible.filter((c, i) => !isSection(c) || (i + 1 < visible.length && !isSection(visible[i + 1])));
         return (
           <div key={m.key} className={`admin-nav__group ${isOpen ? "is-open" : ""} ${hasCur ? "is-current" : ""}`}>

@@ -129,6 +129,8 @@ export interface SglConfig {
   /** 취소 수수료: 설정의 ‘취소 수수료 표’(tiers)가 있으면 그 표, 없으면 무료 취소 일수 · 수수료율 */
   cancel: CancelRule;
   tossClientKey: string | null;
+  /** 상담 문의 동의 문구의 보유 기간 줄(설정에 적은 처리방침의 문장, 없으면 기본 문장) */
+  inquiryRetention: string;
 }
 
 /** 예약금: 정책이 없거나 부분결제를 꺼 두었거나 총액 이상이면 null(전액 결제만) */
@@ -191,6 +193,18 @@ export const SGL_CONSENT_VERSION = "2026-12-06.1";
  * - 2026-12-06.1: 처음 문구.
  */
 export const INQUIRY_FORM_CONSENT_VERSION = "inquiry-2026-12-06.1";
+/**
+ * 상담 문의(자체 문의폼 · 고객 사이트 상담 폼) 동의 문구의 ‘보유 기간’ 줄. 회사 개인정보처리방침에 적힌 기간을 그대로 따른다(2026-12-08 사용자 결정):
+ * 설정 › 고객 사이트의 ‘상담 문의 보유 기간’(`inquiry_retention_text`)에 처리방침의 문장을 적으면 그 문장이, 비워 두면 아래 기본 문장이 폼에 보인다.
+ * 설정으로 바뀌는 문장이라 버전 상수로는 구분되지 않는다 — 접수할 때 고객이 본 문장을 `consent_retention` 으로 함께 남긴다.
+ * 보유 기간이 지난 접수분을 지우는 일은 담당자가 직접 한다(자동으로 지우지 않는다 — 같은 날 사용자 결정).
+ */
+export const INQUIRY_RETENTION_DEFAULT = "상담 접수일로부터 1년 또는 삭제 요청 시까지";
+export const INQUIRY_RETENTION_MAX = 80;
+export function retentionText(v: unknown): string {
+  const s = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, INQUIRY_RETENTION_MAX) : "";
+  return s || INQUIRY_RETENTION_DEFAULT;
+}
 /**
  * 접수 확인 알림톡 안내가 붙은 문의폼 동의 문구의 버전. 설정 › 알림 설정에서 고객 접수 확인이 켜져 있고 보낼 준비가 된 동안
  * 폼은 이용 목적에 ‘문의 접수 확인 안내’와 처리 위탁(카카오 알림톡 발송 대행사) 줄을 더해 보여 주고, 그 폼으로 들어온 접수에 이 버전이 남는다.

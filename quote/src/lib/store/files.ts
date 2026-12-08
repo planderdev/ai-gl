@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { get, put } from "@vercel/blob";
+import { del, get, put } from "@vercel/blob";
 import { isBlobEnabled } from "./collection";
 import { resolveDataDir } from "./data-dir";
 
@@ -49,3 +49,36 @@ export async function getFile(name: string): Promise<Uint8Array | null> {
 /** 이미지 응답. 내용 종류를 브라우저가 다시 추측하지 않게 한다 */
 export const imageResponse = (name: string, bytes: Uint8Array, cache: string) =>
   new Response(Buffer.from(bytes), { headers: { "Content-Type": fileType(name), "Content-Length": String(bytes.length), "Cache-Control": cache, "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });
+
+/**
+ * 잠근 파일(여권 사본처럼 금고 `secure/vault.ts` 로 잠근 바이트). `<PREFIX>/secure/` · `DATA_DIR/secure/` 에 둔다.
+ * 이미지 파일과 달리 **지울 수 있고**(파기), 내용은 잠긴 바이트라 이 모듈은 종류를 보지 않는다. 이름은 서버가 만든 것만 받는다.
+ * 공개 경로(`/api/public/…`)에서 이 함수를 부르지 않는다.
+ */
+const SECRET_NAME = /^[a-z]{2}_[a-z0-9]{16,40}$/;
+export const isSecretName = (v: unknown): v is string => typeof v === "string" && SECRET_NAME.test(v);
+const secretBlobPath = (name: string) => `${PREFIX}/secure/${name}.bin`;
+const secretLocalPath = (name: string) => path.join(resolveDataDir(), "secure", `${name}.bin`);
+
+export async function putSecretFile(name: string, sealed: Uint8Array): Promise<void> {
+  if (!isSecretName(name)) throw new Error("invalid file name");
+  if (isBlobEnabled()) { await put(secretBlobPath(name), Buffer.from(sealed), { access: "private", contentType: "application/octet-stream", addRandomSuffix: false, allowOverwrite: false }); return; }
+  await fs.mkdir(path.dirname(secretLocalPath(name)), { recursive: true });
+  await fs.writeFile(secretLocalPath(name), sealed, { flag: "wx", mode: 0o600 });
+}
+/** 없으면 null */
+export async function getSecretFile(name: string): Promise<Uint8Array | null> {
+  if (!isSecretName(name)) return null;
+  if (isBlobEnabled()) {
+    const res = await get(secretBlobPath(name), { access: "private", useCache: false });
+    if (!res || res.statusCode !== 200) return null;
+    return new Uint8Array(await new Response(res.stream).arrayBuffer());
+  }
+  return fs.readFile(secretLocalPath(name)).then((x) => new Uint8Array(x), () => null);
+}
+/** 없는 파일을 지우는 일은 성공으로 본다 */
+export async function removeSecretFile(name: string): Promise<void> {
+  if (!isSecretName(name)) return;
+  if (isBlobEnabled()) { await del(secretBlobPath(name)); return; }
+  await fs.rm(secretLocalPath(name), { force: true });
+}

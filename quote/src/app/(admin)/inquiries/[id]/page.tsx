@@ -5,11 +5,13 @@ import InquiryFlowEditor from "@/components/InquiryFlowEditor";
 import PageHead from "@/components/PageHead";
 import { decodeId } from "@/lib/api";
 import { currentActor } from "@/lib/auth/access";
-import { can } from "@/lib/auth/roles";
+import { canActor } from "@/lib/auth/roles";
 import { collectionById } from "@/lib/cms/schema";
 import { listItems } from "@/lib/cms/service";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { forRole, listTemplates, loadFlow, productOptions } from "@/lib/inquiries/flow-service";
+import { EMPTY_PASSPORTS } from "@/lib/inquiries/passport-labels";
+import { passportState } from "@/lib/inquiries/passports";
 import { CHANNEL_LABEL, mdLabel, viewOf } from "@/lib/inquiries/parse";
 import { getInquiry } from "@/lib/inquiries/service";
 
@@ -18,7 +20,7 @@ export const metadata: Metadata = { title: "문의 진행" };
 
 /**
  * 상담/예약 › 문의관리 › 문의 진행: 문의 한 건을 견적서(확인용 → 결제용) → 결제 → 수배서 → 확정서 · 일정표 순서로 진행한다.
- * 입금이 확인되면 예약 · 정산이 자동으로 만들어진다(`flow-booking.ts`). 현지 현금 수취 기록은 `localfee.view` 가 있는 역할에만 내려보낸다(화면에서 숨기는 것이 아니라 서버에서 뺀다).
+ * 입금이 확인되면 예약 · 정산이 자동으로 만들어진다(`flow-booking.ts`). 현지 현금 수취 기록은 `localfee.view` 가 있는 사람에게만 내려보낸다(화면에서 숨기는 것이 아니라 서버에서 뺀다 — 관리자 지정 전에는 아무에게도 내려보내지 않는다).
  */
 export default async function InquiryFlowPage({ params }: PageProps<"/inquiries/[id]">) {
   const id = decodeId((await params).id);
@@ -26,8 +28,8 @@ export default async function InquiryFlowPage({ params }: PageProps<"/inquiries/
   if (!q) notFound();
   const today = todayKst();
   const staffDef = collectionById("staff");
-  const [actor, { flow, saved }, products, templates, staff] = await Promise.all([
-    currentActor(), loadFlow(q, today), productOptions().catch(() => []), listTemplates().catch(() => []),
+  const [actor, { flow, saved }, products, templates, passports, staff] = await Promise.all([
+    currentActor(), loadFlow(q, today), productOptions().catch(() => []), listTemplates().catch(() => []), passportState(id).catch(() => EMPTY_PASSPORTS),
     staffDef ? listItems(staffDef).then((xs) => xs.filter((x) => x.status !== "retired").map((x) => String(x.name ?? "")).filter(Boolean)).catch(() => [] as string[]) : ([] as string[]),
   ]);
   const v = viewOf(q, today);
@@ -49,7 +51,7 @@ export default async function InquiryFlowPage({ params }: PageProps<"/inquiries/
           {q.memo && <div><span className="admin-label mb-1 block">비고 (상담 경과)</span><p className="whitespace-pre-line text-[var(--admin-text-muted)]">{q.memo}</p></div>}
         </div></section>
       )}
-      <InquiryFlowEditor inquiry={q} flow={forRole(flow, actor?.role)} saved={saved} products={products} templates={templates} staff={[...new Set(staff)]} today={today} canLocal={can(actor?.role, "localfee.view")} rolePending={!!actor?.pending} />
+      <InquiryFlowEditor inquiry={q} flow={forRole(flow, actor)} saved={saved} products={products} templates={templates} staff={[...new Set(staff)]} today={today} canLocal={canActor(actor, "localfee.view")} passports={passports} />
     </>
   );
 }

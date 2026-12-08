@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if ("error" in r) return r.error;
   if (r.data.website) return json({ ok: true }); // 허니팟
   try {
-    const d = r.data, { id, duplicate } = await createOwnInquiry(d);
+    const d = r.data, { id, duplicate } = await createOwnInquiry(d, (await inquiryFormAccess()).config.inquiryRetention);
     // 같은 내용을 다시 보낸 접수에는 알림을 또 보내지 않는다. 알림은 응답 뒤에 돌고 실패해도 접수에는 영향이 없다
     if (!duplicate) after(() => notifyInquiry({ source: "own-form", channel: d.channel, region: [d.departure, d.destination].filter(Boolean).join("-"), when: d.date || d.when, people: d.people, phone: d.phone, confirm: d.alimtalkNotice, ref: id }));
     return json({ ok: true });

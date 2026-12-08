@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { SectionDef } from "@/lib/cms/schema";
 import { FieldGrid } from "./CmsForm";
 
-export default function SettingsForm({ sections, value: initial }: { sections: SectionDef[]; value: Record<string, unknown> }) {
+/** lockNote: 이 계정이 저장할 수 없는 탭이면 그 이유(저장 버튼을 잠근다 — 실제로 막는 곳은 서버) */
+export default function SettingsForm({ sections, value: initial, lockNote = "" }: { sections: SectionDef[]; value: Record<string, unknown>; lockNote?: string }) {
   const router = useRouter();
   const [value, setValue] = useState(initial);
   const [msg, setMsg] = useState("");
@@ -19,7 +20,7 @@ export default function SettingsForm({ sections, value: initial }: { sections: S
   return (
     <div className="space-y-4">
       <FieldGrid sections={sections} value={value} onChange={(k, v) => setValue((s) => ({ ...s, [k]: v }))} />
-      <div className="flex items-center gap-2"><button className="admin-btn admin-btn--primary" onClick={save}><i className="ri-save-3-line" /> 저장</button><span className="text-sm text-[var(--admin-text-muted)]">{msg}</span></div>
+      <div className="flex items-center gap-2"><button className="admin-btn admin-btn--primary" onClick={save} disabled={!!lockNote} title={lockNote || undefined}><i className="ri-save-3-line" /> 저장</button><span className="text-sm text-[var(--admin-text-muted)]">{msg || lockNote}</span></div>
     </div>
   );
 }

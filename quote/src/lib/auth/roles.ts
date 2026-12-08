@@ -9,8 +9,12 @@ export const ROLE_LABEL: Record<Role, string> = { staff: "담당자", admin: "�
 const RANK: Record<Role, number> = { staff: 0, admin: 1 };
 
 /** 역할로 막는 일. 새로 막을 일이 생기면 여기에 더하고, 서버(서비스·API·페이지)에서 `assertCan` 으로 검사한다 */
-export type Permission = "voucher.approve" | "voucher.pay" | "line.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write" | "localfee.view";
-const RULES: Record<Permission, { min: Role; what: string }> = {
+export type Permission = "voucher.approve" | "voucher.pay" | "line.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write" | "localfee.view" | "notify.manage";
+/**
+ * named: 관리자를 **지정한 뒤에만** 열리는 일. ‘관리자 지정 전’에는 모든 계정이 관리자로 동작하지만, 이 표시가 있는 일은 그때 아무에게도 열리지 않는다
+ * (숨겨야 하는 기록을 모든 계정이 보게 되는 일을 막는다 — 2026-12-08 사용자 결정, 현지 현금 수취).
+ */
+const RULES: Record<Permission, { min: Role; what: string; named?: boolean }> = {
   "voucher.approve": { min: "admin", what: "지출결의서 결재완료·결재취소는" },
   "voucher.pay": { min: "admin", what: "지출결의서 지급처리·지급취소는" },
   "line.pay": { min: "admin", what: "정산 줄을 지급완료로 바꾸거나 지급완료를 되돌리는 일은" }, // 지급 내역 · 정산 상세에서 줄을 직접 처리할 때(결의서에 묶인 줄은 voucher.pay)
@@ -18,7 +22,8 @@ const RULES: Record<Permission, { min: Role; what: string }> = {
   "profit.view": { min: "admin", what: "수익 현황·수지계산서와 정산 건별 총경비·수익은" }, // 정산 현황 · 상세 · 정산서 엑셀에서 총경비 · 수익 · 수익률을 가린다(지급 줄 하나하나는 담당자도 본다)
   "logs.view": { min: "admin", what: "로그인 이력은" },
   "masters.write": { min: "admin", what: "부서·직원의 등록·수정·삭제와 거래처의 수정·삭제는" }, // 거래처 등록(새로 만들기)은 담당자도 한다
-  "localfee.view": { min: "admin", what: "현지 현금 수취 기록을 보고 고치는 일은" }, // 문의 진행 화면의 숨은 칸과 현지 현금 수취 현황(히든 메뉴). 매출에 넣지 않는 금액이라 관리자에게만 보낸다
+  "localfee.view": { min: "admin", what: "현지 현금 수취 기록을 보고 고치는 일은", named: true }, // 문의 진행 화면의 숨은 칸과 현지 현금 수취 현황(히든 메뉴). 매출에 넣지 않는 금액이라 관리자에게만 보낸다. 관리자 지정 전에는 아무에게도 보이지 않는다
+  "notify.manage": { min: "admin", what: "알림 설정을 바꾸고 알림톡을 시험 발송하는 일은" }, // 설정 › 알림 설정의 저장과 시험 발송(2026-12-08 사용자 결정). 보는 일은 누구나
 };
 
 /**
@@ -27,7 +32,13 @@ const RULES: Record<Permission, { min: Role; what: string }> = {
  */
 export interface Actor { id: string; name: string; role: Role; note?: string; pending?: boolean }
 
-export const can = (role: Role | null | undefined, perm: Permission) => !!role && RANK[role] >= RANK[RULES[perm].min];
+/** pending = 관리자 지정 전인가(`Actor.pending`). `named` 인 일은 그때 누구에게도 열리지 않는다 — 그런 권한을 검사할 때는 pending 을 꼭 넘긴다(`canActor`) */
+export const can = (role: Role | null | undefined, perm: Permission, pending = false) => !!role && RANK[role] >= RANK[RULES[perm].min] && !(pending && RULES[perm].named);
+/** 요청한 사람으로 검사한다(관리자 지정 전 여부까지 본다). 서버에서는 이 함수나 `assertCan` 을 쓴다 */
+export const canActor = (actor: Pick<Actor, "role" | "pending"> | null | undefined, perm: Permission) => can(actor?.role, perm, !!actor?.pending);
+/** 관리자를 지정하기 전에는 닫혀 있는 일인가 */
+export const needsNamedAdmin = (perm: Permission) => !!RULES[perm].named;
+const NOT_NAMED = "지금은 관리자 지정 전이라 어느 계정에도 열리지 않습니다. 환경 변수 LOGIN_ADMIN_IDS 에 관리자 아이디를 넣으면 그 계정에만 열립니다.";
 /** “…만 할 수 있습니다” 한 줄(버튼 설명에도 쓴다) */
 export const whoCan = (perm: Permission) => `${RULES[perm].what} ${ROLES.filter((r) => RANK[r] >= RANK[RULES[perm].min]).map((r) => ROLE_LABEL[r]).join(" 또는 ")}만 할 수 있습니다.`;
 
@@ -35,8 +46,9 @@ export const whoCan = (perm: Permission) => `${RULES[perm].what} ${ROLES.filter(
 export class ForbiddenError extends Error {}
 export function denyMessage(actor: Actor | null | undefined, perm: Permission) {
   if (!actor) return `${whoCan(perm)} 로그인한 계정으로 다시 시도하세요.`;
+  if (actor.pending && RULES[perm].named) return `${whoCan(perm)} ${NOT_NAMED}`;
   return `${whoCan(perm)} 지금 계정(${actor.name})은 ${ROLE_LABEL[actor.role]}입니다.${actor.note ? ` ${actor.note}` : ""}`;
 }
 export function assertCan(actor: Actor | null | undefined, perm: Permission): asserts actor is Actor {
-  if (!actor || !can(actor.role, perm)) throw new ForbiddenError(denyMessage(actor, perm));
+  if (!actor || !canActor(actor, perm)) throw new ForbiddenError(denyMessage(actor, perm));
 }

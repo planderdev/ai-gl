@@ -13,11 +13,11 @@ const MAX_ROWS = 500;
 
 /**
  * 상담/예약 › 현지 현금 수취(관리자 전용): 현지에서 현금으로 받은 금액(공식 결제금액 + 알파)을 건별로 본다.
- * 메뉴도 `localfee.view` 가 있는 역할에만 보이고, 이 화면도 서버에서 막는다. 기록은 문의 진행 화면의 결제 탭에서 넣는다.
+ * 메뉴도 `localfee.view` 가 있는 역할에만 보이고, 이 화면도 서버에서 막는다(관리자 지정 전에는 아무에게도 열리지 않는다). 기록은 문의 진행 화면의 결제 탭에서 넣는다.
  * 이 금액은 견적 · 매출 · 정산 · 고객 문서 어디에도 들어가지 않는다.
  */
 export default async function LocalCashPage({ searchParams }: PageProps<"/inquiries/local-cash">) {
-  const actor = await requirePage("localfee.view");
+  await requirePage("localfee.view");
   const sp = await searchParams;
   const today = todayKst();
   const from = isDay(sp.from) ? sp.from : monthStart(shiftDays(today, -60)), to = isDay(sp.to) ? sp.to : today;
@@ -44,7 +44,6 @@ export default async function LocalCashPage({ searchParams }: PageProps<"/inquir
           { label: "공식 결제금액(해당 행사)", value: won(official) },
         ]}
       />
-      {actor.pending && <p className="rounded-xl bg-[var(--admin-warning-soft)] px-3 py-2 text-sm text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 아직 관리자 계정을 지정하지 않아(관리자 지정 전) <b>모든 계정에 이 화면이 보입니다</b>. 환경 변수 LOGIN_ADMIN_IDS 에 관리자 계정(대표님 · 부장님)을 넣으면 그 계정에만 메뉴와 화면이 보입니다.</p>}
       <section className="admin-card">
         <form className="flex flex-wrap items-center gap-2 border-b border-[var(--admin-border)] p-3 text-sm">
           <label className="flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">수취일 <input type="date" name="from" defaultValue={from} /> ~ <input type="date" name="to" defaultValue={to} /></label>

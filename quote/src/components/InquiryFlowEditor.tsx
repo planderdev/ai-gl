@@ -8,6 +8,8 @@ import {
   altsOf, arrangeDone, bodyOf, checkOutOf, confirmIssued, dayShort, defaultItinerary, fitDays, flowDocHref, flowExcelHref, hasPaid, isDefaultItinerary, isIsoDay, lineTotal, localCashSum, localMoney, nightsOf, overRequestMessage, payGateMessage, paySummary, periodText, quoteAltTotals, quoteKindOf, quoteTotal, rowId, stageGate, won,
   type FlowBody, type FlowDocKind,
 } from "@/lib/inquiries/flow";
+import type { PassportState } from "@/lib/inquiries/passport-labels";
+import PassportCard from "./PassportCard";
 import { CONSULTS, CONSULT_LABEL, PHASES, PHASE_CHIP, PHASE_LABEL, STATUSES, STATUS_LABEL, phaseText, viewOf } from "@/lib/inquiries/parse";
 
 /**
@@ -19,7 +21,7 @@ type Tab = "quote" | "trip" | "pay" | "arrange" | "confirm" | "log";
 const TABS: [Tab, string, string][] = [["quote", "견적서", "ri-file-text-line"], ["trip", "일정", "ri-route-line"], ["pay", "결제", "ri-bank-card-line"], ["arrange", "수배서", "ri-send-plane-line"], ["confirm", "확정서", "ri-file-list-3-line"], ["log", "이력", "ri-history-line"]];
 interface ProductOption { id: string; name: string; group: string; region: string; saleType: string; from: string; to: string; nights: number }
 interface CustomerHit { id: string; name: string; nameEn: string; phone: string; gender: "" | "M" | "F" }
-interface Props { inquiry: Inquiry; flow: InquiryFlow; saved: boolean; products: ProductOption[]; templates: ItineraryTemplate[]; staff: string[]; today: string; canLocal: boolean; rolePending: boolean }
+interface Props { inquiry: Inquiry; flow: InquiryFlow; saved: boolean; products: ProductOption[]; templates: ItineraryTemplate[]; staff: string[]; today: string; canLocal: boolean; passports: PassportState }
 
 const num = (v: string) => { const n = Math.floor(Number(v.replace(/[^\d.-]/g, ""))); return Number.isFinite(n) && n > 0 ? n : 0; };
 const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -457,7 +459,6 @@ export default function InquiryFlowEditor(props: Props) {
           </Card>
           {canLocal && (
             <Card title="현지 현금 수취 (공식 결제금액 + 알파)" tone="internal" desc="골프장 점심비처럼 현지에서 현금으로 받은 금액 · 관리자에게만 보이고 문서 · 매출 · 정산에는 들어가지 않습니다" actions={<Link href="/inquiries/local-cash" className={xs}><i className="ri-list-check-2" /> 전체 현황</Link>}>
-              {props.rolePending && <p className="rounded-xl bg-[var(--admin-warning-soft)] px-3 py-2 text-sm text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 아직 관리자 계정을 지정하지 않아(관리자 지정 전) 모든 계정에 이 칸이 보입니다. 환경 변수 LOGIN_ADMIN_IDS 에 관리자 계정(대표님 · 부장님)을 넣으면 그 계정에만 보입니다.</p>}
               <p className="text-sm text-[var(--admin-text-muted)]">공식 결제금액 <b className="tabular-nums text-[var(--admin-text-strong)]">{won(sum.total)}</b>{(flow.localCash ?? []).length > 0 && <> + 현지 수취 <b className="tabular-nums text-[var(--admin-text-strong)]">{localCashSum(flow.localCash ?? []).map((x) => localMoney(x.currency, x.amount)).join(" + ")}</b></>}</p>
               {(flow.localCash ?? []).length > 0 && (
                 <div className="overflow-auto">
@@ -503,7 +504,7 @@ export default function InquiryFlowEditor(props: Props) {
               <F label="옵션(Option)"><input value={d.booking.option} onChange={(e) => edit({ booking: { ...d.booking, option: e.target.value } })} className="w-full" /></F>
             </div>
           </Card>
-          <Card title="예약 일행" desc="확정서의 예약일행 · 수배서의 Name list 에 나갑니다. 여권번호 · 생년월일 · 여권 사본은 저장하지 않습니다(수배서 엑셀의 그 칸은 빈칸).">
+          <Card title="예약 일행" desc="확정서의 예약일행 · 수배서의 Name list 에 나갑니다. 여권번호 · 만료일 · 여권 사본은 아래 ‘여권 정보’ 카드에 따로 넣습니다(생년월일은 저장하지 않습니다).">
             <div className="flex flex-wrap items-center gap-2">
               <input value={cq} onChange={(e) => setCq(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findCustomers(); } }} placeholder="고객 목록에서 이름 · 연락처로 찾기" className="w-64" aria-label="고객 찾기" />
               <button type="button" className={xs} onClick={findCustomers} disabled={cq.trim().length < 2}><i className="ri-search-line" /> 고객 불러오기</button>
@@ -532,6 +533,7 @@ export default function InquiryFlowEditor(props: Props) {
               </table>
             </div>
           </Card>
+          <PassportCard inquiryId={id} travelers={saved ? flow.travelers : []} unsaved={d.travelers.map((t) => t.id).join() !== (saved ? flow.travelers : []).map((t) => t.id).join()} baseDate={flow.returnDate || flow.departDate || today} initial={props.passports} onLogs={(logs) => setFlow((f) => ({ ...f, logs }))} />
         </>
       )}
 

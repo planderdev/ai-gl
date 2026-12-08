@@ -186,8 +186,10 @@ export const ownInquirySchema = z.object({
   ...utm,
 });
 export type OwnInquiryInput = z.infer<typeof ownInquirySchema>;
+/** 예약 대상은 원가표(sheetId) 아니면 포스터 상품(posterId) 하나다(포스터 상품은 ‘예약 받기’를 켠 것만 — 금액은 서버가 포스터 기록에서 다시 계산한다) */
 export const sglBookingSchema = z.object({
-  sheetId: z.string().min(1).max(200),
+  sheetId: z.string().max(200).default(""),
+  posterId: z.string().max(200).default(""),
   date,
   people: z.number().int().min(1).max(40),
   name: personName,
@@ -199,7 +201,7 @@ export const sglBookingSchema = z.object({
   termsConsent: z.literal(true, "예약·취소 규정을 확인해 주세요"),
   website: honeypot,
   ...utm,
-});
+}).refine((v) => !!v.sheetId !== !!v.posterId, { path: ["sheetId"], message: "예약할 상품을 다시 선택해 주세요" });
 export type SglBookingInput = z.infer<typeof sglBookingSchema>;
 export const sglPaymentSchema = z.object({
   k: z.string().min(8).max(64),
@@ -374,6 +376,16 @@ export const flowBodySchema = z.object({
 });
 /** 결제 링크는 http(s) 주소만 받는다(화면에서 그대로 링크로 건다) */
 const payLink = z.union([z.literal(""), z.string().trim().max(500).regex(/^https?:\/\//i, "결제 링크는 http:// 또는 https:// 로 시작해야 합니다")]);
+/**
+ * 여권 정보 동작(`/api/inquiries/[id]/passports`). 여권번호의 형식은 서비스(`passports.ts`)가 본다 — 검증 오류 응답에 값이 실리지 않게 여기서는 길이만 본다.
+ * 사본 이미지는 이 본문으로 받지 않는다(`…/passports/image` 에 바이트 그대로).
+ */
+export const passportActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("set"), travelerId: rowKey, no: z.string().max(40).default(""), expiry: z.string().max(10).default("") }),
+  z.object({ action: z.literal("reveal"), travelerId: rowKey }),
+  z.object({ action: z.literal("remove"), travelerId: rowKey }),
+  z.object({ action: z.literal("clear") }),
+]);
 export const flowActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("issue-quote"), kind: z.enum(["check", "pay"]) }),
   z.object({ action: z.literal("stage"), to: z.enum(["new", "in_progress", "quoted", "confirmed", "closed"]), consult: z.enum(["hold", "quoting", ""]).nullable().optional(), force: z.boolean().optional(), note: txt(200).optional() }),
