@@ -84,7 +84,7 @@ export default function SettlementBoard({ items, products, today, user, cancelle
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { setErr(j.error === "validation_error" ? (j.issues?.[0]?.message ?? "입력값을 확인하세요") : j.error ?? res.statusText); return; }
-    router.push(`/settlements/${j.id}`);
+    router.push(`/mng/settlements/${j.id}`);
   }
 
   async function stage(action: "confirm" | "unconfirm" | "close" | "reopen", label: string) {
@@ -156,9 +156,9 @@ export default function SettlementBoard({ items, products, today, user, cancelle
                   <td><input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} aria-label={`${s.code} 고르기`} /></td>
                   <td className="whitespace-nowrap"><span className={STAGE_CHIP[st]}>{STAGE_LABEL[st]}</span></td>
                   <td className="whitespace-nowrap tabular-nums"><span className="text-[var(--admin-text-strong)]">{s.departDate.slice(2)}</span><span className="text-[var(--admin-text-soft)]"> ~ {md(s.returnDate)}</span></td>
-                  <td className="whitespace-nowrap"><Link href={`/settlements/${s.id}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{s.code}</Link></td>
+                  <td className="whitespace-nowrap"><Link href={`/mng/settlements/${s.id}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{s.code}</Link></td>
                   <td className="min-w-64 max-w-96">
-                    <Link href={`/settlements/${s.id}`} className="block truncate font-semibold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]" title={s.productName}>{s.productName || "(상품명 없음)"}</Link>
+                    <Link href={`/mng/settlements/${s.id}`} className="block truncate font-semibold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]" title={s.productName}>{s.productName || "(상품명 없음)"}</Link>
                     <span className="text-xs text-[var(--admin-text-muted)]">{s.customerName}{s.region ? ` · ${s.region}` : ""}{s.manager ? ` · 담당 ${s.manager}` : ""}</span>
                     {s.bookingId && <span className={`admin-chip ml-1.5 !min-h-5 !px-1.5 !text-[11px] ${cancelledSet.has(s.bookingId) ? "admin-chip--danger" : "admin-chip--gray"}`} title={`고객 사이트 예약 ${s.bookingId}`}>{cancelledSet.has(s.bookingId) ? "예약 취소됨" : "온라인 예약"}</span>}
                   </td>

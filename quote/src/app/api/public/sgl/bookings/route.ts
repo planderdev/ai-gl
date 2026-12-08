@@ -7,7 +7,7 @@ import { readPublicBody } from "@/lib/sgl/public-api";
 export async function POST(req: Request) {
   const r = await readPublicBody(req, sglBookingSchema, "sgl-booking", 12);
   if ("error" in r) return r.error;
-  if (r.data.website) return json({ ok: true, url: "/sgl" }); // 허니팟
+  if (r.data.website) return json({ ok: true, url: "/" }); // 허니팟
   try {
     const b = await createBooking(r.data);
     return json({ ok: true, url: bookingPath(b.id) }, { status: 201 });

@@ -30,7 +30,7 @@ export default function ImportForm() {
       <div className="flex flex-wrap items-center gap-2"><input type="file" name="file" accept=".xlsx" required /><input name="region" placeholder="지역 (기존 원가표만 · 비우면 자동)" className="w-56" /><button className="btn" disabled={busy}>{busy ? "가져오는 중…" : "가져오기"}</button></div>
       {failed && <p className="text-sm font-bold text-red-600"><i className="ri-error-warning-line" /> {failed}</p>}
       {log && log.length > 0 && <pre className={`whitespace-pre-wrap rounded p-2 text-xs ${failed ? "bg-red-50 text-red-900" : "bg-neutral-50"}`}>{log.map((l) => (failed ? `· ${l}` : l)).join("\n")}</pre>}
-      {!failed && log && <p className="text-sm text-emerald-700"><i className="ri-check-line" /> 가져왔습니다. <Link href="/products" className="font-bold underline">상품 구조</Link>에서 확인하세요.</p>}
+      {!failed && log && <p className="text-sm text-emerald-700"><i className="ri-check-line" /> 가져왔습니다. <Link href="/mng/products" className="font-bold underline">상품 구조</Link>에서 확인하세요.</p>}
     </form>
   );
 }

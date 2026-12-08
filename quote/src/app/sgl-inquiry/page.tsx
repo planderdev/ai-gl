@@ -33,7 +33,7 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "
 /**
  * 자체 문의폼. 고객 사이트(/sgl)와 **따로** 여닫는다(설정 › 고객 사이트 › 문의폼 공개 — 꺼 두면 고객에게 404, 로그인한 관리자에게만 미리보기).
  * 인스타그램 · 카카오 채널 프로필에 거는 주소라 내비게이션 없이 폼 하나만 둔다. `?ch=insta|kakao|direct` 로 접수 채널을 정한다(없으면 홈페이지).
- * 접수된 문의는 문의관리(/inquiries)에 ‘문의폼’ 표시로 쌓인다. 브랜드 · 연락처 · 사업자 정보는 고객 사이트 설정을 쓴다.
+ * 접수된 문의는 문의관리(/mng/inquiries)에 ‘문의폼’ 표시로 쌓인다. 브랜드 · 연락처 · 사업자 정보는 고객 사이트 설정을 쓴다.
  */
 export default async function OwnInquiryPage({ searchParams }: Props) {
   const { config, allowed, preview, confirmNotice } = await inquiryFormAccess();
@@ -87,7 +87,7 @@ export default async function OwnInquiryPage({ searchParams }: Props) {
         <aside className="sgl-preview" role="status">
           <b>관리자 미리보기</b>
           <span>고객에게는 아직 열리지 않습니다.</span>
-          <Link href="/cms/settings/sgl" prefetch={false}>공개 설정</Link>
+          <Link href="/mng/cms/settings/sgl" prefetch={false}>공개 설정</Link>
         </aside>
       )}
     </div>

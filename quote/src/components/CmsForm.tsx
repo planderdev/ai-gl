@@ -123,13 +123,13 @@ export default function CmsForm({ collection, item, readOnly = false }: { collec
     setBusy(false);
     if (!res.ok) { setMsg(`저장 실패: ${j.error ?? res.statusText}`); return; }
     setMsg("저장됨");
-    if (isNew) router.push(`/cms/${collection.id}/${encodeURIComponent(String(j.id))}`);
+    if (isNew) router.push(`/mng/cms/${collection.id}/${encodeURIComponent(String(j.id))}`);
     router.refresh();
   }
   async function remove() {
     if (!item || !confirm(`${collection.singular}을(를) 삭제할까요?`)) return;
     await fetch(`/api/cms/${collection.id}/${encodeURIComponent(String(item.id))}`, { method: "DELETE" });
-    router.push(`/cms/${collection.id}`); router.refresh();
+    router.push(`/mng/cms/${collection.id}`); router.refresh();
   }
   return (
     <div className="space-y-4">

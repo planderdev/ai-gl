@@ -40,7 +40,7 @@ export default function InquiryFormLinks({ open }: { open: boolean }) {
             </button>
           ))}
           <Link href="/sgl-inquiry" target="_blank" prefetch={false} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-external-link-line" /> {open ? "문의폼 열기" : "미리보기"}</Link>
-          <Link href="/cms/settings/sgl" prefetch={false} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-settings-3-line" /> 공개 설정</Link>
+          <Link href="/mng/cms/settings/sgl" prefetch={false} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-settings-3-line" /> 공개 설정</Link>
         </div>
         {manual && <p className="admin-help break-all" role="status">주소를 자동으로 복사하지 못했습니다. 아래 주소를 직접 복사하세요: <span className="font-mono text-[var(--admin-text)]">{manual}</span></p>}
       </div>

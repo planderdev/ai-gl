@@ -28,7 +28,7 @@ const GRID = "grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4";
 
 export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d: TripDetail; tab: DetailTab; cat: string; query: Record<string, string | undefined>; showProfit: boolean }) {
   const { trip: t, booking: b, settlement: st, totals, arrange } = d;
-  const to = (q: Record<string, string | undefined>) => hrefOf("/bookings/status", { ...query, sel: t.key, ...q });
+  const to = (q: Record<string, string | undefined>) => hrefOf("/mng/bookings/status", { ...query, sel: t.key, ...q });
   const off = t.status === "cancelled";
   const stage = st ? stageOf(st) : null;
   const lines = st?.lines ?? [];
@@ -47,11 +47,11 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Link href={t.ledgerHref} className="admin-btn admin-btn--primary admin-btn--xs"><i className="ri-calculator-line" /> 예약 · 정산</Link>
-          {t.inquiryId && <Link href={`/inquiries/${encodeURIComponent(t.inquiryId)}`} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-chat-check-line" /> 문의 진행</Link>}
+          {t.inquiryId && <Link href={`/mng/inquiries/${encodeURIComponent(t.inquiryId)}`} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-chat-check-line" /> 문의 진행</Link>}
           {t.bookingId && <Link href={t.href} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-edit-line" /> 예약 수정</Link>}
           {!off && <Link href={docHref(t.key)} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-file-list-3-line" /> 확정서</Link>}
           {!off && <Link href={docHref(t.key, "itinerary")} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-route-line" /> 일정표</Link>}
-          <Link href={hrefOf("/bookings/status", query)} scroll={false} className="admin-btn admin-btn--light admin-btn--xs" aria-label="상세 닫기"><i className="ri-close-line" /> 닫기</Link>
+          <Link href={hrefOf("/mng/bookings/status", query)} scroll={false} className="admin-btn admin-btn--light admin-btn--xs" aria-label="상세 닫기"><i className="ri-close-line" /> 닫기</Link>
         </div>
       </div>
       <nav className="flex flex-wrap gap-1.5 border-b border-[var(--admin-border)] px-5 py-3" aria-label="예약 상세 탭">
@@ -133,7 +133,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
           </div>
         )}
 
-        {tab === "costs" && (!st || !totals ? <Empty>아직 정산이 없어 지급 항목이 없습니다. <Link href="/settlements" className="font-bold text-[var(--admin-primary)] hover:underline">정산 현황</Link>에서 정산을 등록하면 원가표의 그 출발일 원가가 지급 항목으로 들어옵니다.</Empty> : !lines.length ? <Empty>이 정산에 지급 항목이 없습니다. {settleLink} 에서 넣습니다.</Empty> : (
+        {tab === "costs" && (!st || !totals ? <Empty>아직 정산이 없어 지급 항목이 없습니다. <Link href="/mng/settlements" className="font-bold text-[var(--admin-primary)] hover:underline">정산 현황</Link>에서 정산을 등록하면 원가표의 그 출발일 원가가 지급 항목으로 들어옵니다.</Empty> : !lines.length ? <Empty>이 정산에 지급 항목이 없습니다. {settleLink} 에서 넣습니다.</Empty> : (
           <div className="space-y-3">
             <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-[var(--admin-text-muted)]">
               {showProfit && <span>총경비 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.cost)}</b></span>}
@@ -198,7 +198,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
                 </table>
               </div>
             </div>
-            <p className="text-xs text-[var(--admin-text-muted)] xl:col-span-2"><i className="ri-information-line" /> 원가표의 일정에 출발일을 대입한 값입니다. 수배 상태 · 티오프 시간 · 메모는 <Link href={hrefOf("/bookings/rounds", { from: t.departDate, to: t.returnDate || t.departDate })} className="font-bold text-[var(--admin-primary)] hover:underline">라운딩·숙박 현황</Link>에서 바꿉니다.</p>
+            <p className="text-xs text-[var(--admin-text-muted)] xl:col-span-2"><i className="ri-information-line" /> 원가표의 일정에 출발일을 대입한 값입니다. 수배 상태 · 티오프 시간 · 메모는 <Link href={hrefOf("/mng/bookings/rounds", { from: t.departDate, to: t.returnDate || t.departDate })} className="font-bold text-[var(--admin-primary)] hover:underline">라운딩·숙박 현황</Link>에서 바꿉니다.</p>
           </div>
         ))}
 

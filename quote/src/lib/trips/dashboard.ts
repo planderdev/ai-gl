@@ -22,7 +22,7 @@ export function receivableKindOf(s: Pick<Settlement, "saleAmount" | "paidAmount"
 /** 결제를 기다리는 예약을 세는 기간(예약일 기준 최근 1년). 머리줄 알림과 첫 화면이 같은 기간 · 같은 주소를 쓴다 */
 export const pendingWindow = (today: string) => ({ from: shiftDays(today, -365), to: today });
 export const pendingBookings = (trips: Trip[], today: string) => trips.filter((t) => t.status === "pending" && inPeriod(t.bookedAt, pendingWindow(today)));
-export const pendingHref = (today: string) => hrefOf("/bookings/status", { basis: "booked", ...pendingWindow(today), status: "pending" });
+export const pendingHref = (today: string) => hrefOf("/mng/bookings/status", { basis: "booked", ...pendingWindow(today), status: "pending" });
 
 /** 오늘의 할 일 한 줄. n 이 null 이면 그 자료를 읽지 못한 것이다(0건으로 보이지 않게 한다) */
 export interface Todo { key: string; label: string; n: number | null; unit: string; href: string; icon: string }
@@ -44,16 +44,16 @@ export function todoList(src: TodoSource): Todo[] {
   const soon = shiftDays(today, 7), due = shiftDays(today, 14);
   const count = <T,>(list: T[] | null, keep: (x: T) => boolean) => (list ? list.filter(keep).length : null);
   return [
-    { key: "inquiries", label: "확정 전 문의(상담 · 견적)", n: count(inquiries, isOpenInquiry), unit: "건", href: hrefOf("/inquiries", { status: OPEN_STATUS }), icon: "ri-customer-service-2-line" },
+    { key: "inquiries", label: "확정 전 문의(상담 · 견적)", n: count(inquiries, isOpenInquiry), unit: "건", href: hrefOf("/mng/inquiries", { status: OPEN_STATUS }), icon: "ri-customer-service-2-line" },
     { key: "pending", label: "결제를 기다리는 예약", n: trips ? pendingBookings(trips, today).length : null, unit: "건", href: pendingHref(today), icon: "ri-time-line" },
-    { key: "depart", label: "7일 안에 출발하는 예약", n: count(trips, (t) => t.status !== "cancelled" && inPeriod(t.departDate, { from: today, to: soon })), unit: "건", href: hrefOf("/bookings/status", { from: today, to: soon, status: "active" }), icon: "ri-flight-takeoff-line" },
+    { key: "depart", label: "7일 안에 출발하는 예약", n: count(trips, (t) => t.status !== "cancelled" && inPeriod(t.departDate, { from: today, to: soon })), unit: "건", href: hrefOf("/mng/bookings/status", { from: today, to: soon, status: "active" }), icon: "ri-flight-takeoff-line" },
     // 미수 현황과 같은 기준(정산의 판매금액 − 입금 합계)으로 센다. 정산이 아직 없는 예약은 미수 현황에도 없다
-    { key: "receivable", label: "출발 14일 안인데 미수가 남은 정산", n: count(settlements, (s) => inPeriod(s.departDate, { from: today, to: due }) && receivableKindOf(s) === "due"), unit: "건", href: hrefOf("/settlements/receivables", { from: today, to: due }), icon: "ri-error-warning-line" },
-    { key: "refund", label: "환불할 취소 예약", n: count(trips, needsRefund), unit: "건", href: hrefOf("/settlements/refunds", { state: "todo" }), icon: "ri-refund-2-line" },
-    { key: "payable", label: "지급요청한 지급 항목", n: settlements ? payablesOf(settlements).filter((p) => p.line.payStatus === "requested").length : null, unit: "줄", href: hrefOf("/settlements/payables", { status: "requested" }), icon: "ri-send-plane-line" },
-    { key: "submitted", label: "결재를 기다리는 결의서", n: count(vouchers, (v) => v.status === "submitted"), unit: "장", href: hrefOf("/expenses", { status: "submitted" }), icon: "ri-file-paper-2-line" },
-    { key: "approved", label: "지급을 기다리는 결의서", n: count(vouchers, (v) => v.status === "approved"), unit: "장", href: hrefOf("/expenses", { status: "approved" }), icon: "ri-bank-card-line" },
-    { key: "deposit", label: "정산과 연결할 은행 입금", n: count(deposits, (d) => ["open", "partial"].includes(depositState(d))), unit: "건", href: "/deposits", icon: "ri-bank-line" },
+    { key: "receivable", label: "출발 14일 안인데 미수가 남은 정산", n: count(settlements, (s) => inPeriod(s.departDate, { from: today, to: due }) && receivableKindOf(s) === "due"), unit: "건", href: hrefOf("/mng/settlements/receivables", { from: today, to: due }), icon: "ri-error-warning-line" },
+    { key: "refund", label: "환불할 취소 예약", n: count(trips, needsRefund), unit: "건", href: hrefOf("/mng/settlements/refunds", { state: "todo" }), icon: "ri-refund-2-line" },
+    { key: "payable", label: "지급요청한 지급 항목", n: settlements ? payablesOf(settlements).filter((p) => p.line.payStatus === "requested").length : null, unit: "줄", href: hrefOf("/mng/settlements/payables", { status: "requested" }), icon: "ri-send-plane-line" },
+    { key: "submitted", label: "결재를 기다리는 결의서", n: count(vouchers, (v) => v.status === "submitted"), unit: "장", href: hrefOf("/mng/expenses", { status: "submitted" }), icon: "ri-file-paper-2-line" },
+    { key: "approved", label: "지급을 기다리는 결의서", n: count(vouchers, (v) => v.status === "approved"), unit: "장", href: hrefOf("/mng/expenses", { status: "approved" }), icon: "ri-bank-card-line" },
+    { key: "deposit", label: "정산과 연결할 은행 입금", n: count(deposits, (d) => ["open", "partial"].includes(depositState(d))), unit: "건", href: "/mng/deposits", icon: "ri-bank-line" },
   ];
 }
 

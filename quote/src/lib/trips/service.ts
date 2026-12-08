@@ -92,7 +92,7 @@ function fromBooking(b: CmsItem, st: Settlement | undefined, regionOf: Map<strin
     saleAmount: sale, paidAmount: paid, receivable: status === "cancelled" ? 0 : sale - paid, status,
     bookedAt: day(b.created_at), ...cancelDayOf(b, status), cancelReason: s(b.cancel_reason),
     refundStatus: refundOf(b.refund_status), refundAmount: n(b.refund_amount), refundDate: day(b.refund_date),
-    channel: channelOf(b), manager: st?.manager ?? "", requestNote: s(b.request_note), href: `/cms/bookings/${encodeURIComponent(b.id)}`,
+    channel: channelOf(b), manager: st?.manager ?? "", requestNote: s(b.request_note), href: `/mng/cms/bookings/${encodeURIComponent(b.id)}`,
     ledgerHref: ledgerHref(b.id), inquiryId: s(b.inquiry_id) || undefined, progress: s(b.inquiry_id) ? progressFrom(b.flow_progress) : null,
   };
 }
@@ -101,7 +101,7 @@ function fromSettlement(st: Settlement): Trip {
     key: st.id, code: st.code, settlementId: st.id, settlementCode: st.code, customerName: st.customerName, phone: "", productId: st.productId, productName: st.productName, region: st.region,
     departDate: st.departDate, returnDate: st.returnDate, nights: st.nights, people: st.people, saleAmount: st.saleAmount, paidAmount: st.paidAmount, receivable: st.saleAmount - st.paidAmount,
     status: "confirmed", bookedAt: st.createdAt.slice(0, 10), cancelDate: "", cancelDateFrom: "", cancelReason: "", refundStatus: "none", refundAmount: 0, refundDate: "",
-    channel: "정산 직접 등록", manager: st.manager ?? "", requestNote: "", href: `/settlements/${st.id}`, ledgerHref: ledgerHref(st.id), progress: null,
+    channel: "정산 직접 등록", manager: st.manager ?? "", requestNote: "", href: `/mng/settlements/${st.id}`, ledgerHref: ledgerHref(st.id), progress: null,
   };
 }
 

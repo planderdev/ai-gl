@@ -32,7 +32,7 @@ export default function ProductComposition({ product: p, ctx, courses }: { produ
   const hotelOf = (id: string) => ctx.hotelsById?.get(id) ?? (ctx.hotel?.id === id ? ctx.hotel : null);
   // 숙박 구간마다 몇 박째부터인지 미리 계산
   const stayRows = stays.map((s, i) => ({ ...s, from: stays.slice(0, i).reduce((a, x) => a + x.nights, 0) + 1 }));
-  const masters = `/masters?region=${encodeURIComponent(p.region)}`;
+  const masters = `/mng/masters?region=${encodeURIComponent(p.region)}`;
   // 요금표에서 평일·주말 단가가 다른 날을 하나씩 골라 대표 요금을 보여 준다
   const sample = (c: GolfCourse | undefined, style?: string) => {
     if (!c) return null;

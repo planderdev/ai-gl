@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "ai-gl.vercel.app"}`),
     title: { default: TITLE, template: "%s | SGL 골프여행" },
     description: DESCRIPTION,
-    openGraph: { title: TITLE, description: DESCRIPTION, url: "/sgl", siteName: "SGL", locale: "ko_KR", type: "website" },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: "/", siteName: "SGL", locale: "ko_KR", type: "website" },
   };
 }
 export const viewport: Viewport = { themeColor: "#f7d9c6" };
@@ -47,7 +47,7 @@ export default async function SglLayout({ children }: { children: React.ReactNod
           <div className="sgl-footer__top">
             <span className="sgl-logo"><b>{config.brand}</b> Golf Travel</span>
             <nav className="sgl-footer__links" aria-label="바로가기">
-              <Link href="/sgl#stays">골프여행 상품</Link>
+              <Link href="/#stays">골프여행 상품</Link>
               <Link href="/sgl/consult">상담 문의</Link>
               <Link href="/sgl/lookup">예약 조회 · 결제</Link>
               {config.instagramUrl && <a href={config.instagramUrl} target="_blank" rel="noreferrer">인스타그램</a>}
@@ -62,7 +62,8 @@ export default async function SglLayout({ children }: { children: React.ReactNod
         <aside className="sgl-preview" role="status">
           <b>관리자 미리보기</b>
           <span>{config.status === "maintenance" ? "고객에게는 점검 안내가 보입니다." : "고객에게는 아직 열리지 않습니다."}</span>
-          <Link href="/cms/settings/sgl" prefetch={false}>공개 설정</Link>
+          <Link href="/mng/cms/settings/sgl" prefetch={false}>공개 설정</Link>
+          <Link href="/mng" prefetch={false}>관리자 화면</Link>
         </aside>
       )}
     </div>

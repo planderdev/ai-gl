@@ -107,7 +107,7 @@ function FlightProvider({ children }: { children: ReactNode }) {
 /* ---------- 내비게이션 ---------- */
 function Nav({ config }: { config: SglConfig }) {
   const path = usePathname();
-  const onHero = path === "/sgl";
+  const onHero = path === "/";
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -129,13 +129,13 @@ function Nav({ config }: { config: SglConfig }) {
   return (
     <header className={`sgl-nav ${!onHero || scrolled ? "is-solid" : ""}`}>
       <div className="sgl-nav__left">
-        <Link href="/sgl" className="sgl-logo" aria-label={`${config.brand} 홈`}><b>{config.brand}</b> Golf Travel</Link>
+        <Link href="/" className="sgl-logo" aria-label={`${config.brand} 홈`}><b>{config.brand}</b> Golf Travel</Link>
         <span className="sgl-nav__divider" aria-hidden />
         <span className="sgl-nav__tag">일본 골프여행 <Icon name="chevron" size={12} /></span>
       </div>
       <nav className="sgl-nav__links" aria-label="주요 메뉴">
-        <Link href="/sgl#stays">골프여행 상품</Link>
-        <Link href="/sgl#how">이용 방법</Link>
+        <Link href="/#stays">골프여행 상품</Link>
+        <Link href="/#how">이용 방법</Link>
         <Link href="/sgl/consult">상담 문의</Link>
       </nav>
       <div className="sgl-nav__right">
@@ -148,7 +148,7 @@ function Nav({ config }: { config: SglConfig }) {
           </button>
           {open && (
             <div className="sgl-menu" onClick={() => setOpen(false)}>
-              <Link href="/sgl#stays"><Icon name="flag" /> 골프여행 상품</Link>
+              <Link href="/#stays"><Icon name="flag" /> 골프여행 상품</Link>
               <Link href="/sgl/consult"><Icon name="chat" /> 상담 문의</Link>
               <Link href="/sgl/lookup"><Icon name="search" /> 예약 조회 · 결제</Link>
               <hr />

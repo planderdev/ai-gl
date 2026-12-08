@@ -47,7 +47,7 @@ export const FLOW_DOC_ICON: Record<FlowDocKind, string> = { quote: "ri-file-text
 export const isInternalDoc = (k: FlowDocKind) => k === "booking";
 /** 확정서 · 일정표는 ‘확정서로 변환하기’를 거쳐 출발 확정된 뒤에만 정식 문서로 나간다 */
 export const needsConfirm = (k: FlowDocKind) => k === "confirm" || k === "itinerary" || k === "pack";
-export const flowHref = (id: string) => `/inquiries/${encodeURIComponent(id)}`;
+export const flowHref = (id: string) => `/mng/inquiries/${encodeURIComponent(id)}`;
 export const flowDocHref = (id: string, doc: FlowDocKind) => `${flowHref(id)}/docs?doc=${doc}`;
 export const flowExcelHref = (id: string, doc: FlowDocKind) => `/api/inquiries/${encodeURIComponent(id)}/docs?doc=${doc}`;
 

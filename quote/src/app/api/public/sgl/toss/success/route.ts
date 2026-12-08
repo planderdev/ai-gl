@@ -6,7 +6,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const q = url.searchParams;
   const no = q.get("no") ?? "";
-  const home = new URL("/sgl", url.origin);
+  const home = new URL("/", url.origin);
   try {
     const b = await getBooking(no);
     if (!b || !verifyBookingToken(b.id, q.get("k"))) return NextResponse.redirect(home);

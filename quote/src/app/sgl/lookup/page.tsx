@@ -15,7 +15,7 @@ export default async function LookupPage({ searchParams }: Props) {
   return (
     <div className="sgl-page">
       <div className="sgl-narrow" style={{ maxWidth: 520 }}>
-        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/sgl">홈</Link><span aria-hidden>›</span><span>예약 조회</span></nav>
+        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><span>예약 조회</span></nav>
         <h1 className="sgl-h1">예약 조회 · 결제</h1>
         <p className="sgl-sub" style={{ marginBottom: 26 }}>예약번호와 예약자 휴대폰 번호로 예약 현황을 확인하고 결제를 이어서 진행할 수 있습니다.</p>
         <section className="sgl-panel"><LookupForm initialNo={no} tel={config.tel} /></section>

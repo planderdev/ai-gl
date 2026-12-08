@@ -16,9 +16,9 @@ export interface AlertDef {
   perm?: Permission; // 이 권한이 있는 사람에게만 보인다(그 사람이 처리할 일일 때)
 }
 export const ALERTS: AlertDef[] = [
-  { key: "inquiries", label: "새 문의", what: "아직 상담을 시작하지 않은 신규 문의", unit: "건", icon: "ri-customer-service-2-line", href: "/inquiries?status=new" },
-  { key: "bookings", label: "예약 대기", what: "결제(입금 확인)를 기다리는 예약", unit: "건", icon: "ri-calendar-check-line", href: "/bookings/status?status=pending" },
-  { key: "vouchers", label: "결재", what: "결재를 기다리는 지출결의서", unit: "장", icon: "ri-file-paper-2-line", href: "/expenses?status=submitted", perm: "voucher.approve" },
+  { key: "inquiries", label: "새 문의", what: "아직 상담을 시작하지 않은 신규 문의", unit: "건", icon: "ri-customer-service-2-line", href: "/mng/inquiries?status=new" },
+  { key: "bookings", label: "예약 대기", what: "결제(입금 확인)를 기다리는 예약", unit: "건", icon: "ri-calendar-check-line", href: "/mng/bookings/status?status=pending" },
+  { key: "vouchers", label: "결재", what: "결재를 기다리는 지출결의서", unit: "장", icon: "ri-file-paper-2-line", href: "/mng/expenses?status=submitted", perm: "voucher.approve" },
 ];
 /** 건수는 세지 못했으면 null(화면은 숫자를 비워 둔다 — 0 으로 보이지 않게) */
 export interface AlertItem { key: AlertKey; n: number | null; href: string }

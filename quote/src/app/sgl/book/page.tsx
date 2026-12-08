@@ -27,7 +27,7 @@ export default async function BookPage({ searchParams }: Props) {
   let v: { back: string; backLabel: string; title: string; photo: string; poster: boolean; sheetId: string; posterId: string; date: string; people: number; unit: number; rows: [string, string][]; scope: string; note: string };
   if (one(sp.poster)) {
     const p = await findPoster(one(sp.poster));
-    if (!p) redirect("/sgl#posters");
+    if (!p) redirect("/#posters");
     const date = one(sp.date);
     if (!p.booking || !p.booking.departures.includes(date)) redirect(posterHref(p.id));
     const people = pax(config.minPax, config.maxPax), { nights, price } = p.booking;
@@ -38,7 +38,7 @@ export default async function BookPage({ searchParams }: Props) {
   } else {
     const catalog = await loadCatalog();
     const hit = findDeparture(catalog, one(sp.sheet), one(sp.date));
-    if (!hit) redirect("/sgl#stays");
+    if (!hit) redirect("/#stays");
     const { pkg, sheet, dep } = hit;
     const back = `/sgl/p/${encodeURIComponent(pkg.id)}?sheet=${encodeURIComponent(sheet.id)}&date=${dep.d}`;
     if (dep.s !== "o" || dep.p == null) redirect(back);
@@ -55,7 +55,7 @@ export default async function BookPage({ searchParams }: Props) {
   return (
     <div className="sgl-page">
       <div className="sgl-narrow">
-        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/sgl">홈</Link><span aria-hidden>›</span><Link href={v.back}>{v.backLabel}</Link><span aria-hidden>›</span><span>예약하기</span></nav>
+        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><Link href={v.back}>{v.backLabel}</Link><span aria-hidden>›</span><span>예약하기</span></nav>
         <h1 className="sgl-h1" style={{ marginBottom: 26 }}>예약하기</h1>
         <div className="sgl-two">
           <section className="sgl-panel">

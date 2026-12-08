@@ -29,8 +29,8 @@ export default async function PackagePage({ params, searchParams }: Props) {
   return (
     <div className="sgl-page">
       <nav className="sgl-crumb" aria-label="현재 위치">
-        <Link href="/sgl">홈</Link><span aria-hidden>›</span>
-        <Link href="/sgl#stays">골프여행 상품</Link><span aria-hidden>›</span>
+        <Link href="/">홈</Link><span aria-hidden>›</span>
+        <Link href="/#stays">골프여행 상품</Link><span aria-hidden>›</span>
         <span>{pkg.country} {pkg.region}</span><span aria-hidden>›</span>
         <span>{pkg.title}</span>
       </nav>
@@ -38,7 +38,7 @@ export default async function PackagePage({ params, searchParams }: Props) {
         config={{ minPax: config.minPax, maxPax: config.maxPax, tel: config.tel, deposit: config.deposit, partial: config.partial, balanceDueDays: config.balanceDueDays, cancel: config.cancel, notice: config.notice }} />
       {others.length > 0 && (
         <section style={{ marginTop: 72 }}>
-          <div className="sgl-sec__head"><h2 className="sgl-h2">다른 골프여행</h2><Link href="/sgl#stays" className="sgl-pill">전체 보기</Link></div>
+          <div className="sgl-sec__head"><h2 className="sgl-h2">다른 골프여행</h2><Link href="/#stays" className="sgl-pill">전체 보기</Link></div>
           <div className="sgl-grid">{others.map((p, i) => <PackageCard key={p.id} pkg={p} col={i} />)}</div>
         </section>
       )}

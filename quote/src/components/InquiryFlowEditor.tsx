@@ -406,7 +406,7 @@ export default function InquiryFlowEditor(props: Props) {
       {tab === "pay" && (
         <>
           <Card title="결제 요청" desc="결제용 견적서의 금액 안에서 요청합니다 · 요청 금액의 합은 견적 총액을 넘을 수 없습니다">
-            {flow.bookingId && <p className="rounded-xl bg-[var(--admin-success-soft)] px-3 py-2 text-sm text-[var(--admin-success)]"><i className="ri-checkbox-circle-line" /> 입금이 확인되어 예약 <b>{flow.bookingId}</b> 이 만들어졌습니다. 이 화면에서 금액 · 일정을 고치면 예약과 정산의 입금 내역이 함께 맞춰집니다. <Link href={`/bookings/${encodeURIComponent(flow.bookingId)}`} className="font-bold underline">예약 · 정산 열기</Link></p>}
+            {flow.bookingId && <p className="rounded-xl bg-[var(--admin-success-soft)] px-3 py-2 text-sm text-[var(--admin-success)]"><i className="ri-checkbox-circle-line" /> 입금이 확인되어 예약 <b>{flow.bookingId}</b> 이 만들어졌습니다. 이 화면에서 금액 · 일정을 고치면 예약과 정산의 입금 내역이 함께 맞춰집니다. <Link href={`/mng/bookings/${encodeURIComponent(flow.bookingId)}`} className="font-bold underline">예약 · 정산 열기</Link></p>}
             {payBlock && sum.total > 0 && <p className="rounded-xl bg-[var(--admin-warning-soft)] px-3 py-2 text-sm text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> {payBlock}</p>}
             <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
               {([["견적 총액", sum.total, ""], ["요청한 금액", sum.requested, ""], ["결제 완료", sum.paid, "text-[var(--admin-success)]"], ["결제 대기", sum.waiting, sum.waiting > 0 ? "text-[var(--admin-warning)]" : ""], ["아직 요청하지 않은 금액", sum.remain, ""]] as const).map(([label, v, cls]) => <div key={label} className="rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2"><span className="block text-xs font-bold text-[var(--admin-text-muted)]">{label}</span><b className={`tabular-nums ${cls}`}>{won(v)}</b></div>)}
@@ -458,7 +458,7 @@ export default function InquiryFlowEditor(props: Props) {
             </div>
           </Card>
           {canLocal && (
-            <Card title="현지 현금 수취 (공식 결제금액 + 알파)" tone="internal" desc="골프장 점심비처럼 현지에서 현금으로 받은 금액 · 관리자에게만 보이고 문서 · 매출 · 정산에는 들어가지 않습니다" actions={<Link href="/inquiries/local-cash" className={xs}><i className="ri-list-check-2" /> 전체 현황</Link>}>
+            <Card title="현지 현금 수취 (공식 결제금액 + 알파)" tone="internal" desc="골프장 점심비처럼 현지에서 현금으로 받은 금액 · 관리자에게만 보이고 문서 · 매출 · 정산에는 들어가지 않습니다" actions={<Link href="/mng/inquiries/local-cash" className={xs}><i className="ri-list-check-2" /> 전체 현황</Link>}>
               <p className="text-sm text-[var(--admin-text-muted)]">공식 결제금액 <b className="tabular-nums text-[var(--admin-text-strong)]">{won(sum.total)}</b>{(flow.localCash ?? []).length > 0 && <> + 현지 수취 <b className="tabular-nums text-[var(--admin-text-strong)]">{localCashSum(flow.localCash ?? []).map((x) => localMoney(x.currency, x.amount)).join(" + ")}</b></>}</p>
               {(flow.localCash ?? []).length > 0 && (
                 <div className="overflow-auto">

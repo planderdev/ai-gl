@@ -32,7 +32,7 @@ export default async function PosterPage({ params }: Props) {
   return (
     <div className="sgl-page">
       <div className="sgl-narrow">
-        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/sgl">홈</Link><span aria-hidden>›</span><Link href="/sgl#posters">포스터 상품</Link><span aria-hidden>›</span><span>{p.title}</span></nav>
+        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><Link href="/#posters">포스터 상품</Link><span aria-hidden>›</span><span>{p.title}</span></nav>
         <h1 className="sgl-h1">{p.title}</h1>
         {meta && <p className="sgl-sub" style={{ marginBottom: 26 }}>{meta}</p>}
         <div className="sgl-two" style={{ marginTop: meta ? 0 : 26 }}>

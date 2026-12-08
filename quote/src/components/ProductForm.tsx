@@ -76,7 +76,7 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
     setBusy(false);
     if (!res.ok) { const j = await res.json().catch(() => ({})); setErr(j.error === "validation_error" ? JSON.stringify(j.issues?.map((i: { path: string[]; message: string }) => `${i.path.join(".")}: ${i.message}`)) : j.error ?? res.statusText); return; }
     const p = await res.json();
-    router.push(`/products/${p.id}`); router.refresh();
+    router.push(`/mng/products/${p.id}`); router.refresh();
   }
 
   return (

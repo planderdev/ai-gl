@@ -25,7 +25,7 @@ export default async function ConsultPage({ searchParams }: Props) {
   return (
     <div className="sgl-page">
       <div className="sgl-narrow">
-        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/sgl">홈</Link><span aria-hidden>›</span><span>상담 문의</span></nav>
+        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><span>상담 문의</span></nav>
         <h1 className="sgl-h1">상담 문의</h1>
         <p className="sgl-sub" style={{ marginBottom: 26 }}>일정·인원·예산을 알려 주시면 담당자가 맞는 상품과 출발일을 안내해 드립니다.</p>
         <div className="sgl-two">

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { formatPhone, INQUIRY_DESTINATIONS, INQUIRY_ORIGINS, INQUIRY_RETENTION_DEFAULT, isValidPhone, normalizePhone, PAY_METHOD_LABEL, won, type PayMethod } from "@/lib/sgl/config";
@@ -212,7 +213,7 @@ export function ConsultForm({ packages, regions, initial, tel, retention = INQUI
       <span className="sgl-done__mark"><Icon name="check" size={30} stroke={2.2} /></span>
       <h2 className="sgl-h3" style={{ fontSize: 26 }}>상담 신청이 접수되었습니다</h2>
       <p className="sgl-muted"><b>{v.name.trim()}</b>님, 남겨 주신 연락처로 담당자가 {v.contact === "kakao" ? "카카오톡" : "전화"}로 연락드릴게요.</p>
-      <p style={{ marginTop: 22 }}><a className="sgl-btn sgl-btn--ink" href="/sgl#stays">골프여행 상품 보기</a></p>
+      <p style={{ marginTop: 22 }}><Link className="sgl-btn sgl-btn--ink" href="/#stays">골프여행 상품 보기</Link></p>
     </div>
   );
 

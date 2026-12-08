@@ -6,7 +6,7 @@ import { can, type Permission, type Role } from "@/lib/auth/roles";
 
 /**
  * 관리자 메뉴. 여행사 업무가 흘러가는 순서(상품 → 상담·예약(정산 포함) → 고객 → 회계 → 인사 → 부가정보 → 사이트)로 묶는다.
- * 정산은 따로 묶지 않고 상담/예약 안에 둔다 — 예약 한 건 안에 그 정산이 들어 있다(`/bookings/[key]`).
+ * 정산은 따로 묶지 않고 상담/예약 안에 둔다 — 예약 한 건 안에 그 정산이 들어 있다(`/mng/bookings/[key]`).
  * 한 화면은 한 묶음에만 둔다(같은 주소를 두 곳에 넣으면 두 묶음이 함께 펼쳐진다).
  */
 type Child = { label: string; href: string; external?: boolean; newTab?: boolean; perm?: Permission; under?: string }; // perm 이 있으면 그 권한이 있는 역할에게만 보인다(화면도 서버에서 막는다). under = 메뉴에 없는 아래 화면(예약 한 건 · 예약 문서)이 열렸을 때도 이 줄을 켜는 주소 앞머리
@@ -14,51 +14,51 @@ type Section = { section: string }; // 묶음 안의 작은 제목
 type Group = { key: string; label: string; icon: string; href?: string; children?: (Child | Section)[] };
 const isSection = (c: Child | Section): c is Section => "section" in c;
 const MENU: Group[] = [
-  { key: "dashboard", label: "대시보드", icon: "ri-dashboard-line", href: "/" },
+  { key: "dashboard", label: "대시보드", icon: "ri-dashboard-line", href: "/mng" },
   // 상품 = 원가표 기준 구조(국가 › 지역 › 상품군 › 원가표)와 그 단가·운임
   { key: "product", label: "상품/행사", icon: "ri-golf-ball-line", children: [
     { section: "상품" },
-    { label: "상품 구조 · 원가표", href: "/products" }, { label: "새 원가표 만들기", href: "/products/new" }, { label: "원가표 엑셀 가져오기", href: "/products/new#import" }, { label: "입력표 빈 양식 받기", href: "/api/input-template", external: true },
+    { label: "상품 구조 · 원가표", href: "/mng/products" }, { label: "새 원가표 만들기", href: "/mng/products/new" }, { label: "원가표 엑셀 가져오기", href: "/mng/products/new#import" }, { label: "입력표 빈 양식 받기", href: "/api/input-template", external: true },
     { label: "전체 원가표 다운로드", href: "/api/export", external: true },
     { section: "단가 · 운임" },
-    { label: "호텔·골프장·차량 단가", href: "/masters" }, { label: "항공 운임·크롤러", href: "/fares" }, { label: "차량 요금표(MK택시)", href: "/vehicles" },
+    { label: "호텔·골프장·차량 단가", href: "/mng/masters" }, { label: "항공 운임·크롤러", href: "/mng/fares" }, { label: "차량 요금표(MK택시)", href: "/mng/vehicles" },
   ] },
   // 문의(상담) → 예약 → 수배 → 정산 → 입금·미수 → 실적
   { key: "booking", label: "상담/예약", icon: "ri-calendar-check-line", children: [
     { section: "상담" },
-    { label: "문의관리", href: "/inquiries" }, { label: "현지 현금 수취", href: "/inquiries/local-cash", perm: "localfee.view" },
+    { label: "문의관리", href: "/mng/inquiries" }, { label: "현지 현금 수취", href: "/mng/inquiries/local-cash", perm: "localfee.view" },
     { section: "예약" },
-    { label: "예약 목록", href: "/cms/bookings" }, { label: "예약 등록", href: "/cms/bookings/new" }, { label: "예약 현황", href: "/bookings/status", under: "/bookings" }, { label: "예약 캘린더", href: "/cms/bookings/calendar" },
+    { label: "예약 목록", href: "/mng/cms/bookings" }, { label: "예약 등록", href: "/mng/cms/bookings/new" }, { label: "예약 현황", href: "/mng/bookings/status", under: "/mng/bookings" }, { label: "예약 캘린더", href: "/mng/cms/bookings/calendar" },
     { section: "수배" },
-    { label: "라운딩 · 숙박 현황", href: "/bookings/rounds" }, { label: "여권 정보 보관 현황", href: "/inquiries/passports" },
+    { label: "라운딩 · 숙박 현황", href: "/mng/bookings/rounds" }, { label: "여권 정보 보관 현황", href: "/mng/inquiries/passports" },
     // 예약(행사)별 판매·입금과 호텔·골프장·차량·식비·항공 지급을 맞추는 정산 — 예약 화면 안에서도 같은 정산을 연다
     { section: "정산" },
-    { label: "정산 현황", href: "/settlements" }, { label: "수지계산서", href: "/settlements/statement", perm: "profit.view" }, { label: "수익 현황", href: "/settlements/report", perm: "profit.view" },
+    { label: "정산 현황", href: "/mng/settlements" }, { label: "수지계산서", href: "/mng/settlements/statement", perm: "profit.view" }, { label: "수익 현황", href: "/mng/settlements/report", perm: "profit.view" },
     { section: "입금 · 미수" },
-    { label: "입금 현황", href: "/settlements/receipts" }, { label: "환불 현황", href: "/settlements/refunds" }, { label: "미수 현황", href: "/settlements/receivables" },
+    { label: "입금 현황", href: "/mng/settlements/receipts" }, { label: "환불 현황", href: "/mng/settlements/refunds" }, { label: "미수 현황", href: "/mng/settlements/receivables" },
     { section: "실적" },
-    { label: "실적 현황", href: "/bookings/performance" },
+    { label: "실적 현황", href: "/mng/bookings/performance" },
   ] },
-  { key: "customer", label: "고객", icon: "ri-user-3-line", children: [{ label: "고객 목록", href: "/cms/customers" }, { label: "고객 등록", href: "/cms/customers/new" }, { label: "고객 분석", href: "/customers/analysis" }] },
+  { key: "customer", label: "고객", icon: "ri-user-3-line", children: [{ label: "고객 목록", href: "/mng/cms/customers" }, { label: "고객 등록", href: "/mng/cms/customers/new" }, { label: "고객 분석", href: "/mng/customers/analysis" }] },
   // 거래처에 보낼 돈(결의 → 결재 → 지급)과 통장에 들어온 돈
-  { key: "accounting", label: "회계", icon: "ri-bank-line", children: [{ label: "지출결의서", href: "/expenses" }, { label: "은행 입금", href: "/deposits" }, { label: "지급 내역", href: "/settlements/payables" }, { label: "거래처별 지급 현황", href: "/partners/ledger" }] },
-  { key: "hr", label: "인사", icon: "ri-team-line", children: [{ label: "직원", href: "/cms/staff" }, { label: "부서", href: "/cms/departments" }] },
+  { key: "accounting", label: "회계", icon: "ri-bank-line", children: [{ label: "지출결의서", href: "/mng/expenses" }, { label: "은행 입금", href: "/mng/deposits" }, { label: "지급 내역", href: "/mng/settlements/payables" }, { label: "거래처별 지급 현황", href: "/mng/partners/ledger" }] },
+  { key: "hr", label: "인사", icon: "ri-team-line", children: [{ label: "직원", href: "/mng/cms/staff" }, { label: "부서", href: "/mng/cms/departments" }] },
   // 정산·결의서·대시보드가 읽어 쓰는 기준 자료
-  { key: "base", label: "부가정보", icon: "ri-database-2-line", children: [{ label: "사내 공지", href: "/cms/staff-notices" }, { label: "안내 문구 템플릿", href: "/cms/message-templates" }, { label: "거래처", href: "/cms/partners" }, { label: "교통편", href: "/cms/carriers" }, { label: "유류할증료", href: "/cms/fuel-surcharges" }, { label: "로그인 이력", href: "/logs/logins", perm: "logs.view" }] },
+  { key: "base", label: "부가정보", icon: "ri-database-2-line", children: [{ label: "사내 공지", href: "/mng/cms/staff-notices" }, { label: "안내 문구 템플릿", href: "/mng/cms/message-templates" }, { label: "거래처", href: "/mng/cms/partners" }, { label: "교통편", href: "/mng/cms/carriers" }, { label: "유류할증료", href: "/mng/cms/fuel-surcharges" }, { label: "로그인 이력", href: "/mng/logs/logins", perm: "logs.view" }] },
   // 고객이 보는 사이트(SGL)와 캐디스 사이트에 올리는 상품·이벤트·콘텐츠
   { key: "site", label: "사이트관리", icon: "ri-global-line", children: [
     { section: "고객 사이트" },
-    { label: "고객 사이트 열기", href: "/sgl", external: true, newTab: true }, { label: "고객 사이트 설정", href: "/cms/settings/sgl" }, { label: "포스터 상품", href: "/cms/sgl-posters" },
+    { label: "고객 사이트 열기", href: "/", external: true, newTab: true }, { label: "고객 사이트 설정", href: "/mng/cms/settings/sgl" }, { label: "포스터 상품", href: "/mng/cms/sgl-posters" },
     { section: "사이트 상품" },
-    { label: "전체 상품", href: "/cms/products" }, { label: "골프장 등록", href: "/cms/products/new?type=golf_course" }, { label: "패키지 등록", href: "/cms/products/new?type=travel_package" },
-    { label: "호텔 관리", href: "/cms/hotels" }, { label: "국가 관리", href: "/cms/taxonomy-countries" }, { label: "지역 관리", href: "/cms/taxonomy-regions" }, { label: "테마 관리", href: "/cms/taxonomy-themes" }, { label: "배지 관리", href: "/cms/taxonomy-badges" },
+    { label: "전체 상품", href: "/mng/cms/products" }, { label: "골프장 등록", href: "/mng/cms/products/new?type=golf_course" }, { label: "패키지 등록", href: "/mng/cms/products/new?type=travel_package" },
+    { label: "호텔 관리", href: "/mng/cms/hotels" }, { label: "국가 관리", href: "/mng/cms/taxonomy-countries" }, { label: "지역 관리", href: "/mng/cms/taxonomy-regions" }, { label: "테마 관리", href: "/mng/cms/taxonomy-themes" }, { label: "배지 관리", href: "/mng/cms/taxonomy-badges" },
     { section: "이벤트 · VIP" },
-    { label: "이벤트 목록", href: "/cms/events" }, { label: "이벤트 등록", href: "/cms/events/new" }, { label: "VIP 사전신청", href: "/cms/vip-applications" }, { label: "VIP 혜택 공개", href: "/cms/vip-benefits" }, { label: "VIP 랜딩페이지", href: "/sgl-vip", external: true, newTab: true },
+    { label: "이벤트 목록", href: "/mng/cms/events" }, { label: "이벤트 등록", href: "/mng/cms/events/new" }, { label: "VIP 사전신청", href: "/mng/cms/vip-applications" }, { label: "VIP 혜택 공개", href: "/mng/cms/vip-benefits" }, { label: "VIP 랜딩페이지", href: "/sgl-vip", external: true, newTab: true },
     { section: "콘텐츠" },
-    { label: "공지사항", href: "/cms/notices" }, { label: "FAQ", href: "/cms/faqs" }, { label: "배너관리", href: "/cms/banners" },
+    { label: "공지사항", href: "/mng/cms/notices" }, { label: "FAQ", href: "/mng/cms/faqs" }, { label: "배너관리", href: "/mng/cms/banners" },
   ] },
-  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/cms/settings/general" }, { label: "결제 설정", href: "/cms/settings/payment" }, { label: "취소/환불 설정", href: "/cms/settings/cancellation" }, { label: "회계 설정", href: "/cms/settings/accounting" }, { label: "알림 설정", href: "/cms/settings/notify" }, { label: "API 설정", href: "/cms/settings/api" }] },
-  { key: "help", label: "도움말", icon: "ri-book-open-line", children: [{ label: "사용 가이드", href: "/guide" }, { label: "기능소개서", href: "/features" }] }, // 기능소개서 = 지금 제공하는 기능을 업무 영역별로 정리한 문서
+  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/mng/cms/settings/general" }, { label: "결제 설정", href: "/mng/cms/settings/payment" }, { label: "취소/환불 설정", href: "/mng/cms/settings/cancellation" }, { label: "회계 설정", href: "/mng/cms/settings/accounting" }, { label: "알림 설정", href: "/mng/cms/settings/notify" }, { label: "API 설정", href: "/mng/cms/settings/api" }] },
+  { key: "help", label: "도움말", icon: "ri-book-open-line", children: [{ label: "사용 가이드", href: "/mng/guide" }, { label: "기능소개서", href: "/mng/features" }] }, // 기능소개서 = 지금 제공하는 기능을 업무 영역별로 정리한 문서
 ];
 
 /** pending = 관리자 지정 전. 그동안에는 관리자를 지정해야 열리는 메뉴(현지 현금 수취)를 아무에게도 보여 주지 않는다 */
@@ -66,7 +66,7 @@ export default function AdminNav({ role, pending = false }: { role: Role; pendin
   const path = usePathname();
   const isCur = (href: string) => {
     const p = href.split(/[?#]/)[0];
-    if (p === "/") return path === "/";
+    if (p === "/mng") return path === "/mng"; // 대시보드는 /mng 로 시작하는 다른 화면에서 켜지지 않게 정확히 맞을 때만
     if (href.includes("?") || href.includes("#")) return false;
     if (/\/new$/.test(p)) return path === p;
     return path === p || path.startsWith(p + "/");

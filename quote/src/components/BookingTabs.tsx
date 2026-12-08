@@ -2,11 +2,11 @@ import Link from "next/link";
 
 /** 예약관리 화면을 오가는 탭 */
 const TABS = [
-  { key: "list", label: "예약 목록", href: "/cms/bookings", icon: "ri-file-list-3-line" },
-  { key: "status", label: "예약 현황", href: "/bookings/status", icon: "ri-table-line" },
-  { key: "rounds", label: "라운딩·숙박", href: "/bookings/rounds", icon: "ri-flag-2-line" },
-  { key: "performance", label: "실적 현황", href: "/bookings/performance", icon: "ri-bar-chart-box-line" },
-  { key: "calendar", label: "캘린더", href: "/cms/bookings/calendar", icon: "ri-calendar-line" },
+  { key: "list", label: "예약 목록", href: "/mng/cms/bookings", icon: "ri-file-list-3-line" },
+  { key: "status", label: "예약 현황", href: "/mng/bookings/status", icon: "ri-table-line" },
+  { key: "rounds", label: "라운딩·숙박", href: "/mng/bookings/rounds", icon: "ri-flag-2-line" },
+  { key: "performance", label: "실적 현황", href: "/mng/bookings/performance", icon: "ri-bar-chart-box-line" },
+  { key: "calendar", label: "캘린더", href: "/mng/cms/bookings/calendar", icon: "ri-calendar-line" },
 ] as const;
 export default function BookingTabs({ current }: { current: (typeof TABS)[number]["key"] }) {
   return (

@@ -13,7 +13,7 @@ export default function VehicleCrawlButton({ providers, current }: { providers: 
       const res = await fetch(`/api/crawl/vehicles/${provider}`, { method: "POST" });
       const j = await res.json();
       setLogs([...(j.logs ?? []), res.ok ? `완료: ${j.saved}건 저장` : `실패: ${j.error}`]);
-      router.push(`/vehicles?provider=${provider === "all" ? current : provider}`); router.refresh();
+      router.push(`/mng/vehicles?provider=${provider === "all" ? current : provider}`); router.refresh();
     } catch (e) { setLogs([`실패: ${(e as Error).message}`]); } finally { setBusy(false); }
   }
   return (

@@ -104,7 +104,7 @@ export const COLLECTIONS: CollectionDef[] = [
   },
   {
     id: "inquiries", label: "상담 문의", singular: "상담 문의", titleField: "name", searchFields: ["name", "phone", "product_title", "message"],
-    desc: "고객 사이트(/sgl)에서 접수된 상담 신청입니다. 문의관리(/inquiries)에서 다른 채널의 문의와 함께 볼 수 있습니다.",
+    desc: "고객 사이트(/sgl)에서 접수된 상담 신청입니다. 문의관리(/mng/inquiries)에서 다른 채널의 문의와 함께 볼 수 있습니다.",
     statusField: "status", statusOptions: [["new", "신규"], ["in_progress", "상담중"], ["confirmed", "출발 확정"], ["closed", "종료"], ["done", "상담완료(이전 값)"]],
     columns: [{ key: "name", label: "이름" }, { key: "phone", label: "휴대폰" }, { key: "contact_method", label: "연락 방법" }, { key: "region", label: "지역" }, { key: "product_title", label: "관심 상품" }, { key: "depart_date", label: "희망 출발일", type: "date" }, { key: "people", label: "인원", type: "number" }, { key: "status", label: "상태", type: "status" }, { key: "created_at", label: "접수", type: "date" }],
     defaults: { status: "new", contact_method: "phone" }, sortBy: { key: "created_at", dir: "desc" }, perRecord: true, exportable: true,

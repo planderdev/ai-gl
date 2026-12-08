@@ -7,10 +7,10 @@ export const DOC_KINDS = ["confirm", "itinerary"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 export const DOC_LABEL: Record<DocKind, string> = { confirm: "예약 확정서", itinerary: "여행 일정표" };
 /** key = 예약번호 또는 정산 id */
-export const docHref = (key: string, doc: DocKind = "confirm") => `/bookings/docs/${encodeURIComponent(key)}${doc === "confirm" ? "" : `?doc=${doc}`}`;
+export const docHref = (key: string, doc: DocKind = "confirm") => `/mng/bookings/docs/${encodeURIComponent(key)}${doc === "confirm" ? "" : `?doc=${doc}`}`;
 
 /** 예약 한 건의 화면(예약 정보 + 그 안의 정산). key = 예약번호 또는 정산 id */
-export const ledgerHref = (key: string) => `/bookings/${encodeURIComponent(key)}`;
+export const ledgerHref = (key: string) => `/mng/bookings/${encodeURIComponent(key)}`;
 
 /**
  * 진행 체크(문의 진행에서 만든 예약): 선금 · 항공 · 현지 수배(호텔 + 골프장) · 확정서 · 잔금.

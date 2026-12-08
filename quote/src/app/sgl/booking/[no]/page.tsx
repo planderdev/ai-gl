@@ -40,7 +40,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
   return (
     <div className="sgl-page">
       <div className="sgl-narrow">
-        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/sgl">홈</Link><span aria-hidden>›</span><span>예약 확인 · 결제</span></nav>
+        <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><span>예약 확인 · 결제</span></nav>
         <p className="sgl-small" style={{ marginBottom: 6 }}>예약번호 <b style={{ color: "var(--ink)", letterSpacing: "0.04em" }}>{b.id}</b> <span className={`sgl-status is-${cancelled ? "cancelled" : b.status === "confirmed" ? "confirmed" : paid ? "paid" : "pending"}`} style={{ marginLeft: 8 }}>{BOOKING_STATUS_LABEL[cancelled ? "cancelled" : b.status === "confirmed" ? "confirmed" : paid ? "paid" : "pending"]}</span></p>
         <h1 className="sgl-h1">{title}</h1>
         <p className="sgl-sub" style={{ marginBottom: 26 }}>{lead} 이 화면은 <Link href="/sgl/lookup" className="sgl-linkbtn">예약 조회</Link>에서 예약번호와 휴대폰 번호로 다시 열 수 있습니다.</p>
