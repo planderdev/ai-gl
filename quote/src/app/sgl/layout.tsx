@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { siteAccess } from "@/lib/sgl/access";
 import { suit } from "../fonts/suit";
 import Chrome from "./_ui/Chrome";
+import { LogoMark } from "./_ui/Logo";
 import "./sgl.css";
 
 const TITLE = "SGL 일본 골프여행 | 상담 · 예약 · 결제";
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { title: TITLE, description: DESCRIPTION, url: "/", siteName: "SGL", locale: "ko_KR", type: "website" },
   };
 }
-export const viewport: Viewport = { themeColor: "#f7d9c6" };
+export const viewport: Viewport = { themeColor: "#dfe5f3" };
 
 /**
  * 고객 사이트 공통 틀: 관리자 설정의 공개 스위치·사이트 상태(정상/점검/비공개)와 연락처·사업자 정보를 따른다.
@@ -46,7 +47,7 @@ export default async function SglLayout({ children }: { children: React.ReactNod
         <main>{children}</main>
         <footer className="sgl-footer">
           <div className="sgl-footer__top">
-            <span className="sgl-logo"><b>{config.brand}</b> Golf Travel</span>
+            <span className="sgl-logo"><LogoMark brand={config.brand} /></span>
             <nav className="sgl-footer__links" aria-label="바로가기">
               <Link href="/#stays">골프여행 상품</Link>
               <Link href="/sgl/consult">상담 문의</Link>

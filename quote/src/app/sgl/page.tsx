@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { collectionById } from "@/lib/cms/schema";
 import { listItems } from "@/lib/cms/service";
-import { guardSite } from "@/lib/sgl/access";
+import { guardSite, inquiryFormAccess } from "@/lib/sgl/access";
 import { loadCatalog } from "@/lib/sgl/catalog";
 import { HERO_SLIDES, PAY_METHOD_LABEL, todayKstIso, won } from "@/lib/sgl/config";
 import { listPosters, posterHref } from "@/lib/sgl/posters";
@@ -22,7 +22,9 @@ async function loadFaqs() {
 export default async function SglHome() {
   if (!(await guardSite()).allowed) return null;
   // 포스터 상품을 읽지 못해도 첫 화면은 뜬다
-  const [{ config, packages }, faqs, posters] = await Promise.all([loadCatalog(), loadFaqs(), listPosters().catch(() => [])]);
+  const [{ config, packages }, faqs, posters, inquiry] = await Promise.all([loadCatalog(), loadFaqs(), listPosters().catch(() => []), inquiryFormAccess().catch(() => null)]);
+  // 문의폼 버튼은 문의폼이 고객에게 열려 있을 때만 단다(꺼져 있으면 고객에게 404 라 — 관리자 미리보기로만 열리는 동안에도 달지 않는다)
+  const inquiryOpen = !!inquiry && inquiry.allowed && !inquiry.preview;
   // 마지막 히어로 장의 설명에는 지금 판매 중인 지역을 적는다
   const regions = [...new Set(packages.map((p) => p.region))];
   const slides = HERO_SLIDES.map((s, i) => (i === 2 && regions.length ? { ...s, desc: `${regions.join(" · ")} — 직항으로 닿는 일본 골프 여행지` } : s));
@@ -75,6 +77,8 @@ export default async function SglHome() {
           </div>
         </section>
       )}
+
+      {inquiryOpen && <Link href="/sgl-inquiry" className="sgl-fab"><Icon name="chat" size={19} /> 문의하기</Link>}
     </>
   );
 }

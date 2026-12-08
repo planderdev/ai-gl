@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { sized, type SglConfig } from "@/lib/sgl/config";
 import { Icon } from "./icons";
+import { LogoMark } from "./Logo";
 
 /* ---------- 커서: 포인터를 따라다니는 회색 원 ---------- */
 const CLICKABLE = "a, button, [role='button'], label, summary, select, input[type='checkbox'], input[type='radio'], .sgl-card";
@@ -129,7 +130,7 @@ function Nav({ config }: { config: ChromeConfig }) {
   return (
     <header className={`sgl-nav ${!onHero || scrolled ? "is-solid" : ""}`}>
       <div className="sgl-nav__left">
-        <Link href="/" className="sgl-logo" aria-label={`${config.brand} 홈`}><b>{config.brand}</b> Golf Travel</Link>
+        <Link href="/" className="sgl-logo" aria-label={`${config.brand} 홈`}><LogoMark brand={config.brand} /></Link>
         <span className="sgl-nav__divider" aria-hidden />
         <span className="sgl-nav__tag">일본 골프여행 <Icon name="chevron" size={12} /></span>
       </div>

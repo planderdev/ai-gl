@@ -7,6 +7,7 @@ import { inquiryChannelOf, todayKstIso } from "@/lib/sgl/config";
 import { suit } from "../fonts/suit";
 import { OwnInquiryForm } from "../sgl/_ui/Forms";
 import { Icon } from "../sgl/_ui/icons";
+import { LogoMark } from "../sgl/_ui/Logo";
 import "../sgl/sgl.css";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { title, description: DESCRIPTION, url: "/sgl-inquiry", siteName: config.brand, locale: "ko_KR", type: "website" },
   };
 }
-export const viewport: Viewport = { themeColor: "#f7d9c6" };
+export const viewport: Viewport = { themeColor: "#dfe5f3" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
@@ -34,6 +35,7 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "
 /**
  * 자체 문의폼. 고객 사이트(/sgl)와 **따로** 여닫는다(설정 › 고객 사이트 › 문의폼 공개 — 꺼 두면 고객에게 404, 로그인한 관리자에게만 미리보기).
  * 인스타그램 · 카카오 채널 프로필에 거는 주소라 내비게이션 없이 폼 하나만 둔다. `?ch=insta|kakao|direct` 로 접수 채널을 정한다(없으면 홈페이지).
+ * 고객 사이트가 열려 있으면 로고가 홈(`/`)으로 가는 링크가 된다 — 홈 화면의 문의폼 버튼으로 들어온 고객이 돌아갈 길. 닫혀 있거나 점검 중이면 글자 그대로 둔다(로그인 화면 · 점검 안내로 보내지 않는다).
  * 접수된 문의는 문의관리(/mng/inquiries)에 ‘문의폼’ 표시로 쌓인다. 브랜드 · 연락처 · 사업자 정보는 고객 사이트 설정을 쓴다.
  */
 export default async function OwnInquiryPage({ searchParams }: Props) {
@@ -43,7 +45,9 @@ export default async function OwnInquiryPage({ searchParams }: Props) {
   return (
     <div className={`sgl ${suit.variable}`}>
       <header className="sgl-bar">
-        <span className="sgl-logo"><b>{config.brand}</b> Golf Travel</span>
+        {config.status === "open"
+          ? <Link href="/" className="sgl-logo" aria-label={`${config.brand} 홈`}><LogoMark brand={config.brand} /></Link>
+          : <span className="sgl-logo"><LogoMark brand={config.brand} /></span>}
         <a className="sgl-bar__tel" href={`tel:${config.tel}`}><Icon name="phone" size={18} /><span>{config.tel}</span></a>
       </header>
       <main className="sgl-page">
@@ -77,7 +81,7 @@ export default async function OwnInquiryPage({ searchParams }: Props) {
       </main>
       <footer className="sgl-footer">
         <div className="sgl-footer__top">
-          <span className="sgl-logo"><b>{config.brand}</b> Golf Travel</span>
+          <span className="sgl-logo"><LogoMark brand={config.brand} /></span>
           {config.instagramUrl && <nav className="sgl-footer__links" aria-label="바로가기"><a href={config.instagramUrl} target="_blank" rel="noreferrer">인스타그램</a></nav>}
         </div>
         <p><span>{config.company}</span> · <span>대표 {config.ceo}</span> · <span>사업자등록번호 {config.bizNo}</span> · <span>관광사업 등록번호 {config.license}</span></p>
