@@ -191,6 +191,13 @@ export const SGL_CONSENT_VERSION = "2026-12-06.1";
  * - 2026-12-06.1: 처음 문구.
  */
 export const INQUIRY_FORM_CONSENT_VERSION = "inquiry-2026-12-06.1";
+/**
+ * 접수 확인 알림톡 안내가 붙은 문의폼 동의 문구의 버전. 설정 › 알림 설정에서 고객 접수 확인이 켜져 있고 보낼 준비가 된 동안
+ * 폼은 이용 목적에 ‘문의 접수 확인 안내’와 처리 위탁(카카오 알림톡 발송 대행사) 줄을 더해 보여 주고, 그 폼으로 들어온 접수에 이 버전이 남는다.
+ * 안내 문구를 바꾸면 함께 올린다. 기본 문구(`INQUIRY_FORM_CONSENT_VERSION`)를 올리면 뒤의 날짜도 맞춰 올린다.
+ * - 2026-12-08.1: 처음 문구.
+ */
+export const INQUIRY_FORM_CONSENT_VERSION_NOTICE = "inquiry-2026-12-08.1+alimtalk";
 /** 문의폼에서 고르는 출발 공항과 희망 지역(글로 직접 적을 수도 있다). 문의관리가 읽는 이름과 같게 둔다(`inquiries/parse.ts`) */
 export const INQUIRY_ORIGINS = ["인천", "김포", "부산", "대구", "청주", "제주", "무안"] as const;
 export const INQUIRY_DESTINATIONS = ["다카마쓰", "마쓰야마", "벳부", "가고시마", "시즈오카", "미야자키", "후쿠오카", "구마모토"] as const;

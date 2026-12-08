@@ -338,12 +338,30 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "예약 조건", fields: [n("sgl_min_people", "최소 인원", { help: "비우면 2명" }), n("sgl_max_people", "온라인 예약 최대 인원", { help: "비우면 8명 · 넘으면 상담으로 안내" }), n("sgl_booking_lead_days", "온라인 예약 마감(출발 며칠 전)", { help: "비우면 7일 · 그보다 임박한 출발일은 상담으로 안내" })] },
     { title: "사업자 정보(화면 아래)", fields: [t("sgl_company", "상호", { help: "비우면 주식회사 에스지엘" }), t("sgl_ceo", "대표자"), t("sgl_biz_no", "사업자등록번호"), t("sgl_tour_license", "관광사업 등록번호"), t("sgl_address", "주소", { full: true })] },
   ] },
+  // 문의 접수 알림톡. 읽는 곳은 `notify/labels.ts` 의 `alimtalkSettings`. 솔라피 키는 여기 두지 않는다(환경 변수 `SOLAPI_API_KEY` · `SOLAPI_API_SECRET`)
+  { id: "notify", label: "알림 설정", sections: [
+    { title: "담당자 알림 — 새 문의가 접수되면 담당자에게", fields: [
+      b("alimtalk_staff_on", "담당자 알림 보내기", { full: true, help: "켜면 문의폼(/sgl-inquiry) · 고객 사이트 상담 신청 · 외부 문의폼 수신 주소로 문의가 들어올 때마다 아래 번호로 카카오 알림톡을 보냅니다. 고객 이름 · 연락처 · 문의 내용은 메시지에 싣지 않습니다(문의관리에서 확인)." }),
+      list("alimtalk_staff_phones", "알림 받을 휴대폰 번호", "한 줄에 하나씩, 10개까지 적습니다(예: 010-1234-5678). 휴대폰 번호가 아닌 줄은 건너뜁니다. 카카오톡을 쓰는 번호여야 알림톡이 도착합니다."),
+    ] },
+    { title: "고객 접수 확인 — 문의를 남긴 고객에게", fields: [
+      b("alimtalk_customer_on", "고객 접수 확인 보내기", { full: true, help: "켜면 문의폼(/sgl-inquiry)으로 문의를 남긴 고객의 휴대폰 번호로 ‘문의가 접수되었습니다’ 알림톡을 보냅니다. 켜져 있고 보낼 준비가 된 동안 문의폼의 개인정보 동의 문구에 알림톡 안내와 발송 대행(솔라피) 위탁 줄이 함께 표시됩니다 — 회사 개인정보처리방침의 위탁 항목에도 적혀 있는지 확인한 뒤 켜세요. 같은 번호에는 10분에 한 번 · 하루 3번까지만 보냅니다." }),
+    ] },
+    { title: "솔라피 발신 정보", fields: [
+      t("alimtalk_pf_id", "발신프로필 ID(pfId)", { help: "솔라피 콘솔 › 카카오 › 채널(발신프로필)에 나오는 값입니다. 비밀값이 아닙니다." }),
+      t("alimtalk_sender", "발신번호(선택)", { help: "솔라피에 등록한 발신번호. 문자로 대신 보내지 않으므로 비워 둬도 됩니다. 시험 발송이 발신번호 오류로 실패할 때만 적으세요." }),
+      n("alimtalk_daily_max", "하루 발송 한도(건)", { help: "비우면 200건. 1~1000 사이로 적습니다. 담당자 알림 · 고객 접수 확인 · 시험 발송을 합쳐 이 건수를 넘으면 그날은 더 보내지 않습니다." }),
+      t("alimtalk_tpl_staff", "담당자 알림 템플릿 ID", { help: "검수가 끝난(승인) 템플릿의 ID. 문안과 변수 이름은 아래 ‘솔라피에 등록할 템플릿 문안’과 같아야 합니다." }),
+      t("alimtalk_tpl_customer", "고객 접수 확인 템플릿 ID", { help: "검수가 끝난(승인) 템플릿의 ID." }),
+    ] },
+  ] },
   { id: "api", label: "API 설정", sections: [
     { title: "운영 모드", fields: [sel("api_mode", "API 모드", [["test", "테스트"], ["live", "운영"]])] },
     { title: "지도 API", fields: [{ name: "google_maps_api_key", label: "Google Maps API Key", type: "password" }, t("naver_map_client_id", "Naver Map Client ID"), { name: "naver_map_client_secret", label: "Naver Map Client Secret", type: "password" }] },
     { title: "카카오 API", fields: [{ name: "kakao_javascript_key", label: "Kakao JavaScript Key", type: "password" }, { name: "kakao_rest_api_key", label: "Kakao REST API Key", type: "password" }] },
     { title: "메일 발송 설정", fields: [t("smtp_host", "SMTP Host"), t("smtp_port", "SMTP Port"), t("smtp_username", "SMTP Username"), { name: "smtp_password", label: "SMTP Password", type: "password" }] },
-    { title: "문자 / 외부 연동", fields: [sel("sms_provider", "SMS Provider", [["none", "사용 안함"], ["solapi", "Solapi"], ["alimtalk", "알림톡"]]), { name: "sms_api_key", label: "SMS API Key", type: "password" }, { name: "sms_api_secret", label: "SMS API Secret", type: "password" }, { name: "external_booking_token", label: "외부 예약 연동 토큰", type: "password" }] },
+    // 아래 문자 칸(sms_*)은 캐디스 관리자(PHP)와 맞춘 자리일 뿐 견적 시스템은 읽지 않는다. 알림톡은 ‘알림 설정’ 탭 + 환경 변수로 동작한다
+    { title: "문자 / 외부 연동 (견적 시스템에서는 쓰지 않음 — 알림톡은 ‘알림 설정’)", fields: [sel("sms_provider", "SMS Provider", [["none", "사용 안함"], ["solapi", "Solapi"], ["alimtalk", "알림톡"]]), { name: "sms_api_key", label: "SMS API Key", type: "password" }, { name: "sms_api_secret", label: "SMS API Secret", type: "password" }, { name: "external_booking_token", label: "외부 예약 연동 토큰", type: "password" }] },
   ] },
 ];
 export const settingsTabById = (id: string) => SETTINGS_TABS.find((x) => x.id === id);

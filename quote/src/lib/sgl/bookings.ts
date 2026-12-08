@@ -7,7 +7,7 @@ import { nowLocal, type CmsItem } from "@/lib/cms/service";
 import type { OwnInquiryInput, SglBookingInput, SglInquiryInput } from "@/lib/schemas";
 import { recordCollection } from "@/lib/store/collection";
 import { findDeparture, findSheet, loadCatalog, tossKeys } from "./catalog";
-import { addDaysIso, depositOf, formatPhone, INQUIRY_FORM_CONSENT_VERSION, normalizePhone, SGL_CONSENT_VERSION, type PayMethod, type SglConfig } from "./config";
+import { addDaysIso, depositOf, formatPhone, INQUIRY_FORM_CONSENT_VERSION, INQUIRY_FORM_CONSENT_VERSION_NOTICE, normalizePhone, SGL_CONSENT_VERSION, type PayMethod, type SglConfig } from "./config";
 
 export interface SglBooking extends CmsItem {
   product_id: string; product_group_id: string; product_title: string;
@@ -159,7 +159,7 @@ const OWN_FORM_DUP_MS = 10 * 60_000;
  * id 를 이름 · 전화 · 내용과 10분 단위 시각에서 정해, 같은 내용을 다시 보내도 한 건으로 남는다.
  * 이미 있으면 다시 쓰지 않는다(`createIfAbsent` — 거의 동시에 두 번 와도, 담당자가 그사이 상태 · 비고를 적었어도 덮어쓰지 않는다).
  */
-export async function createOwnInquiry(input: OwnInquiryInput): Promise<{ duplicate: boolean }> {
+export async function createOwnInquiry(input: OwnInquiryInput): Promise<{ id: string; duplicate: boolean }> {
   const at = nowLocal();
   const squash = (v: string) => v.replace(/\s+/g, "");
   const seed = [squash(input.name), normalizePhone(input.phone), squash(input.message), input.date, squash(input.when), Math.floor(Date.now() / OWN_FORM_DUP_MS)].join("|");
@@ -170,11 +170,11 @@ export async function createOwnInquiry(input: OwnInquiryInput): Promise<{ duplic
     region: [input.departure, input.destination].filter(Boolean).join("-"), // 문의관리의 표기(인천-가고시마)
     product_title: input.plan, product_id: "", product_group_id: "",
     depart_date: input.date, depart_text: input.date ? "" : input.when, people: input.people, message: input.message, admin_memo: "",
-    marketing_consent: input.marketingConsent, privacy_consent_at: at, consent_version: INQUIRY_FORM_CONSENT_VERSION,
+    marketing_consent: input.marketingConsent, privacy_consent_at: at, consent_version: input.alimtalkNotice ? INQUIRY_FORM_CONSENT_VERSION_NOTICE : INQUIRY_FORM_CONSENT_VERSION,
     utm_source: input.utm_source, utm_medium: input.utm_medium, utm_campaign: input.utm_campaign, utm_content: input.utm_content, referrer: input.referrer,
     source: "sgl-form", created_at: at, updated_at: at,
   };
-  return { duplicate: !(await inquiries().createIfAbsent(item)) };
+  return { id, duplicate: !(await inquiries().createIfAbsent(item)) };
 }
 
 /* ---------- 공개 API 공용: 간이 호출 제한 ---------- */

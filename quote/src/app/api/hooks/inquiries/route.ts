@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import { fail, json } from "@/lib/api";
+import { notifyInquiry } from "@/lib/notify/alimtalk";
 import { formInquiryFields } from "@/lib/inquiries/form";
 import { receiveFormInquiry } from "@/lib/inquiries/service";
 import { formInquirySchema } from "@/lib/schemas";
@@ -35,6 +37,8 @@ export async function POST(req: Request) {
   if (!parsed.success) return fail("validation_error", 422, { fields: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0] ?? "body"), i.message])) });
   try {
     const { inquiry, duplicate } = await receiveFormInquiry(formInquiryFields(parsed.data, todayKst()));
+    // 새로 만든 문의에만 담당자 알림을 보낸다(고객 접수 확인은 자체 문의폼에서만 — 이 주소의 폼은 안내 문구를 우리가 정하지 못한다)
+    if (!duplicate) after(() => notifyInquiry({ source: "hook", region: inquiry.route, when: inquiry.departDate || inquiry.departText, people: inquiry.people, ref: inquiry.id }));
     return json({ ok: true, duplicate, id: inquiry.id, receivedDate: inquiry.receivedDate }, { status: duplicate ? 200 : 201 });
   } catch (e) {
     console.error("[hooks/inquiries] 문의를 저장하지 못했습니다:", e instanceof Error ? e.name : "error"); // 내용(이름 · 전화)은 남기지 않는다

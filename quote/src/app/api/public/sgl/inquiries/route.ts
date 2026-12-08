@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { fail, json } from "@/lib/api";
+import { notifyInquiry } from "@/lib/notify/alimtalk";
 import { sglInquirySchema } from "@/lib/schemas";
 import { createInquiry } from "@/lib/sgl/bookings";
 import { readPublicBody } from "@/lib/sgl/public-api";
@@ -8,6 +10,11 @@ export async function POST(req: Request) {
   const r = await readPublicBody(req, sglInquirySchema, "sgl-inquiry", 20);
   if ("error" in r) return r.error;
   if (r.data.website) return json({ ok: true }); // 허니팟
-  try { await createInquiry(r.data); return json({ ok: true }); }
+  try {
+    const item = await createInquiry(r.data);
+    // 담당자 알림만 보낸다(고객 접수 확인은 자체 문의폼에서만). 응답 뒤에 돌고 실패해도 접수에는 영향이 없다
+    after(() => notifyInquiry({ source: "consult", region: String(item.region ?? ""), when: r.data.date, people: r.data.people, ref: item.id }));
+    return json({ ok: true });
+  }
   catch (e) { console.error("[sgl/inquiries] 저장 실패", e); return fail("temporarily_unavailable", 503); }
 }

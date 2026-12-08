@@ -254,8 +254,11 @@ export function ConsultForm({ packages, regions, initial, tel }: { packages: { i
  * 고객 사이트(/sgl)와 따로 여닫는 문의폼. 접수하면 문의관리에 ‘문의폼’ 표시가 붙은 문의 한 건이 생긴다.
  * channel: 링크의 `?ch=` 로 정해진 접수 채널(인스타그램 · 카카오톡 · 직접문의 · 홈페이지).
  * 동의 문구(수집 항목 · 이용 목적 · 보유 기간)를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION` 을 올린다.
+ * confirmNotice: 고객 접수 확인 알림톡이 켜져 있고 보낼 준비가 된 상태(설정 › 알림 설정). 참이면 이용 목적 · 처리 위탁 줄에 알림톡 안내를 더해 보여 주고,
+ * 그 안내를 본 접수라는 표시(`alimtalkNotice`)를 함께 보낸다 — 서버는 이 표시가 있는 접수에만 접수 확인을 보낸다.
+ * 이 안내 문구를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION_NOTICE` 를 올린다.
  */
-export function OwnInquiryForm({ tel, hours, channel, today }: { tel: string; hours: string; channel: string; today: string }) {
+export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = false }: { tel: string; hours: string; channel: string; today: string; confirmNotice?: boolean }) {
   const [v, setV] = useState({ name: "", phone: "", contact: "phone", departure: "", destination: "", date: "", when: "", people: "", plan: "", message: "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -277,7 +280,7 @@ export function OwnInquiryForm({ tel, hours, channel, today }: { tel: string; ho
     setErrors(next); setFormError("");
     if (focusFirst("inq", next)) return;
     setBusy(true);
-    const r = await post("/api/public/sgl-inquiry", { ...v, channel, people: v.people ? Number(v.people) : null, privacyConsent: privacy, marketingConsent: marketing, ...tracking() });
+    const r = await post("/api/public/sgl-inquiry", { ...v, channel, people: v.people ? Number(v.people) : null, privacyConsent: privacy, marketingConsent: marketing, alimtalkNotice: confirmNotice, ...tracking() });
     setBusy(false);
     if (r.ok) { setDone(true); window.scrollTo({ top: 0, behavior: "smooth" }); }
     else if (r.status === 422 && r.fields) { setErrors(r.fields); if (!focusFirst("inq", r.fields)) setFormError(failText(r, tel)); }
@@ -291,6 +294,7 @@ export function OwnInquiryForm({ tel, hours, channel, today }: { tel: string; ho
       <h2 className="sgl-h3" style={{ fontSize: 26 }}>문의가 접수되었습니다</h2>
       <p className="sgl-muted"><b>{v.name.trim()}</b>님, 남겨 주신 연락처로 담당자가 {v.contact === "kakao" ? "카카오톡" : "전화"}로 연락드릴게요.</p>
       <p className="sgl-muted" style={{ marginTop: 6 }}>상담 시간은 {hours}입니다. 급하시면 고객센터 <a href={`tel:${tel}`} style={{ whiteSpace: "nowrap" }}><b>{tel}</b></a>로 연락해 주세요.</p>
+      {confirmNotice && <p className="sgl-muted" style={{ marginTop: 6 }}>접수 확인은 카카오 알림톡으로도 보내 드립니다. 알림톡이 오지 않아도 문의는 정상 접수되었습니다.</p>}
     </div>
   );
 
@@ -321,13 +325,15 @@ export function OwnInquiryForm({ tel, hours, channel, today }: { tel: string; ho
       <Consent id="inq-privacyConsent" checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용 동의</>}>
         <dl>
           <div><dt>수집 항목</dt><dd>필수: 이름, 휴대폰 번호 / 선택: 출발 공항, 희망 지역, 희망 출발일(시기), 인원, 희망 일정, 문의 내용</dd></div>
-          <div><dt>이용 목적</dt><dd>골프여행 상담과 견적 안내</dd></div>
+          <div><dt>이용 목적</dt><dd>골프여행 상담과 견적 안내{confirmNotice && ", 문의 접수 확인 안내(카카오 알림톡)"}</dd></div>
           <div><dt>보유 기간</dt><dd>상담 접수일로부터 1년 또는 삭제 요청 시까지</dd></div>
+          {confirmNotice && <div><dt>처리 위탁</dt><dd>접수 확인 메시지를 보내기 위해 휴대폰 번호를 카카오 알림톡 발송 대행 서비스(솔라피)에 전달합니다.</dd></div>}
         </dl>
         <p>동의를 거부할 수 있으나, 거부하시면 문의를 남기실 수 없습니다.</p>
       </Consent>
       <Consent id="inq-marketing" checked={marketing} onChange={setMarketing} label={<><b>[선택]</b> 혜택·이벤트 소식 받기</>} />
       <Honeypot value={v.website} onChange={(w) => setV({ ...v, website: w })} />
+      {confirmNotice && <p className="sgl-muted" style={{ margin: 0, fontSize: 14 }}>문의를 남기시면 접수 확인을 카카오 알림톡으로 보내 드립니다.</p>}
       {formError && <p className="sgl-alert sgl-alert--bad" role="alert">{formError}</p>}
       <button type="submit" className="sgl-btn sgl-btn--full" disabled={busy}>{busy ? "접수 중…" : "문의 남기기"}</button>
     </form>

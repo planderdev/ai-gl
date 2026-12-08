@@ -180,6 +180,8 @@ export const ownInquirySchema = z.object({
   message: z.string().trim().max(2000, "문의 내용은 2,000자까지 입력할 수 있어요").default(""),
   privacyConsent: z.literal(true, "개인정보 수집·이용에 동의해 주세요"),
   marketingConsent: z.boolean().default(false),
+  /** 폼이 ‘접수 확인을 카카오 알림톡으로 보냅니다’ 안내를 보여 준 접수인가. 참일 때만 고객에게 접수 확인을 보낸다(안내를 못 본 고객에게 보내지 않게) */
+  alimtalkNotice: z.boolean().default(false),
   website: honeypot,
   ...utm,
 });

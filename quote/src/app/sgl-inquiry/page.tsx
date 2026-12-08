@@ -36,7 +36,7 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "
  * 접수된 문의는 문의관리(/inquiries)에 ‘문의폼’ 표시로 쌓인다. 브랜드 · 연락처 · 사업자 정보는 고객 사이트 설정을 쓴다.
  */
 export default async function OwnInquiryPage({ searchParams }: Props) {
-  const { config, allowed, preview } = await inquiryFormAccess();
+  const { config, allowed, preview, confirmNotice } = await inquiryFormAccess();
   if (!allowed) notFound();
   const channel = inquiryChannelOf(one((await searchParams).ch));
   return (
@@ -51,7 +51,7 @@ export default async function OwnInquiryPage({ searchParams }: Props) {
           <p className="sgl-sub" style={{ marginBottom: 26 }}>일정·인원·희망 지역을 남겨 주시면 담당자가 맞는 골프여행과 견적을 안내해 드립니다.</p>
           <div className="sgl-two">
             <section className="sgl-panel" aria-label="문의 남기기">
-              <OwnInquiryForm tel={config.tel} hours={config.hours} channel={channel} today={todayKstIso()} />
+              <OwnInquiryForm tel={config.tel} hours={config.hours} channel={channel} today={todayKstIso()} confirmNotice={confirmNotice} />
             </section>
             <aside>
               <div className="sgl-panel">

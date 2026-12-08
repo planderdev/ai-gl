@@ -551,3 +551,23 @@ export interface LoginLog {
   ip?: string;
   ua?: string;
 }
+
+/**
+ * 알림톡 발송 기록(컬렉션 `alimtalk-log`). **전화번호 · 이름 · 문의 내용은 적지 않는다.**
+ * 고객 번호는 반복 발송을 막는 데 쓰는 짧은 해시(`key`)로만 남긴다. 30일이 지난 기록은 다음 발송 때 지운다.
+ */
+export interface AlimtalkLog {
+  id: string;
+  at: string; // ISO
+  kind: "staff" | "customer" | "test";
+  /** 알림을 부른 접수 경로(own-form · consult · hook) 또는 시험 발송(test) */
+  source: string;
+  /** 솔라피가 접수했는가(카카오 전달 결과가 아니다) */
+  ok: boolean;
+  /** 접수 실패 · 보내지 않은 이유 코드. 접수되면 빈 문자열 */
+  code: string;
+  /** 고객 번호의 해시(고객 접수 확인에만) */
+  key?: string;
+  /** 문의 id */
+  ref?: string;
+}
