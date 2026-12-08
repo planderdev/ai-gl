@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { siteAccess } from "@/lib/sgl/access";
 import { suit } from "../fonts/suit";
 import Chrome from "./_ui/Chrome";
-import { LogoMark } from "./_ui/Logo";
+import { LogoMark, TOUCH_ICONS } from "./_ui/Logo";
 import "./sgl.css";
 
 const TITLE = "SGL 일본 골프여행 | 상담 · 예약 · 결제";
@@ -18,6 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: siteBase(),
     title: { default: TITLE, template: "%s | SGL 골프여행" },
     description: DESCRIPTION,
+    icons: TOUCH_ICONS,
     openGraph: { title: TITLE, description: DESCRIPTION, url: "/", siteName: "SGL", locale: "ko_KR", type: "website" },
   };
 }

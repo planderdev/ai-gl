@@ -7,7 +7,7 @@ import { inquiryChannelOf, todayKstIso } from "@/lib/sgl/config";
 import { suit } from "../fonts/suit";
 import { OwnInquiryForm } from "../sgl/_ui/Forms";
 import { Icon } from "../sgl/_ui/icons";
-import { LogoMark } from "../sgl/_ui/Logo";
+import { LogoMark, TOUCH_ICONS } from "../sgl/_ui/Logo";
 import "../sgl/sgl.css";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: siteBase(),
     title,
     description: DESCRIPTION,
+    icons: TOUCH_ICONS,
     alternates: { canonical: "/sgl-inquiry" },
     openGraph: { title, description: DESCRIPTION, url: "/sgl-inquiry", siteName: config.brand, locale: "ko_KR", type: "website" },
   };

@@ -71,19 +71,25 @@ body:has(.sgl) { background: #dfe5f3; overflow-x: hidden; }
 .sgl-top { position: relative; }
 .sgl-hero { position: relative; z-index: 1; height: 100vh; min-height: 680px; overflow: hidden; isolation: isolate; background: #3d4666; color: #fff; }
 .sgl-hero__stack { position: absolute; inset: 0; will-change: transform; }
+/* 슬라이드에는 사진만 둔다(전환 때 이 상자에 마스크를 건다). 색 덮개 · 제목은 그 위의 따로 둔 층 */
 .sgl-slide { position: absolute; inset: 0; visibility: hidden; z-index: 1; }
-.sgl-slide.is-prev { visibility: visible; z-index: 2; }
-.sgl-slide.is-cur { visibility: visible; z-index: 3; }
+.sgl-slide.is-prev, .sgl-slide.is-cur, .sgl-hero.is-warm .sgl-slide { visibility: visible; }
+.sgl-slide.is-prev { z-index: 2; }
+.sgl-slide.is-cur { z-index: 3; }
 .sgl-slide__photo { position: absolute; inset: -3%; background-size: cover; background-repeat: no-repeat; transform: scale(1.04); will-change: transform; }
-.sgl-slide__tint { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 22, 64, 0.42) 0%, rgba(14, 22, 64, 0.08) 26%, transparent 46%); }
-.sgl-title { position: absolute; left: 2.6vw; top: calc(74px + 3.2vh); margin: 0; font-weight: 800; font-size: 8.25vw; line-height: 0.9; letter-spacing: -0.02em; text-transform: uppercase; white-space: nowrap; }
+.sgl-hero__tint { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: linear-gradient(180deg, rgba(14, 22, 64, 0.42) 0%, rgba(14, 22, 64, 0.08) 26%, transparent 46%); }
+.sgl-title { position: absolute; z-index: 5; visibility: hidden; left: 2.6vw; top: calc(74px + 3.2vh); margin: 0; font-weight: 800; font-size: 8.25vw; line-height: 0.9; letter-spacing: -0.02em; text-transform: uppercase; white-space: nowrap; }
 .sgl-title--two { left: 7vw; top: calc(74px + 5vh); font-size: 9.6vw; line-height: 0.95; }
 .sgl-title__line { display: block; }
 .sgl-word { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.06em 0 0.02em; margin-right: 0.24em; }
 .sgl-word:last-child { margin-right: 0; }
-.sgl-word > span { display: inline-block; transform: translateY(105%); transition: transform 1.15s var(--out) var(--d, 0s); background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.86) 36%, rgba(255, 255, 255, 0.16) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
-.sgl-hero.is-in .sgl-word > span { transform: none; }
-.sgl-mist { position: absolute; top: -10%; bottom: -10%; left: 0; width: 34vw; z-index: 4; opacity: 0; pointer-events: none; background: radial-gradient(ellipse 50% 62% at 50% 50%, rgba(232, 238, 255, 0.75), rgba(232, 238, 255, 0) 72%); filter: blur(10px); will-change: transform, opacity; }
+.sgl-word > span { display: inline-block; transform: translateY(105%); background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.86) 36%, rgba(255, 255, 255, 0.16) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+/* 제목 바꾸기: 나가는 제목(is-out)이 위로 다 빠진 뒤에 새 제목(is-cur)이 아래에서 올라온다 — 두 제목이 같은 자리에 겹쳐 보이는 순간이 없다. 숨은 제목은 전환 없이 아래로 돌아간다 */
+.sgl-title.is-cur, .sgl-title.is-out { visibility: visible; }
+.sgl-hero.is-in .sgl-title.is-cur .sgl-word > span { transform: none; transition: transform 1.15s var(--out) var(--d, 0s); }
+.sgl-hero.is-live .sgl-title.is-cur .sgl-word > span { transition-delay: calc(var(--d, 0s) + 0.5s); }
+.sgl-title.is-out .sgl-word > span { transform: translateY(-112%); transition: transform 0.42s cubic-bezier(0.55, 0, 0.85, 0.4) calc(var(--d, 0s) * 0.25); }
+.sgl-mist { position: absolute; top: -10%; bottom: -10%; left: 0; width: 34vw; z-index: 6; opacity: 0; pointer-events: none; background: radial-gradient(ellipse 50% 62% at 50% 50%, rgba(232, 238, 255, 0.75), rgba(232, 238, 255, 0) 72%); filter: blur(10px); will-change: transform, opacity; }
 
 /* 구름: 검은 바탕의 흰 구름을 screen 으로 합성하고, 마스크로 위쪽 가장자리를 녹인다 */
 .sgl-clouds { position: absolute; left: -4%; right: -4%; bottom: -6%; height: 78%; z-index: 7; pointer-events: none; mix-blend-mode: screen; transform-origin: 50% 100%; will-change: transform; }

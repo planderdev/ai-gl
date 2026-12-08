@@ -23,7 +23,7 @@ function Hero({ slides, children }: { slides: HeroSlide[]; children: ReactNode }
     const $ = <T extends HTMLElement>(sel: string) => hero.querySelector<T>(sel)!;
     const all = <T extends HTMLElement>(sel: string) => [...hero.querySelectorAll<T>(sel)];
     const stack = $(".sgl-hero__stack"), mist = $(".sgl-mist"), clouds = $(".sgl-clouds"), cloudsTop = $(".sgl-clouds-top"), rail = $(".sgl-rail"), conn = $(".sgl-conn"), capEl = $(".sgl-cap");
-    const slideEls = all(".sgl-slide"), photos = all(".sgl-slide__photo"), thumbs = all(".sgl-thumb"), rings = all(".sgl-ring");
+    const slideEls = all(".sgl-slide"), photos = all(".sgl-slide__photo"), titles = all(".sgl-title"), thumbs = all(".sgl-thumb"), rings = all(".sgl-ring");
     const n = slideEls.length;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let current = 0, previous = -1, wiping = false, t0 = 0, settledAt = performance.now();
@@ -32,6 +32,11 @@ function Hero({ slides, children }: { slides: HeroSlide[]; children: ReactNode }
     let autoTimer = 0, capTimer = 0;
 
     const setMask = (el: HTMLElement, v: string) => { el.style.setProperty("-webkit-mask-image", v); el.style.setProperty("mask-image", v); };
+    /** 사진마다 마지막으로 준 자리 · 크기. 전환이 시작되면 나가는 사진은 여기서 이어 움직인다 — 처음 값(1.04)으로 되돌려 시작하면 그동안 커진 만큼 사진이 한 번 튄다 */
+    const REST = { x: 0, y: 0, s: 1.04 };
+    const pose = photos.map(() => ({ ...REST }));
+    let from = { ...REST };
+    const setPose = (i: number, x: number, y: number, s: number) => { pose[i] = { x, y, s }; photos[i].style.transform = `translate3d(${x}%, ${y}%, 0) scale(${s})`; };
     const place = (el: HTMLElement, left: number, topPx: number, w: number, h: number) => Object.assign(el.style, { left: `${left}px`, top: `${topPx}px`, width: `${w}px`, height: `${h}px` });
 
     /** 켜진 썸네일은 제자리에서 커지고 나머지는 줄어든다. 동심원·연결선·설명은 켜진 썸네일을 따라간다 */
@@ -60,7 +65,7 @@ function Hero({ slides, children }: { slides: HeroSlide[]; children: ReactNode }
       wiping = false;
       settledAt = performance.now();
       setMask(slideEls[current], "");
-      if (previous >= 0) { slideEls[previous].classList.remove("is-prev"); photos[previous].style.transform = ""; }
+      if (previous >= 0) { slideEls[previous].classList.remove("is-prev"); titles[previous].classList.remove("is-out"); photos[previous].style.transform = ""; pose[previous] = { ...REST }; }
       previous = -1;
       mist.style.opacity = "0";
     }
@@ -73,10 +78,14 @@ function Hero({ slides, children }: { slides: HeroSlide[]; children: ReactNode }
 
     function change(i: number) {
       if (i === current || wiping) return;
-      if (previous >= 0) slideEls[previous].classList.remove("is-prev");
+      if (previous >= 0) { slideEls[previous].classList.remove("is-prev"); titles[previous].classList.remove("is-out"); }
       previous = current;
       current = i;
+      from = { ...pose[previous] };
       slideEls.forEach((el, k) => { el.classList.toggle("is-cur", k === current); el.classList.toggle("is-prev", k === previous); });
+      // 제목은 사진과 따로 바뀐다: 나가는 제목이 위로 빠지고(is-out) 그 뒤에 새 제목이 올라온다(is-live 가 기다리는 시간을 준다)
+      titles.forEach((el, k) => { el.classList.toggle("is-cur", k === current); el.classList.toggle("is-out", k === previous); });
+      hero!.classList.add("is-live");
       rail.classList.remove("show-cap");
       layout(true);
       window.clearTimeout(capTimer);
@@ -93,15 +102,15 @@ function Hero({ slides, children }: { slides: HeroSlide[]; children: ReactNode }
         const t = Math.min(1, (now - t0) / WIPE_MS), e = easeInOutCubic(t);
         const a = e * 135 - 35, b = e * 135; // 오른쪽 끝에서 a% 까지 불투명, b% 에서 투명
         setMask(slideEls[current], `linear-gradient(to left, #000 ${a}%, rgba(0,0,0,.6) ${(a + b) / 2}%, transparent ${b}%)`);
-        photos[current].style.transform = `translate3d(${(1 - e) * 2 + px * 0.6 * e}%, ${py * 0.5 * e}%, 0) scale(${1.12 - 0.08 * e})`;
-        if (previous >= 0) photos[previous].style.transform = `translate3d(${-2 * e}%, 0, 0) scale(${1.04 + 0.05 * e})`;
+        setPose(current, (1 - e) * 2 + px * 0.6 * e, py * 0.5 * e, 1.12 - 0.08 * e);
+        if (previous >= 0) setPose(previous, from.x - 2 * e, from.y, from.s + 0.05 * e);
         const W = hero!.clientWidth, band = mist.offsetWidth;
         mist.style.opacity = String(Math.sin(Math.PI * t) * 0.95);
         mist.style.transform = `translate3d(${W * (1 - (e * 135 - 17.5) / 100) - band / 2}px, 0, 0)`;
         if (t >= 1) finish();
       } else if (visible && !reduce) {
         const k = Math.min(12, (now - settledAt) / 1000); // 와이프가 끝나면 아주 느린 켄 번스
-        photos[current].style.transform = `translate3d(${px * 0.6}%, ${py * 0.5}%, 0) scale(${1.04 + 0.0035 * k})`;
+        setPose(current, px * 0.6, py * 0.5, 1.04 + 0.0035 * k);
       }
       raf = requestAnimationFrame(tick);
     }
@@ -131,6 +140,8 @@ function Hero({ slides, children }: { slides: HeroSlide[]; children: ReactNode }
     timers.push(window.setTimeout(() => rail.classList.add("show-cap"), 250 + 900));
     timers.push(window.setTimeout(() => thumbs.forEach((el) => el.style.setProperty("--d", "0s")), 2200));
     schedule();
+    // 사진을 모두 받아 풀어 둔 뒤에 뒤에 깔린 슬라이드도 그려 둔다(is-warm) → 처음 넘어갈 때 사진이 늦게 뜨거나 조각나 보이지 않는다. 한 장이라도 못 받으면 켜지 않는다
+    Promise.all(photos.map((el) => { const img = new Image(); img.src = el.dataset.src ?? ""; return img.decode(); })).then(() => { if (alive) hero.classList.add("is-warm"); }, () => {});
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
@@ -148,21 +159,27 @@ function Hero({ slides, children }: { slides: HeroSlide[]; children: ReactNode }
       <section className="sgl-hero sgl-on-photo" aria-roledescription="carousel" aria-label="SGL 일본 골프여행">
         <div className="sgl-hero__stack">
           {slides.map((s, i) => {
+            const src = sized(s.photo, 2400);
+            return (
+              <div key={s.heading} className={`sgl-slide ${i === 0 ? "is-cur" : ""}`}>
+                <div className="sgl-slide__photo" data-src={src} style={{ backgroundImage: `url("${src}")`, backgroundPosition: s.position }} />
+              </div>
+            );
+          })}
+          <div className="sgl-hero__tint" />
+          {/* 제목은 슬라이드 밖의 따로 둔 층이다 — 슬라이드 안에 두면 사진을 닦아 내는 마스크에 함께 잘려, 전환 도중 두 제목의 글자가 섞여 보인다 */}
+          {slides.map((s, i) => {
             const Tag = i === 0 ? "h1" : "p";
             const lines = s.title.map((line) => line.split(" "));
             const before = (li: number) => lines.slice(0, li).reduce((a, l) => a + l.length, 0);
             return (
-              <div key={s.heading} className={`sgl-slide ${i === 0 ? "is-cur" : ""}`}>
-                <div className="sgl-slide__photo" style={{ backgroundImage: `url("${sized(s.photo, 2400)}")`, backgroundPosition: s.position }} />
-                <div className="sgl-slide__tint" />
-                <Tag className={`sgl-title ${s.title.length > 1 ? "sgl-title--two" : ""}`}>
-                  {lines.map((words, li) => (
-                    <span key={li} className="sgl-title__line">
-                      {words.map((w, wi) => <span key={wi} className="sgl-word"><span style={{ "--d": `${(before(li) + wi) * 90}ms` } as React.CSSProperties}>{w}</span></span>)}
-                    </span>
-                  ))}
-                </Tag>
-              </div>
+              <Tag key={s.heading} className={`sgl-title ${s.title.length > 1 ? "sgl-title--two" : ""} ${i === 0 ? "is-cur" : ""}`}>
+                {lines.map((words, li) => (
+                  <span key={li} className="sgl-title__line">
+                    {words.map((w, wi) => <span key={wi} className="sgl-word"><span style={{ "--d": `${(before(li) + wi) * 90}ms` } as React.CSSProperties}>{w}</span></span>)}
+                  </span>
+                ))}
+              </Tag>
             );
           })}
           <div className="sgl-mist" />
