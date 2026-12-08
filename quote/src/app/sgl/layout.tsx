@@ -42,7 +42,7 @@ export default async function SglLayout({ children }: { children: React.ReactNod
   );
   return (
     <div className={`sgl ${fonts}`}>
-      <Chrome config={config}>
+      <Chrome config={{ brand: config.brand, tel: config.tel, kakaoUrl: config.kakaoUrl }}>
         <main>{children}</main>
         <footer className="sgl-footer">
           <div className="sgl-footer__top">

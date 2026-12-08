@@ -105,7 +105,7 @@ function FlightProvider({ children }: { children: ReactNode }) {
 }
 
 /* ---------- 내비게이션 ---------- */
-function Nav({ config }: { config: SglConfig }) {
+function Nav({ config }: { config: ChromeConfig }) {
   const path = usePathname();
   const onHero = path === "/";
   const [scrolled, setScrolled] = useState(false);
@@ -162,7 +162,13 @@ function Nav({ config }: { config: SglConfig }) {
   );
 }
 
-export default function Chrome({ config, children }: { config: SglConfig; children: ReactNode }) {
+/**
+ * 화면 틀(머리줄 · 메뉴)이 쓰는 설정. 클라이언트 컴포넌트의 props 는 페이지 데이터로 그대로 내려가므로
+ * 설정 전체(입금 계좌 · 안내문 · 예약금 규칙)를 넘기지 않고 쓰는 칸만 받는다.
+ */
+export type ChromeConfig = Pick<SglConfig, "brand" | "tel" | "kakaoUrl">;
+
+export default function Chrome({ config, children }: { config: ChromeConfig; children: ReactNode }) {
   return (
     <FlightProvider>
       <Nav config={config} />
