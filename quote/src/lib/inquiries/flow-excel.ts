@@ -7,7 +7,7 @@ import type { FlowDocData } from "./flow-docs";
  * - 견적서: 여행정보 → 요금안내(선택안별 총합계 · 합계는 엑셀 수식) → 상품정보(호텔 · 이용 골프장 · 포함 · 불포함) → 상세일정 → 참고사항 → 결제 안내 → 안내(일정 변경 조건 · 항공 요금 · 취소). 유효기간 칸은 없다.
  * - 확정서: 예약정보 → 판매요금(합계는 엑셀 수식) → 항공정보 → 숙박정보 → 골프장정보 → 예약일행 → 비고(포함 · 불포함)
  * - 일정표: 날짜 | 일정 | 비고(식사) + 호텔정보 · 입국심사등록 · 현지안내문의처 · 유의사항
- * - 수배서(예약서 Booking Form): 기간 · 대리점 · 인원 · 담당 · 항공 · 보험 · 호텔 · 식사 · 상품명 · 상품가 … + Name list. 여권번호 · 여권만료일 · 생년월일 칸은 빈칸으로 나간다(여권 정보는 잠가서 따로 저장하고 문서 · 엑셀에 싣지 않는다 — 현지 수배처로 나가는 파일에 싣는 일은 사용자 확인 뒤에). 입금이 확인되지 않은 건은 제목에 ‘결제 확인 전’이 붙는다.
+ * - 수배서(예약서 Booking Form): 기간 · 대리점 · 인원 · 담당 · 항공 · 보험 · 호텔 · 식사 · 상품명 · 상품가 … + Name list. Name list 에 일행의 여권번호 · 여권만료일이 실린다(2026-12-08 사용자 결정 — `d.passports`, 라우트가 로그인한 세션에만 채운다). 생년월일 칸은 빈칸이다(저장하지 않는다). 입금이 확인되지 않은 건은 제목에 ‘결제 확인 전’이 붙는다.
  * 고객 문서(견적서 · 확정서 · 일정표)는 남색, 내부 문서(수배서)는 주황색 머리로 구분한다.
  */
 type Cell = [value: ExcelJS.CellValue, span: number, opt?: Opt];
@@ -245,9 +245,12 @@ function bookingSheet(wb: ExcelJS.Workbook, d: FlowDocData) {
   r = line(ws, r + 1, [["<Name list>", 9, { bold: true, align: "left", fill: t.soft }]]);
   const H: Opt = { bold: true, fill: t.soft };
   r = line(ws, r, [["한글이름", 1, H], ["성(Surname)", 1, H], ["이름(Given name)", 1, H], ["성별", 1, H], ["생년월일/주민번호", 1, H], ["여권번호", 1, H], ["여권만료일", 1, H], ["대표자 연락처", 1, H], ["이메일", 1, H]]);
-  const people = f.travelers.length ? f.travelers : [{ nameKo: f.bookerName, surname: "", given: "", gender: "" as const, phone: f.bookerPhone }];
-  people.forEach((p, i) => { r = line(ws, r, [[p.nameKo, 1], [p.surname, 1], [p.given, 1], [p.gender === "M" ? "남" : p.gender === "F" ? "여" : "", 1], ["", 1], ["", 1], ["", 1], [p.phone || (i === 0 ? f.bookerPhone : ""), 1], ["", 1]]); });
-  put(ws, r + 1, 1, 9, "여권번호 · 여권만료일은 이 파일에 싣지 않습니다(문의 진행 화면 수배서 탭의 ‘여권 정보’에서 확인). 생년월일은 시스템에 저장하지 않습니다. 필요한 경우 이 파일에 직접 적어 현지에 보내세요.", { align: "left", size: 9, color: "FF6B7280", border: false });
+  const people = f.travelers.length ? f.travelers : [{ id: "", nameKo: f.bookerName, surname: "", given: "", gender: "" as const, phone: f.bookerPhone }];
+  const pp = d.passports?.items ?? {};
+  people.forEach((p, i) => { const x = pp[p.id]; r = line(ws, r, [[p.nameKo, 1], [p.surname, 1], [p.given, 1], [p.gender === "M" ? "남" : p.gender === "F" ? "여" : "", 1], ["", 1], [x?.no ?? "", 1], [x?.expiry ?? "", 1], [p.phone || (i === 0 ? f.bookerPhone : ""), 1], ["", 1]]); });
+  put(ws, r + 1, 1, 9, d.passports?.shown
+    ? "여권번호 · 여권만료일은 고유식별정보입니다 — 현지 수배 목적으로만 쓰고 다른 곳에 전달하지 마세요. 생년월일은 시스템에 저장하지 않아 빈칸입니다(필요하면 직접 적어 보내세요)."
+    : "여권번호 칸이 비어 있습니다(저장된 여권번호가 없거나 열 수 없습니다 — 문의 진행 화면 수배서 탭의 ‘여권 정보’에서 확인). 생년월일은 시스템에 저장하지 않습니다. 필요한 경우 이 파일에 직접 적어 현지에 보내세요.", { align: "left", size: 9, color: "FF6B7280", border: false });
 }
 
 export const flowDocFileName = (d: FlowDocData, kind: FlowDocKind) => `${(d.flow.code || d.flow.bookerName || "문의").replace(/[\\/:*?"<>|]/g, " ").trim()} ${FLOW_DOC_LABEL[kind].replace(/\s*\+\s*/g, "·")}.xlsx`;

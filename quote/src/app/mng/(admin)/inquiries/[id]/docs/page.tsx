@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import PageHead from "@/components/PageHead";
 import PrintButton from "@/components/PrintButton";
 import { decodeId } from "@/lib/api";
+import { sessionActor } from "@/lib/auth/access";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { AIRFARE_NOTICE, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, FLOW_DOCS, FLOW_DOC_ICON, FLOW_DOC_LABEL, PAY_KIND_LABEL, PAY_STATUS_LABEL, QUOTE_KIND_LABEL, SCHEDULE_TERMS, checkOutOf, dayShort, dayText, flowDocHref, flowExcelHref, flowHref, isInternalDoc, lineTotal, needsConfirm, periodText, won, type FlowDocKind } from "@/lib/inquiries/flow";
 import { docSubject, flowDocData, type FlowDocData } from "@/lib/inquiries/flow-docs";
+import { arrangePassports } from "@/lib/inquiries/passports";
 import { oneOf } from "@/lib/period";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +25,8 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/mng
 /**
  * 상담/예약 › 문의관리 › 문서: 문의 한 건의 견적서 · 수배서 · 확정서 · 일정표를 인쇄 · PDF 저장용으로 연다.
  * 견적서 · 확정서 · 일정표는 고객 문서, 수배서는 내부 문서(주황색 머리 + ‘내부용’ 표시)다. 현지 현금 수취 기록은 어느 문서에도 없다.
+ * 수배서에만 일행의 여권번호 · 만료일이 실린다(2026-12-08 사용자 결정): 로그인한 세션에만 채우고, 여권번호를 실을 때마다 진행 이력에 남는다.
+ * 그래서 문서로 가는 링크는 미리 읽지 않게 한다(`prefetch={false}`). Next 는 미리 읽기 헤더를 서버 컴포넌트 · proxy 에 보여 주지 않아 서버에서 가려낼 수 없다 — 링크 쪽에서만 막을 수 있다.
  * 견적서는 받은 양식의 순서를 따른다: 여행정보 → 요금안내(선택안별 총합계) → 상품정보 → 상세일정 → 참고사항 → 결제 안내 → 안내(일정 변경 조건 · 항공 요금 · 취소).
  */
 export default async function InquiryDocPage({ params, searchParams }: PageProps<"/mng/inquiries/[id]/docs">) {
@@ -31,6 +35,9 @@ export default async function InquiryDocPage({ params, searchParams }: PageProps
   const d = await flowDocData(decodeId(raw), todayKst());
   if (!d) notFound();
   const id = d.inquiry.id;
+  let passportFail = false;
+  if (kind === "booking") d.passports = await arrangePassports(id, await sessionActor(), "print").catch(() => { passportFail = true; return undefined; });
+  const pp = d.passports;
   const sheets: Exclude<FlowDocKind, "pack">[] = kind === "pack" ? ["confirm", "itinerary"] : [kind];
   const warn = "rounded-xl bg-[var(--admin-warning-soft)] px-3 py-2 text-sm text-[var(--admin-warning)]";
   const note = "rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2 text-sm text-[var(--admin-text-muted)]";
@@ -44,7 +51,7 @@ export default async function InquiryDocPage({ params, searchParams }: PageProps
           title="문의 문서"
           desc={<><Link href={flowHref(id)} className="font-bold text-[var(--admin-primary)]"><i className="ri-arrow-left-line" /> 진행 화면</Link> · {docSubject(d)} · {d.flow.title || "상품명 없음"}. {isInternalDoc(kind) ? "수배서는 현지 수배(컨펌 요청)용 내부 문서입니다. 고객에게 보내지 않습니다." : "고객에게 보내는 문서입니다. 수배 메모 · 담당자 · 결제 메모는 싣지 않습니다."} ‘인쇄 · PDF 저장’을 누르면 아래 문서만 인쇄됩니다.</>}
           actions={<>
-            <nav className="flex flex-wrap gap-1.5" aria-label="문서 종류">{FLOW_DOCS.map((k) => <Link key={k} href={flowDocHref(id, k)} aria-current={k === kind ? "page" : undefined} className={`admin-btn ${k === kind ? "admin-btn--primary" : "admin-btn--light"}`}><i className={FLOW_DOC_ICON[k]} /> {FLOW_DOC_LABEL[k]}</Link>)}</nav>
+            <nav className="flex flex-wrap gap-1.5" aria-label="문서 종류">{FLOW_DOCS.map((k) => <Link key={k} href={flowDocHref(id, k)} prefetch={false} aria-current={k === kind ? "page" : undefined} className={`admin-btn ${k === kind ? "admin-btn--primary" : "admin-btn--light"}`}><i className={FLOW_DOC_ICON[k]} /> {FLOW_DOC_LABEL[k]}</Link>)}</nav>
             <a href={flowExcelHref(id, kind)} download className="admin-btn admin-btn--light"><i className="ri-file-excel-2-line" /> 엑셀</a>
             <PrintButton />
           </>}
@@ -54,6 +61,11 @@ export default async function InquiryDocPage({ params, searchParams }: PageProps
         {kind === "quote" && quoteKind === "check" && <p className={note}><i className="ri-information-line" /> 확인용 견적서입니다. 고객이 확인한 뒤 진행 화면에서 ‘결제용 견적서(최종)’를 발행해야 결제를 요청할 수 있습니다.{d.alts.length > 1 ? ` 선택안 ${d.alts.length}개의 총합계가 따로 나옵니다.` : ""}</p>}
         {kind === "quote" && !d.cancelLines.length && <p className={note}><i className="ri-information-line" /> 취소 · 환불 안내는 설정 › 취소/환불 설정에 취소 수수료 표를 넣으면 견적서에 함께 나옵니다. <Link href="/mng/cms/settings/cancellation" className="font-bold underline">취소/환불 설정 열기</Link></p>}
         {kind === "booking" && !d.paidOk && <p className={warn}><i className="ri-error-warning-line" /> 아직 입금이 확인되지 않은 건입니다. 수배는 결제(선금 또는 전액)가 확인된 뒤에 시작합니다 — 이 수배서에는 ‘결제 확인 전’ 표시가 함께 인쇄됩니다.</p>}
+        {kind === "booking" && passportFail && <p className={warn}><i className="ri-error-warning-line" /> 여권 정보를 읽지 못해 여권번호 · 여권만료일 칸이 비어 있습니다. 새로 고쳐 다시 열어 주세요.</p>}
+        {kind === "booking" && pp && !pp.ready && <p className={note}><i className="ri-lock-line" /> 여권 정보 저장이 아직 열려 있지 않아(환경 변수 PASSPORT_KEY) 여권번호 · 여권만료일 칸이 비어 있습니다.</p>}
+        {kind === "booking" && pp && pp.shown > 0 && <p className={warn}><i className="ri-lock-2-line" /> 이 수배서에는 일행 {pp.shown}명의 <b>여권번호</b>가 실려 있습니다(고유식별정보). 이 화면을 열거나 엑셀로 받을 때마다 진행 이력에 남습니다. 현지 수배처에 보내는 용도로만 쓰고 다른 곳에 전달하지 마세요.</p>}
+        {kind === "booking" && pp && pp.failed > 0 && <p className={warn}><i className="ri-error-warning-line" /> {pp.failed}명의 여권번호는 저장할 때와 열쇠(PASSPORT_KEY)가 달라 풀지 못해 빈칸으로 나갑니다.</p>}
+        {kind === "booking" && pp && pp.ready && !pp.shown && !pp.failed && <p className={note}><i className="ri-information-line" /> 저장된 여권번호가 없어 여권번호 칸이 비어 있습니다. 진행 화면 수배서 탭의 ‘여권 정보’에서 넣으면 이 문서에 실립니다.</p>}
         {kind === "quote" && d.quoteStale && <p className={warn}><i className="ri-error-warning-line" /> 견적서를 발행한 뒤 총액이 바뀌었습니다({won(d.flow.quote.total ?? 0)} → {won(d.total)}). 진행 화면에서 다시 발행하세요.</p>}
         {!isInternalDoc(kind) && kind !== "itinerary" && !d.bank && <p className={note}><i className="ri-information-line" /> 입금 계좌는 설정 › 결제 설정에서 ‘예약 문서에 계좌 표시’를 켜야 문서에 나옵니다. <Link href="/mng/cms/settings/payment" className="font-bold underline">결제 설정 열기</Link></p>}
       </div>
@@ -316,6 +328,7 @@ function ItineraryDoc({ d }: { d: FlowDocData }) {
 function BookingDoc({ d }: { d: FlowDocData }) {
   const f = d.flow;
   const people = f.travelers.length ? f.travelers : [{ id: "booker", nameKo: f.bookerName, surname: "", given: "", gender: "" as const, phone: f.bookerPhone }];
+  const pp = d.passports?.items ?? {};
   return (
     <>
       <section className="doc-section">
@@ -337,9 +350,9 @@ function BookingDoc({ d }: { d: FlowDocData }) {
         <h2>Name list</h2>
         <table className="doc-table doc-grid">
           <thead><tr><th>한글이름</th><th>성(Surname)</th><th>이름(Given name)</th><th>성별</th><th>생년월일</th><th>여권번호</th><th>여권만료일</th><th>대표자 연락처</th></tr></thead>
-          <tbody>{people.map((p, i) => <tr key={p.id}><td>{p.nameKo}</td><td>{p.surname}</td><td>{p.given}</td><td>{p.gender === "M" ? "남" : p.gender === "F" ? "여" : ""}</td><td></td><td></td><td></td><td>{p.phone || (i === 0 ? f.bookerPhone : "")}</td></tr>)}</tbody>
+          <tbody>{people.map((p, i) => <tr key={p.id}><td>{p.nameKo}</td><td>{p.surname}</td><td>{p.given}</td><td>{p.gender === "M" ? "남" : p.gender === "F" ? "여" : ""}</td><td></td><td>{pp[p.id]?.no}</td><td>{pp[p.id]?.expiry}</td><td>{p.phone || (i === 0 ? f.bookerPhone : "")}</td></tr>)}</tbody>
         </table>
-        <p className="doc-small">여권번호 · 여권만료일은 이 문서에 싣지 않습니다(문의 진행 화면 수배서 탭의 ‘여권 정보’에서 확인). 생년월일은 시스템에 저장하지 않습니다. 필요한 경우 엑셀로 받아 직접 적어 보내세요.</p>
+        <p className="doc-small doc-noprint">여권번호 · 여권만료일은 진행 화면 수배서 탭의 ‘여권 정보’에 넣은 값이 실립니다. 생년월일은 시스템에 저장하지 않습니다 — 필요한 경우 엑셀로 받아 직접 적어 보내세요.</p>
       </section>
     </>
   );

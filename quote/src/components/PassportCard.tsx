@@ -7,8 +7,9 @@ import { type PassportState, PASSPORT_NO, PASSPORT_NO_MESSAGE, cleanPassportNo, 
  * 문의 진행 › 수배서 탭의 여권 정보 카드(내부용). 저장된 일행마다 여권번호 · 만료일 · 여권 사본을 넣고 본다.
  * 화면이 받는 것은 등록 여부 · 만료일 · 사본 여부뿐이고, 번호와 사본은 ‘보기’를 눌렀을 때만 서버에서 받는다(그때마다 이력에 남는다).
  * 넣고 보고 지우는 일은 모두 서버(`/api/inquiries/[id]/passports`)가 검사한다 — 이 화면은 미리 알리고 잠그기만 한다.
+ * 고유식별정보 처리 동의를 받은 날짜를 적은 뒤에만 넣을 수 있다(2026-12-08 사용자 결정 — 서버가 막고, 여기서는 버튼을 잠근다).
  */
-interface Props { inquiryId: string; travelers: FlowTraveler[]; unsaved: boolean; baseDate: string; initial: PassportState; onLogs: (logs: FlowLog[]) => void }
+interface Props { inquiryId: string; travelers: FlowTraveler[]; unsaved: boolean; baseDate: string; today: string; initial: PassportState; onLogs: (logs: FlowLog[]) => void }
 const xs = "admin-btn admin-btn--light admin-btn--xs";
 const MAX_BYTES = 4 * 1024 * 1024, MAX_SIDE = 2200;
 const day = (iso: string) => (iso ? iso.slice(0, 10) : "");
@@ -28,8 +29,9 @@ async function shrink(file: File): Promise<Blob> {
   } catch { return file; }
 }
 
-export default function PassportCard({ inquiryId, travelers, unsaved, baseDate, initial, onLogs }: Props) {
+export default function PassportCard({ inquiryId, travelers, unsaved, baseDate, today, initial, onLogs }: Props) {
   const [state, setState] = useState(initial);
+  const [consentDate, setConsentDate] = useState(initial.consent?.date ?? "");
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState({ no: "", expiry: "" });
   const [shown, setShown] = useState<{ id: string; no: string } | null>(null);
@@ -39,8 +41,11 @@ export default function PassportCard({ inquiryId, travelers, unsaved, baseDate, 
   const fileFor = useRef("");
   const api = `/api/inquiries/${encodeURIComponent(inquiryId)}/passports`;
   const total = travelers.filter((t) => state.items[t.id]).length;
+  /** 넣을 수 있는가: 금고가 열려 있고 동의 받은 날짜를 적었을 때 */
+  const canPut = state.ready && !!state.consent;
+  const putLock = !state.ready ? "여권 정보 저장이 아직 열려 있지 않습니다" : !state.consent ? "동의 받은 날짜를 먼저 적어 주세요" : undefined;
 
-  function take(j: PassportState & { logs?: FlowLog[] }) { setState({ ready: j.ready, items: j.items }); if (j.logs) onLogs(j.logs); }
+  function take(j: PassportState & { logs?: FlowLog[] }) { setState({ ready: j.ready, items: j.items, consent: j.consent ?? null }); if (j.logs) onLogs(j.logs); }
   async function call(res: Promise<Response>, done?: string) {
     setBusy(true); setMsg(null);
     const r = await res.catch(() => null);
@@ -52,6 +57,11 @@ export default function PassportCard({ inquiryId, travelers, unsaved, baseDate, 
   }
   const post = (body: Record<string, unknown>, done?: string) => call(fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), done);
 
+  async function saveConsent() {
+    if (consentDate && consentDate > today) { setMsg({ ok: false, text: "동의 받은 날짜는 오늘보다 뒤일 수 없습니다" }); return; }
+    const j = await post({ action: "consent", date: consentDate }, consentDate ? "동의 받은 날짜를 적었습니다." : "동의 받은 날짜를 지웠습니다.");
+    if (!j) setConsentDate(state.consent?.date ?? "");
+  }
   function edit(t: FlowTraveler) {
     setShown(null); setMsg(null);
     if (open === t.id) { setOpen(null); return; }
@@ -80,11 +90,19 @@ export default function PassportCard({ inquiryId, travelers, unsaved, baseDate, 
     <section className="admin-card !border-[var(--admin-warning)]">
       <div className="admin-card__head flex-wrap gap-2">
         <h2 className="flex items-center gap-2">여권 정보<span className="admin-chip admin-chip--warning"><i className="ri-lock-2-line" /> 내부용</span></h2>
-        <span className="admin-card__desc">일행의 여권번호 · 만료일 · 여권 사본. 잠가서 따로 저장하고, 번호 · 사본을 볼 때마다 이력에 남습니다. 문서 · 엑셀에는 싣지 않습니다.</span>
+        <span className="admin-card__desc">일행의 여권번호 · 만료일 · 여권 사본. 잠가서 따로 저장하고, 번호 · 사본을 볼 때마다 이력에 남습니다. 여권번호 · 만료일은 <b>수배서(인쇄 · 엑셀)에만</b> 실리고 견적서 · 확정서 · 일정표에는 싣지 않습니다.</span>
         <span className="ml-auto text-sm text-[var(--admin-text-muted)]">등록 {total} / 일행 {travelers.length}명</span>
       </div>
       <div className="admin-card__body space-y-3">
         {!state.ready && <p className="rounded-xl bg-[var(--admin-warning-soft)] px-3 py-2 text-sm text-[var(--admin-warning)]"><i className="ri-lock-line" /> 여권 정보 저장이 아직 열려 있지 않습니다. 서버 환경 변수 <b>PASSPORT_KEY</b>(32자 이상)를 넣어야 넣고 볼 수 있습니다. 그 전에는 지우는 일만 됩니다.</p>}
+        <div className="rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block text-sm"><span className="admin-label mb-1 block">고유식별정보 처리 동의 받은 날짜</span><input type="date" value={consentDate} max={today} onChange={(e) => setConsentDate(e.target.value)} aria-label="고유식별정보 처리 동의 받은 날짜" /></label>
+            <button type="button" className="admin-btn admin-btn--primary admin-btn--xs" disabled={busy || consentDate === (state.consent?.date ?? "")} onClick={saveConsent}><i className="ri-save-line" /> 날짜 저장</button>
+            {state.consent ? <span className="admin-chip admin-chip--success">동의일 {state.consent.date} · {state.consent.by}</span> : <span className="admin-chip admin-chip--warning">아직 적지 않음</span>}
+          </div>
+          <p className="mt-1.5 text-xs text-[var(--admin-text-soft)]">일행 모두에게 여권번호 수집 · 이용과 <b>현지 수배처 제공(수배서에 실립니다)</b>에 대한 동의를 받은 날짜를 적습니다. <b>적은 뒤에만</b> 여권 정보를 넣을 수 있습니다. 동의서 자체는 시스템에 저장하지 않으니 따로 보관하세요.</p>
+        </div>
         {unsaved && <p className="text-sm text-[var(--admin-text-muted)]"><i className="ri-information-line" /> 저장하지 않은 일행 수정이 있습니다. 새로 더한 일행은 <b>저장한 뒤</b>에 여기 나타나고, 일행 줄을 지우고 저장하면 <b>그 사람의 여권 정보도 함께 지워집니다</b>.</p>}
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
         <div className="overflow-auto">
@@ -104,12 +122,12 @@ export default function PassportCard({ inquiryId, travelers, unsaved, baseDate, 
                     <td className="whitespace-nowrap tabular-nums">{p?.expiry || <span className="text-[var(--admin-text-muted)]">-</span>}{note && <span className={`admin-chip ml-2 ${note.tone === "danger" ? "admin-chip--danger" : "admin-chip--warning"}`} title={note.text}>{note.tone === "danger" ? "만료" : "확인 필요"}</span>}</td>
                     <td className="whitespace-nowrap">
                       {p?.hasImage ? <a className={xs} href={`${api}/image?traveler=${encodeURIComponent(t.id)}`} target="_blank" rel="noopener noreferrer"><i className="ri-image-line" /> 사본 보기</a> : <span className="text-[var(--admin-text-muted)]">-</span>}
-                      <button type="button" className={`${xs} ml-1`} disabled={busy || !state.ready} onClick={() => pick(t)}>{p?.hasImage ? "바꾸기" : "올리기"}</button>
+                      <button type="button" className={`${xs} ml-1`} disabled={busy || !canPut} title={putLock} onClick={() => pick(t)}>{p?.hasImage ? "바꾸기" : "올리기"}</button>
                       {p?.hasImage && <button type="button" className={`${xs} ml-1`} disabled={busy} onClick={() => call(fetch(`${api}/image?traveler=${encodeURIComponent(t.id)}`, { method: "DELETE" }), "여권 사본을 지웠습니다.")}>사본 지우기</button>}
                     </td>
                     <td className="whitespace-nowrap text-xs text-[var(--admin-text-muted)]">{p ? `${day(p.at)} ${p.by}` : ""}</td>
                     <td className="whitespace-nowrap text-right">
-                      <button type="button" className={xs} disabled={busy || !state.ready} onClick={() => edit(t)}>{open === t.id ? "닫기" : p ? "고치기" : "넣기"}</button>
+                      <button type="button" className={xs} disabled={busy || !canPut} title={putLock} onClick={() => edit(t)}>{open === t.id ? "닫기" : p ? "고치기" : "넣기"}</button>
                       {p && <button type="button" className={`${xs} ml-1`} disabled={busy} onClick={() => { setShown(null); void post({ action: "remove", travelerId: t.id }, "이 일행의 여권 정보를 지웠습니다."); }}>지우기</button>}
                     </td>
                   </tr>,

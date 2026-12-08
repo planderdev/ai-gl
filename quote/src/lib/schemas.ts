@@ -385,6 +385,8 @@ export const passportActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reveal"), travelerId: rowKey }),
   z.object({ action: z.literal("remove"), travelerId: rowKey }),
   z.object({ action: z.literal("clear") }),
+  // 고유식별정보 처리 동의를 받은 날짜(빈 값 = 지움). 날짜 검사는 서비스에서 한다
+  z.object({ action: z.literal("consent"), date: z.string().max(10).default("") }),
 ]);
 export const flowActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("issue-quote"), kind: z.enum(["check", "pay"]) }),

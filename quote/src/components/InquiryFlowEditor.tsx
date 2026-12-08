@@ -35,7 +35,7 @@ const Card = ({ title, desc, tone, actions, children }: { title: string; desc?: 
   </section>
 );
 const DocLinks = ({ id, kinds }: { id: string; kinds: FlowDocKind[] }) => (
-  <>{kinds.map((k) => <span key={k} className="inline-flex"><Link href={flowDocHref(id, k)} className="admin-btn admin-btn--light admin-btn--xs !rounded-r-none"><i className={FLOW_DOC_ICON[k]} /> {FLOW_DOC_LABEL[k]} 인쇄 · PDF</Link><a href={flowExcelHref(id, k)} download className="admin-btn admin-btn--light admin-btn--xs !rounded-l-none !border-l-0" title={`${FLOW_DOC_LABEL[k]} 엑셀 내려받기`}><i className="ri-file-excel-2-line" /> 엑셀</a></span>)}</>
+  <>{kinds.map((k) => <span key={k} className="inline-flex"><Link href={flowDocHref(id, k)} prefetch={false} className="admin-btn admin-btn--light admin-btn--xs !rounded-r-none"><i className={FLOW_DOC_ICON[k]} /> {FLOW_DOC_LABEL[k]} 인쇄 · PDF</Link><a href={flowExcelHref(id, k)} download className="admin-btn admin-btn--light admin-btn--xs !rounded-l-none !border-l-0" title={`${FLOW_DOC_LABEL[k]} 엑셀 내려받기`}><i className="ri-file-excel-2-line" /> 엑셀</a></span>)}</>
 );
 const xs = "admin-btn admin-btn--light admin-btn--xs";
 const cell = "w-full !h-8 !px-2 text-[13px]";
@@ -533,7 +533,7 @@ export default function InquiryFlowEditor(props: Props) {
               </table>
             </div>
           </Card>
-          <PassportCard inquiryId={id} travelers={saved ? flow.travelers : []} unsaved={d.travelers.map((t) => t.id).join() !== (saved ? flow.travelers : []).map((t) => t.id).join()} baseDate={flow.returnDate || flow.departDate || today} initial={props.passports} onLogs={(logs) => setFlow((f) => ({ ...f, logs }))} />
+          <PassportCard inquiryId={id} travelers={saved ? flow.travelers : []} unsaved={d.travelers.map((t) => t.id).join() !== (saved ? flow.travelers : []).map((t) => t.id).join()} baseDate={flow.returnDate || flow.departDate || today} today={today} initial={props.passports} onLogs={(logs) => setFlow((f) => ({ ...f, logs }))} />
         </>
       )}
 
