@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { GolfCourse, Hotel, Settings, VehicleRule, WeekdayRates } from "@/types";
 import { WEEKDAYS } from "@/lib/format";
-import { CODE_MAX_LEN, cleanCode } from "@/lib/products/codes";
+import { ITEM_LEN, cleanCode } from "@/lib/products/codes";
 
 const emptyRates = (v = 0): WeekdayRates => ({ 0: v, 1: v, 2: v, 3: v, 4: v, 5: v, 6: v });
 
@@ -32,9 +32,9 @@ function RatesRow({ rates, onChange, unit }: { rates: WeekdayRates; onChange: (r
 const toLines = (r?: Record<string, number>) => Object.entries(r ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([d, v]) => `${d} ${v}`).join("\n");
 const fromLines = (text: string) => Object.fromEntries(text.split("\n").map((l) => l.trim().match(/^(\d{4}-\d{2}-\d{2})[\s=:,]+([\d,]+)/)).filter((m): m is RegExpMatchArray => !!m).map((m) => [m[1], Number(m[2].replace(/,/g, ""))]));
 
-/** 상품 코드에 들어가는 코드 칸(영문 대문자 · 숫자 2~4자). 형식은 서버가 다시 본다 */
+/** 상품 코드에 들어가는 코드 칸(영문 대문자 · 숫자 2자). 형식은 서버가 다시 본다. 예전 규칙으로 저장된 더 긴 값은 그대로 보여 주고 고칠 때부터 길이를 맞춘다 */
 const CodeBox = ({ value, onChange, title }: { value: string; onChange: (v: string) => void; title: string }) => (
-  <input value={value} onChange={(e) => onChange(cleanCode(e.target.value).slice(0, CODE_MAX_LEN))} placeholder="코드" title={title} aria-label={title} maxLength={CODE_MAX_LEN} spellCheck={false} className="w-full text-center font-mono font-bold uppercase" />
+  <input value={value} onChange={(e) => onChange(cleanCode(e.target.value).slice(0, ITEM_LEN))} placeholder="코드" title={title} aria-label={title} spellCheck={false} className="w-full text-center font-mono font-bold uppercase" />
 );
 /** 지역은 적지 않고 고른다(국가 → 지역을 먼저 등록한 뒤 호텔 · 골프장 · 차량을 등록 — 2026-12-08 회의). 이미 저장된 값이 목록에 없으면 그 값도 함께 보여 준다 */
 const RegionSelect = ({ value, onChange, regions }: { value: string; onChange: (v: string) => void; regions: string[] }) => (
@@ -57,7 +57,7 @@ function WeekdayMasterEditor<T extends { id: string; name: string; region: strin
       {items.map((it) => { const d = drafts[it.id] ?? it; return (
         <div key={it.id} className="grid gap-2 rounded border border-neutral-100 p-2 md:grid-cols-[180px_64px_110px_1fr_auto]">
           <input value={d.name} onChange={(e) => setDrafts({ ...drafts, [it.id]: { ...d, name: e.target.value } })} />
-          <div><CodeBox value={d.code ?? ""} title={`${d.name} 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2~4자)`} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, code: v } })} /></div>
+          <div><CodeBox value={d.code ?? ""} title={`${d.name} 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자)`} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, code: v } })} /></div>
           <div><RegionSelect value={d.region} regions={regions} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, region: v } })} /></div>
           <div>
             <RatesRow rates={rates(d)} unit={unit} onChange={(r) => setDrafts({ ...drafts, [it.id]: { ...d, [ratesKey]: r } })} />
@@ -83,7 +83,7 @@ function WeekdayMasterEditor<T extends { id: string; name: string; region: strin
         </div>); })}
       <div className="grid gap-2 rounded border border-dashed border-neutral-300 p-2 md:grid-cols-[180px_64px_110px_1fr_auto]">
         <input placeholder="새 항목 이름" value={neu.name} onChange={(e) => setNeu({ ...neu, name: e.target.value })} />
-        <div><CodeBox value={neu.code} title="새 항목의 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2~4자, 나중에 적어도 됩니다)" onChange={(v) => setNeu({ ...neu, code: v })} /></div>
+        <div><CodeBox value={neu.code} title="새 항목의 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자, 나중에 적어도 됩니다)" onChange={(v) => setNeu({ ...neu, code: v })} /></div>
         <div><RegionSelect value={neu.region} regions={regions} onChange={(v) => setNeu({ ...neu, region: v })} /></div>
         <RatesRow rates={neu.rates} unit={unit} onChange={(r) => setNeu({ ...neu, rates: r })} />
         <button className="btn" disabled={!neu.name || !neu.region} title={!neu.region ? "지역을 먼저 고르세요" : undefined} onClick={() => run(() => post(api, { name: neu.name, region: neu.region, ...(neu.code ? { code: neu.code } : {}), [ratesKey]: neu.rates })).then(() => setNeu({ ...neu, name: "", code: "" }))}>추가</button>
@@ -115,7 +115,7 @@ export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; re
                   <div className="space-y-2 rounded bg-neutral-50 p-2">
                     <div className="grid gap-2 md:grid-cols-[1.4fr_64px_1fr_1fr_0.6fr_1fr_1.2fr]">
                       <input value={c.name} placeholder="골프장명" onChange={(e) => upd(key, { name: e.target.value })} />
-                      <div><CodeBox value={c.code ?? ""} title="골프장 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2~4자)" onChange={(v) => upd(key, { code: v })} /></div>
+                      <div><CodeBox value={c.code ?? ""} title="골프장 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자)" onChange={(v) => upd(key, { code: v })} /></div>
                       <div><RegionSelect value={c.region} regions={regions} onChange={(v) => upd(key, { region: v })} /></div>
                       <input value={c.tel ?? ""} placeholder="TEL" onChange={(e) => upd(key, { tel: e.target.value })} />
                       <input type="number" value={c.holes} onChange={(e) => upd(key, { holes: Number(e.target.value) })} />

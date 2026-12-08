@@ -58,7 +58,7 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
   const regionCourses = (id: string) => courses.filter((c) => c.region === f.region || c.id === id);
   const land = f.saleType === "land";
   // 지금 고른 구성으로 만든 상품 코드(저장하면 이 코드가 붙는다). 계산은 서버 · 목록과 같은 함수
-  const code = productCode({ region: f.region, airline: f.airline, saleType: f.saleType as "air" | "land", hotelId: stays[0]?.hotelId ?? "", stays: stays.filter((x) => x.hotelId), golfCourseIds: shownRounds.map((r) => r.courseId).filter(Boolean), vehicleRuleId: f.vehicleRuleId }, codeBase);
+  const code = productCode({ region: f.region, airline: f.airline, saleType: f.saleType as "air" | "land", nights, hotelId: stays[0]?.hotelId ?? "", stays: stays.filter((x) => x.hotelId).map((x) => ({ hotelId: x.hotelId, nights: Number(x.nights) || 0 })), golfCourseIds: shownRounds.map((r) => r.courseId).filter(Boolean), vehicleRuleId: f.vehicleRuleId }, codeBase);
   const regionOptions = [...new Set([...regions, f.region].filter(Boolean))];
 
   async function submit(e: React.FormEvent) {
@@ -107,7 +107,7 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-4 py-3 text-sm" aria-live="polite">
         <span className="font-bold text-[var(--admin-text-strong)]"><i className="ri-barcode-line mr-1 text-[var(--admin-primary)]" />상품 코드(자동)</span>
         <ProductCodeChip code={code} />
-        <span className="text-xs text-[var(--admin-text-muted)]">{code.complete ? "지역 · 항공 · 호텔 · 골프장 · 이동을 고르면 저절로 바뀝니다. 손으로 적지 않습니다." : <>코드가 아직 없는 기초데이터: {code.missing.join(" · ")} — <a href={`/mng/products/codes?region=${encodeURIComponent(f.region)}`} target="_blank" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</a>에서 적으면 채워집니다.</>}</span>
+        <span className="text-xs text-[var(--admin-text-muted)]">{code.complete ? "지역 · 항공 · 호텔과 박수 · 골프장 · 이동을 고르면 저절로 바뀝니다. 손으로 적지 않습니다." : <>코드가 아직 없는 기초데이터: {code.missing.join(" · ")} — <a href={`/mng/products/codes?region=${encodeURIComponent(f.region)}`} target="_blank" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</a>에서 적으면 채워집니다.</>}</span>
       </div>
 
       <Section icon="ri-flight-takeoff-line" title="항공 · 일정" hint={land ? "현지착: 항공료는 원가에 넣지 않고 참고용으로만 보여 줍니다" : "인디비 운임은 크롤러, 그룹가는 표에서 날짜별 입력"}>

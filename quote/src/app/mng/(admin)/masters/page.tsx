@@ -24,7 +24,7 @@ export default async function MastersPage({ searchParams }: PageProps<"/mng/mast
           <Link key={r || "all"} href={r ? `/mng/masters?region=${encodeURIComponent(r)}` : "/mng/masters"} className={`rounded-xl border px-3 py-1.5 font-semibold ${r === region ? "border-[var(--admin-primary)] bg-[var(--admin-primary-soft)] text-[var(--admin-primary)]" : "border-[var(--admin-border)] bg-white text-[var(--admin-text-muted)] hover:border-[var(--admin-border-strong)]"}`}>{r || "전체"}</Link>
         ))}
       </nav>
-      <p className="rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2 text-sm text-[var(--admin-text-muted)]"><i className="ri-barcode-line" /> 호텔 · 골프장 · 차량은 <b>지역을 고른 뒤</b> 등록합니다. 고를 지역이 없으면 <Link href="/mng/products/codes" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</Link>에서 국가 → 지역을 먼저 등록하세요. 이름 옆 <b>코드</b> 칸(영문 · 숫자 2~4자)은 상품 코드에 들어갑니다.</p>
+      <p className="rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2 text-sm text-[var(--admin-text-muted)]"><i className="ri-barcode-line" /> 호텔 · 골프장 · 차량은 <b>지역을 고른 뒤</b> 등록합니다. 고를 지역이 없으면 <Link href="/mng/products/codes" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</Link>에서 국가 → 지역을 먼저 등록하세요. 이름 옆 <b>코드</b> 칸(영문 · 숫자 2자)은 상품 코드에 들어갑니다.</p>
       <div id="hotels" key={`h-${region}`}><HotelEditor items={fh} region={region || undefined} regions={regionOptions} /></div>
       <div id="golf" key={`g-${region}`}><GolfEditor items={fg} region={region || undefined} regions={regionOptions} /></div>
       <div id="vehicles" key={`v-${region}`}><VehicleEditor items={fv} region={region || undefined} regions={regionOptions} /></div>

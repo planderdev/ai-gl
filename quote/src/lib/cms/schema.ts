@@ -163,7 +163,7 @@ export const COLLECTIONS: CollectionDef[] = [
     defaults: { sort_order: 1, is_active: 1 }, sortBy: { key: "sort_order", dir: "asc" }, source: "admin/data/taxonomy.json", sourceGroup: g,
     sections: [{ title: "정보", fields: [
       t("name", "이름", g === "regions" ? { help: "단가 · 원가표의 지역 이름과 글자가 같아야 이어집니다. 쓰고 있는 지역의 이름을 바꾸면 그 지역의 상품 코드가 비게 됩니다." } : {}),
-      t("slug", g === "regions" ? "지역 코드(슬러그)" : "슬러그", g === "regions" ? { help: "상품 코드의 첫 자리에 들어갑니다. 공항 코드처럼 영문 · 숫자 2~4자로 적으세요(예: 다카마쓰 TAK). 그보다 긴 값(예: hokkaido)은 코드로 쓰지 않습니다. 다른 지역과 겹치지 않게 적으세요." } : {}),
+      t("slug", g === "regions" ? "지역 코드(슬러그)" : "슬러그", g === "regions" ? { help: "상품 코드의 첫 자리에 들어갑니다. 공항 코드처럼 영문 3자로 적으세요(예: 다카마쓰 TAK). 영문 3자가 아닌 값(예: jeju · hokkaido)은 코드로 쓰지 않습니다. 다른 지역과 겹치지 않게 적으세요." } : {}),
       ...(g === "regions" ? [{ name: "country", label: "국가", type: "select" as const, options: [] as [string, string][], optionsFrom: "taxonomy-countries", help: "국가 관리에 등록한 국가에서 고릅니다." }] : []),
       n("sort_order", "정렬 순서"), sel("is_active", "사용 여부", [["1", "사용"], ["0", "미사용"]])] }],
   })),

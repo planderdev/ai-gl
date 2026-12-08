@@ -3,7 +3,7 @@ import { CODE_MAX } from "@/lib/products/codes";
 
 /**
  * 상품 코드를 자리(지역 · 항공 · 호텔 · 골프장 · 이동)별 칸으로 보여 준다. 칸에 올리면 그 자리가 어느 기초데이터에서 왔는지 나온다.
- * 코드가 아직 없는 자리는 `??` 로, 구성에 없는 자리(설정의 표기로 채움)는 옅게 보인다.
+ * 코드가 아직 없는 자리는 `?` 로, 구성에 없는 자리(설정의 표기로 채움)는 옅게 보인다.
  */
 const TONE = {
   ok: "bg-white text-[var(--admin-text-strong)]",
@@ -19,7 +19,7 @@ export default function ProductCodeChip({ code, compact = false }: { code: Produ
         ))}
       </span>
       {!code.complete && <span className="admin-chip admin-chip--warning" title={`코드가 아직 없는 기초데이터: ${code.missing.join(", ")}`}>미완성</span>}
-      {code.complete && code.over && <span className="admin-chip admin-chip--gray" title={`회의에서 정한 기준 길이(${CODE_MAX}자 안팎)를 넘습니다`}>{code.code.length}자</span>}
+      {code.complete && code.over && <span className="admin-chip admin-chip--gray" title={`기준 길이(${CODE_MAX}자)를 넘습니다 — 호텔을 세 곳 이상 나눠 묵거나 골프장이 세 곳 이상인 구성입니다`}>{code.code.length}자</span>}
     </span>
   );
 }

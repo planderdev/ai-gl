@@ -4,13 +4,13 @@ import { createItem, getSiteSettings, listItems, updateItem, type CmsItem } from
 import { golfCourses, hotels, vehicleRules } from "@/lib/masters/service";
 import { nowIso } from "@/lib/store/collection";
 import { productGroups, products } from "./service";
-import { cleanCode, codeProblem, codeRule, nearName, productCode, regionCode, sharedCodes, sharedKey, type BoardItem, type BoardProduct, type BoardRegion, type CodeBase, type CodeBoardData, type CodeItem, type CodeRule, type MasterKind, type ProductCode } from "./codes";
+import { cleanCode, cleanRegionCode, codeProblem, codeRule, nearName, productCode, regionCode, regionProblem, sharedCodes, sharedKey, validCode, type BoardItem, type BoardProduct, type BoardRegion, type CodeBase, type CodeBoardData, type CodeItem, type CodeRule, type MasterKind, type ProductCode } from "./codes";
 
 /**
  * 상품 코드의 기초데이터를 읽고 고치는 서버 모듈(저장소를 읽으므로 클라이언트 컴포넌트에서 가져오지 않는다 — 계산은 `codes.ts`).
  * 등록 순서는 국가 → 지역 → 호텔 → 골프장 → 이동(차량)이다(2026-12-08 회의 결정).
- * - 국가 · 지역은 CMS 의 국가 관리 · 지역 관리(`taxonomy-countries` · `taxonomy-regions`)를 그대로 쓴다. 지역의 슬러그가 지역 코드다.
- * - 호텔 · 골프장 · 차량 규칙은 단가 기록(`hotels` · `golf-courses` · `vehicle-rules`)의 `code` 칸에 둔다.
+ * - 국가 · 지역은 CMS 의 국가 관리 · 지역 관리(`taxonomy-countries` · `taxonomy-regions`)를 그대로 쓴다. 지역의 슬러그가 지역 코드다(영문 3자).
+ * - 호텔 · 골프장 · 차량 규칙은 단가 기록(`hotels` · `golf-courses` · `vehicle-rules`)의 `code` 칸에 둔다(영문 · 숫자 2자).
  * 원가표의 지역은 글자 값이라 지역 관리의 **이름**으로 잇는다 — 등록된 지역의 이름은 `linkRegion`(표기만 다른 미사용 지역을 잇는 일) 말고는 여기서 바꾸지 않는다.
  */
 export class CodeInputError extends Error {}
@@ -52,7 +52,7 @@ export async function codeBoard(): Promise<CodeBoardData> {
   const countryGuess = new Map(groups.map((x) => [x.region, x.country]));
   const board = (items: CodeItem[], ids: (p: Product) => string[]): BoardItem[] => {
     const shared = sharedCodes(items);
-    return items.map((it) => ({ ...it, used: list.filter((p) => ids(p).includes(it.id)).length, lead: list.filter((p) => ids(p)[0] === it.id).length, shared: (it.code ? shared.get(sharedKey(it)) ?? [] : []).filter((n) => n !== it.name) }))
+    return items.map((it) => ({ ...it, used: list.filter((p) => ids(p).includes(it.id)).length, shared: (it.code ? shared.get(sharedKey(it)) ?? [] : []).filter((n) => n !== it.name) }))
       .sort((a, b) => a.region.localeCompare(b.region, "ko") || a.name.localeCompare(b.name, "ko"));
   };
   const bh = board(base.hotels, stayIdsOf), bg = board(base.courses, (p) => p.golfCourseIds.filter(Boolean)), bv = board(base.vehicles, (p) => [p.vehicleRuleId].filter(Boolean));
@@ -60,7 +60,7 @@ export async function codeBoard(): Promise<CodeBoardData> {
   const known = new Set(regions.map((r) => r.name));
   const count = (name: string) => {
     const its = [...bh, ...bg, ...bv].filter((x) => x.region === name);
-    return { hotels: bh.filter((x) => x.region === name).length, courses: bg.filter((x) => x.region === name).length, vehicles: bv.filter((x) => x.region === name).length, products: list.filter((p) => p.region === name).length, items: its.length, coded: its.filter((x) => x.code).length };
+    return { hotels: bh.filter((x) => x.region === name).length, courses: bg.filter((x) => x.region === name).length, vehicles: bv.filter((x) => x.region === name).length, products: list.filter((p) => p.region === name).length, items: its.length, coded: its.filter((x) => validCode(x.code)).length };
   };
   const rows: BoardRegion[] = [
     ...regions.map((r) => ({ id: r.id, name: r.name, country: r.country, slug: r.slug, code: r.code, registered: true, active: r.active, ...count(r.name) })),
@@ -83,7 +83,7 @@ export async function productCodes(list?: Product[]): Promise<Map<string, Produc
 /**
  * 지역을 등록하거나(이름 · 국가 · 코드) 등록된 지역의 국가 · 코드를 고친다.
  * 이름과 코드는 지역끼리 겹칠 수 없다. 등록된 지역의 이름은 바꾸지 않는다(단가 · 원가표가 이름으로 이어져 있다).
- * 코드를 비운 채 저장하면 코드 형식이 아닌 예전 슬러그(예: hokkaido)는 건드리지 않는다.
+ * 코드는 영문 3자다. 코드를 비운 채 저장하면 코드 형식이 아닌 예전 슬러그(예: hokkaido)는 건드리지 않는다.
  */
 export async function saveRegion(input: { id?: string; name?: string; country: string; code: string }): Promise<RegionRow> {
   const c = collectionById(REGIONS);
@@ -97,9 +97,9 @@ export async function saveRegion(input: { id?: string; name?: string; country: s
   const country = s(input.country);
   if (!country) throw new CodeInputError("국가를 골라 주세요(국가 → 지역 순서로 등록합니다)");
   if (!countries.some((x) => x.name === country)) throw new CodeInputError(`‘${country}’는 등록된 국가가 아닙니다. 국가 관리에서 먼저 등록해 주세요.`);
-  const problem = codeProblem(input.code);
+  const problem = regionProblem(input.code);
   if (problem) throw new CodeInputError(problem);
-  const code = cleanCode(input.code);
+  const code = cleanRegionCode(input.code);
   if (!cur && regions.some((r) => r.name === name)) throw new CodeInputError(`‘${name}’ 지역이 이미 있습니다`);
   const clash = code ? regions.find((r) => r.id !== cur?.id && r.code === code) : null;
   if (clash) throw new CodeInputError(`지역 코드 ${code} 는 ‘${clash.name}’ 지역이 쓰고 있습니다${nearName(clash.name, name) ? " — 같은 지역이면 ‘잇기’를 누르세요" : ""}`);

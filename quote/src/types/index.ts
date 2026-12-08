@@ -14,7 +14,7 @@ export interface Hotel {
   dateRates?: Record<string, number>;
   roomBasis?: string; // 예: 트윈룸 1인 기준
   memo?: string;
-  /** 상품 코드의 호텔 자리에 들어가는 코드(영문 대문자·숫자 2~4자, 예: SK). 규칙은 `lib/products/codes.ts` */
+  /** 상품 코드의 호텔 자리에 들어가는 코드(영문 대문자·숫자 2자, 예: SK — 박수가 뒤에 붙어 SK03). 규칙은 `lib/products/codes.ts` */
   code?: string;
   updatedAt: string;
 }
@@ -39,7 +39,7 @@ export interface GolfCourse {
   playStyle: string;
   periods: GolfRatePeriod[];
   notes?: string;
-  /** 상품 코드의 골프장 자리에 들어가는 코드(영문 대문자·숫자 2~4자) */
+  /** 상품 코드의 골프장 자리에 들어가는 코드(영문 대문자·숫자 2자) */
   code?: string;
   updatedAt: string;
 }
@@ -51,7 +51,7 @@ export interface VehicleRule {
   region: string;
   feesByWeekday: WeekdayRates;
   memo?: string;
-  /** 상품 코드의 이동(렌터카) 자리에 들어가는 코드(영문 대문자·숫자 2~4자) */
+  /** 상품 코드의 이동(렌터카) 자리에 들어가는 코드(영문 대문자·숫자 2자) */
   code?: string;
   updatedAt: string;
 }
