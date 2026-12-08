@@ -126,7 +126,7 @@ function ItemRow({ kind, it, showRegion }: { kind: MasterKind; it: BoardItem; sh
   const blocked = busy || code === (it.code ?? "") || !!problem;
   return (
     <tr>
-      <td><span className="font-semibold text-[var(--admin-text-strong)]">{it.name}</span>{it.shared.length > 0 && <span className="ml-2 text-xs text-[var(--admin-warning)]" title="같은 지역에서 같은 코드를 쓰는 항목입니다. 일부러 같은 코드를 쓰는 것이 아니면 바꿔 주세요">같은 코드: {it.shared.join(", ")}</span>}</td>
+      <td><span className="font-semibold text-[var(--admin-text-strong)]">{it.name}</span>{it.shared.length > 0 && <span className="ml-2 text-xs text-[var(--admin-warning)]" title="같은 지역에서 같은 코드를 쓰는 항목입니다. 일부러 같은 코드를 쓰는 것이 아니면 바꿔 주세요">같은 코드: {it.shared.join(", ")}</span>}{it.clash.length > 0 && <span className="ml-2 text-xs text-[var(--admin-warning)]" title="나눠 묵는 호텔 · 여러 곳을 도는 골프장은 코드 앞글자만 상품 코드에 들어갑니다. 같은 지역에서 앞글자가 같으면 그 자리에서 서로 구분되지 않습니다. 저장은 되지만, 구분하려면 한쪽의 앞글자를 바꿔 주세요">앞글자 겹침: {it.clash.join(", ")}</span>}</td>
       {showRegion && <td className="text-[var(--admin-text-muted)]">{it.region}</td>}
       <td><CodeInput value={code} onChange={setCode} label={`${it.name} 코드`} onEnter={() => { if (!blocked) void save(); }} /></td>
       <td className="num" title="이 항목을 쓰는 원가표 수 — 쓰는 원가표마다 이 코드(여러 곳이면 앞글자)가 상품 코드에 들어갑니다">{it.used}{it.used > 0 && !validCode(it.code) ? <span className="admin-chip admin-chip--warning ml-2">코드 필요</span> : null}</td>
@@ -189,8 +189,8 @@ export default function CodeBoard({ data, region }: { data: CodeBoardData; regio
         <span className="mr-1 font-bold text-[var(--admin-text-muted)]"><i className="ri-map-pin-2-fill text-[var(--admin-primary)]" /> 지역을 고른 뒤 호텔 · 골프장 · 이동 코드를 적습니다</span>
         {["", ...regionNames].map((r) => <Link key={r || "all"} href={r ? `/mng/products/codes?region=${encodeURIComponent(r)}#items` : "/mng/products/codes#items"} className={tab(r)}>{r || "전체"}</Link>)}
       </nav>
-      <ItemTable step={3} kind="hotel" items={inRegion(data.hotels)} region={region} hint="호텔마다 영문 · 숫자 2자(예: SK). 상품 코드에는 코드 + 박수로 들어갑니다(3박 → SK03). 나눠 묵는 원가표는 호텔마다 앞글자 + 박수(S2J1)라 같은 지역 호텔의 앞글자가 겹치지 않게 적으세요." />
-      <ItemTable step={4} kind="golf" items={inRegion(data.courses)} region={region} hint="골프장마다 영문 · 숫자 2자(예: SG). 골프장이 여러 곳인 원가표는 골프장마다 앞글자를 이어 붙이므로(SH · EH · MG → SEM) 같은 지역 골프장의 앞글자가 겹치지 않게 적으세요." />
+      <ItemTable step={3} kind="hotel" items={inRegion(data.hotels)} region={region} hint="호텔마다 영문 · 숫자 2자(예: SK). 상품 코드에는 코드 + 박수로 들어갑니다(3박 → SK03). 나눠 묵는 원가표는 호텔마다 앞글자 + 박수(S2J1)라 같은 지역 호텔의 앞글자가 겹치지 않게 적으세요(겹치면 그 줄에 ‘앞글자 겹침’으로 표시됩니다)." />
+      <ItemTable step={4} kind="golf" items={inRegion(data.courses)} region={region} hint="골프장마다 영문 · 숫자 2자(예: SG). 골프장이 여러 곳인 원가표는 골프장마다 앞글자를 이어 붙이므로(SH · EH · MG → SEM) 같은 지역 골프장의 앞글자가 겹치지 않게 적으세요(겹치면 그 줄에 ‘앞글자 겹침’으로 표시됩니다)." />
       <ItemTable step={5} kind="vehicle" items={inRegion(data.vehicles)} region={region} hint="차량 규칙(전용 차량 · 셔틀 · 렌터카)마다 영문 · 숫자 2자(예: MV). 박수만 다른 같은 차량은 같은 코드를 적어도 됩니다." />
 
       <section className="admin-card">

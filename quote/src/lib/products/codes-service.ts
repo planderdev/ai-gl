@@ -4,7 +4,7 @@ import { createItem, getSiteSettings, listItems, updateItem, type CmsItem } from
 import { golfCourses, hotels, vehicleRules } from "@/lib/masters/service";
 import { nowIso } from "@/lib/store/collection";
 import { productGroups, products } from "./service";
-import { cleanCode, cleanRegionCode, codeProblem, codeRule, nearName, productCode, regionCode, regionProblem, sharedCodes, sharedKey, validCode, type BoardItem, type BoardProduct, type BoardRegion, type CodeBase, type CodeBoardData, type CodeItem, type CodeRule, type MasterKind, type ProductCode } from "./codes";
+import { cleanCode, cleanRegionCode, codeProblem, codeRule, initialClashes, nearName, productCode, regionCode, regionProblem, sharedCodes, sharedKey, validCode, type BoardItem, type BoardProduct, type BoardRegion, type CodeBase, type CodeBoardData, type CodeItem, type CodeRule, type MasterKind, type ProductCode } from "./codes";
 
 /**
  * 상품 코드의 기초데이터를 읽고 고치는 서버 모듈(저장소를 읽으므로 클라이언트 컴포넌트에서 가져오지 않는다 — 계산은 `codes.ts`).
@@ -50,12 +50,14 @@ export async function codeBoard(): Promise<CodeBoardData> {
   const base = codeBaseOf(regions, h, g, v, rule);
   const groupById = new Map(groups.map((x) => [x.id, x]));
   const countryGuess = new Map(groups.map((x) => [x.region, x.country]));
-  const board = (items: CodeItem[], ids: (p: Product) => string[]): BoardItem[] => {
+  // initials = 앞글자 겹침을 알릴 종류인가(호텔 · 골프장). 이동은 코드 2자가 통째로 들어가므로 보지 않는다
+  const board = (items: CodeItem[], ids: (p: Product) => string[], initials: boolean): BoardItem[] => {
     const shared = sharedCodes(items);
-    return items.map((it) => ({ ...it, used: list.filter((p) => ids(p).includes(it.id)).length, shared: (it.code ? shared.get(sharedKey(it)) ?? [] : []).filter((n) => n !== it.name) }))
+    const clash = initials ? initialClashes(items) : new Map<string, string[]>();
+    return items.map((it) => ({ ...it, used: list.filter((p) => ids(p).includes(it.id)).length, shared: (it.code ? shared.get(sharedKey(it)) ?? [] : []).filter((n) => n !== it.name), clash: clash.get(it.id) ?? [] }))
       .sort((a, b) => a.region.localeCompare(b.region, "ko") || a.name.localeCompare(b.name, "ko"));
   };
-  const bh = board(base.hotels, stayIdsOf), bg = board(base.courses, (p) => p.golfCourseIds.filter(Boolean)), bv = board(base.vehicles, (p) => [p.vehicleRuleId].filter(Boolean));
+  const bh = board(base.hotels, stayIdsOf, true), bg = board(base.courses, (p) => p.golfCourseIds.filter(Boolean), true), bv = board(base.vehicles, (p) => [p.vehicleRuleId].filter(Boolean), false);
   const inUse = [...new Set([...h, ...g, ...v, ...list].map((x) => x.region.trim()).filter(Boolean))];
   const known = new Set(regions.map((r) => r.name));
   const count = (name: string) => {

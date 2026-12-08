@@ -152,6 +152,20 @@ export function sharedCodes(list: CodeItem[]): Map<string, string[]> {
   return new Map([...by].filter(([, names]) => names.length > 1));
 }
 export const sharedKey = (it: Pick<CodeItem, "region" | "code">) => `${it.region}|${cleanCode(it.code)}`;
+/**
+ * 같은 지역 · 같은 종류에서 코드의 **앞글자**가 같은(코드 자체는 다른) 항목: id → 그 항목들의 이름.
+ * 나눠 묵는 호텔 · 여러 곳을 도는 골프장은 앞글자만 상품 코드에 들어가서, 앞글자가 같으면 그 자리에서 구분되지 않는다.
+ * 저장은 막지 않고 기초데이터 화면의 그 줄에 알린다(2026-12-09 사용자 결정). 코드가 통째로 같은 항목은 `sharedCodes` 가 따로 알린다.
+ */
+export function initialClashes(list: CodeItem[]): Map<string, string[]> {
+  const coded = list.map((it) => ({ it, code: validCode(it.code) })).filter((x) => x.code);
+  const out = new Map<string, string[]>();
+  for (const a of coded) {
+    const names = coded.filter((b) => b.it.id !== a.it.id && b.it.region === a.it.region && b.code[0] === a.code[0] && b.code !== a.code).map((b) => b.it.name);
+    if (names.length) out.set(a.it.id, names);
+  }
+  return out;
+}
 
 /** 기초데이터 · 상품 코드 화면(`/mng/products/codes`)이 받는 값. 만드는 곳은 `codes-service.ts` 의 `codeBoard` — 이름과 코드만 싣고 단가 · 원가는 싣지 않는다 */
 export type MasterKind = "hotel" | "golf" | "vehicle";
@@ -172,8 +186,11 @@ export function nearName(a: string, b: string): boolean {
   const rest = (from: number, skip: number) => short.slice(from).join("") === long.slice(from + skip).join("");
   return short.length === long.length ? short.slice(i + 1).join("") === long.slice(i + 1).join("") : rest(i, 1);
 }
-/** used = 이 항목을 쓰는 원가표 수(쓰는 원가표마다 이 항목의 코드 또는 앞글자가 상품 코드에 들어간다) */
-export interface BoardItem extends CodeItem { used: number; shared: string[] }
+/**
+ * used = 이 항목을 쓰는 원가표 수(쓰는 원가표마다 이 항목의 코드 또는 앞글자가 상품 코드에 들어간다),
+ * shared = 같은 지역에서 코드가 통째로 같은 항목, clash = 코드는 다르지만 앞글자가 같은 항목(호텔 · 골프장만 — 이동은 코드 2자가 통째로 들어가 해당 없다)
+ */
+export interface BoardItem extends CodeItem { used: number; shared: string[]; clash: string[] }
 export interface BoardProduct { id: string; name: string; region: string; group: string; land: boolean; code: ProductCode }
 export interface CodeBoardData { rule: CodeRule; countries: { name: string; active: boolean }[]; regions: BoardRegion[]; hotels: BoardItem[]; courses: BoardItem[]; vehicles: BoardItem[]; products: BoardProduct[] }
 
