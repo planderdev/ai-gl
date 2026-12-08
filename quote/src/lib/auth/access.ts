@@ -64,7 +64,12 @@ export async function requireActor(perm: Permission): Promise<Actor> {
  * 여권 정보처럼 ‘누가 봤는지’를 남겨야 하는 일에 쓴다. 역할은 가리지 않는다(담당자도 통과).
  */
 export async function requireSession(what = "이 일은"): Promise<Actor> {
-  const [user, actor] = await Promise.all([currentUser(), currentActor()]);
-  if (!user || !actor) throw new ForbiddenError(`${what} 로그인한 계정으로만 할 수 있습니다(연동 키로는 열리지 않습니다).`);
+  const actor = await sessionActor();
+  if (!actor) throw new ForbiddenError(`${what} 로그인한 계정으로만 할 수 있습니다(연동 키로는 열리지 않습니다).`);
   return actor;
+}
+/** 로그인한 세션의 요청이면 그 사람, 아니면 null(연동 키 요청 · 비로그인). 던지지 않는다 — 세션에만 더 실어 줄 것이 있을 때 쓴다(수배서의 여권번호) */
+export async function sessionActor(): Promise<Actor | null> {
+  const [user, actor] = await Promise.all([currentUser(), currentActor()]);
+  return user && actor ? actor : null;
 }

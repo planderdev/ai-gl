@@ -1,11 +1,23 @@
 /**
  * 여권 정보의 화면 · 서버 공용 값(순수 — 저장소 · 열쇠를 읽지 않는다).
  * 화면에 내려가는 것은 ‘등록됐는가 · 만료일 · 사본이 있는가 · 누가 언제 넣었는가’뿐이다. 여권번호와 사본은 ‘보기’ 동작으로만 받고 그때마다 이력에 남는다.
+ * 여권번호 · 만료일은 수배서(인쇄 화면 · 엑셀)에도 실린다(2026-12-08 사용자 결정) — 그때도 서버가 로그인한 세션에만 채우고 이력에 남긴다.
  */
 export interface PassportStatus { hasNo: boolean; expiry: string; hasImage: boolean; at: string; by: string }
-/** ready = 금고가 열려 있는가(환경 변수 `PASSPORT_KEY`). 닫혀 있으면 넣지도 보지도 못한다 */
-export interface PassportState { ready: boolean; items: Record<string, PassportStatus> }
-export const EMPTY_PASSPORTS: PassportState = { ready: false, items: {} };
+/**
+ * 고유식별정보(여권번호) 처리 동의를 받은 날짜(2026-12-08 사용자 결정 — 적은 뒤에만 여권 정보를 넣는다).
+ * 문의 한 건에 하나다(일행 모두에게 받은 날). 동의서 자체는 시스템에 저장하지 않는다.
+ */
+export interface PassportConsent { date: string; by: string; at: string }
+/** ready = 금고가 열려 있는가(환경 변수 `PASSPORT_KEY`). 닫혀 있으면 넣지도 보지도 못한다. consent = 동의 받은 날짜(없으면 넣을 수 없다) */
+export interface PassportState { ready: boolean; items: Record<string, PassportStatus>; consent: PassportConsent | null }
+export const EMPTY_PASSPORTS: PassportState = { ready: false, items: {}, consent: null };
+export const CONSENT_NEEDED_MESSAGE = "고유식별정보(여권번호) 처리 동의를 받은 날짜를 먼저 적어 주세요";
+/**
+ * 수배서(인쇄 화면 · 엑셀)에 싣는 여권번호 · 만료일. 서버가 로그인한 세션에만 채운다(`arrangePassports`).
+ * ready = 금고가 열려 있는가, shown = 여권번호가 실린 사람 수(실을 때마다 이력에 남는다), failed = 열쇠가 달라 풀지 못한 사람 수(빈칸으로 나간다).
+ */
+export interface ArrangePassports { ready: boolean; items: Record<string, { no: string; expiry: string }>; shown: number; failed: number }
 
 /** 여권번호: 영문 대문자 · 숫자 5~20자(나라마다 길이가 달라 형식을 더 좁히지 않는다) */
 export const PASSPORT_NO = /^[A-Z0-9]{5,20}$/;
@@ -25,7 +37,7 @@ export function expiryNote(expiry: string, base: string): { tone: "danger" | "wa
   return null;
 }
 /** 보관 현황의 한 줄(문의 한 건) */
-export interface PassportHolding { inquiryId: string; bookerName: string; title: string; departDate: string; returnDate: string; numbers: number; images: number; people: number; oldest: string; latest: string }
+export interface PassportHolding { inquiryId: string; bookerName: string; title: string; departDate: string; returnDate: string; numbers: number; images: number; people: number; oldest: string; latest: string; consentDate: string }
 /** 여행이 끝난 뒤 지난 날수(귀국일 기준). 귀국일이 없거나 아직 끝나지 않았으면 null */
 export function daysAfterTrip(returnDate: string, today: string): number | null {
   if (!isDay(returnDate) || !isDay(today) || returnDate >= today) return null;

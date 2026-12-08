@@ -139,6 +139,20 @@ export async function noteFlow(id: string, actor: Actor | null | undefined, type
   log(f, actor, type, text);
   return flows().upsert(f);
 }
+/**
+ * 고유식별정보(여권번호) 처리 동의를 받은 날짜를 적거나(date) 지운다(빈 값). 저장 본문(`flowBodySchema`)으로 받지 않고 여권 API 의 동작으로만 바꾼다.
+ * `noteFlow` 처럼 `updatedAt` 을 바꾸지 않는다(열어 둔 화면의 저장을 막지 않는다 — 저장은 본문에 없는 칸을 저장된 값에서 이어받는다).
+ * 날짜 검사 · ‘여권 정보가 남아 있으면 지우지 못함’은 `passports.ts` 가 한다. 저장된 진행 기록이 없으면 null.
+ */
+export async function setPassportConsent(id: string, date: string, actor: Actor | null | undefined): Promise<InquiryFlow | null> {
+  const f = await getFlow(id);
+  if (!f) return null;
+  const before = f.passportConsent?.date ?? "";
+  if (before === date) return f;
+  if (date) f.passportConsent = { date, by: who(actor), at: nowIso() }; else delete f.passportConsent;
+  log(f, actor, "passport", date ? (before ? `고유식별정보 처리 동의일 변경 — ${before} → ${date}` : `고유식별정보 처리 동의일 기록 — ${date}`) : `고유식별정보 처리 동의일 지움 — ${before}`);
+  return flows().upsert(f);
+}
 
 /**
  * 견적서 발행(다시 발행하면 판이 오른다). 확인용 → (고객 확인) → 결제용 두 단계로 발행한다. 그때의 총액을 적어 두어, 그 뒤에 금액을 고치면 화면이 ‘다시 발행’을 알린다.

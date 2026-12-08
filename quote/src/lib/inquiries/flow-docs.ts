@@ -4,12 +4,14 @@ import { toConfig } from "@/lib/sgl/catalog";
 import { cancelPolicy } from "@/lib/sgl/config";
 import { confirmIssued, hasPaid, itineraryDays, paySummary, quoteAltTotals, quoteKindOf, quoteSubtotal, quoteTotal, type AltTotal, type ItineraryDay, type PaySummary } from "./flow";
 import { loadFlow } from "./flow-service";
+import type { ArrangePassports } from "./passport-labels";
 import { getInquiry } from "./service";
 
 /**
  * 문의 진행 문서(견적서 · 수배서 · 확정서 · 일정표)의 내용 — 인쇄 화면과 엑셀이 같은 값을 쓴다(읽기만).
  * - 견적서 · 확정서 · 일정표는 **고객에게 나가는 문서**다. 수배 메모 · 수배서 참고사항 · 담당자 배정 · 이력 · 결제 메모 · 결제 링크는 싣지 않는다.
  * - 수배서(= 예약서 = 컨펌 요청서)는 현지 수배용 **내부 문서**다. 판매요금은 1인 상품가만 싣는다.
+ *   수배서에만 일행의 여권번호 · 만료일이 실린다(`passports` — 여기서 읽지 않고, 인쇄 화면 · 엑셀 라우트가 로그인한 세션을 확인한 뒤 `arrangePassports` 로 채운다).
  * - 현지 현금 수취 기록(`localCash`, 예전 `localCare`)은 어느 문서에도 싣지 않는다(여기서 아예 떼어 낸다).
  * - 견적서의 취소 안내는 설정에 **취소 수수료 표를 넣었을 때만** 싣는다(표가 없을 때의 기본 문장은 실제 약관과 다를 수 있어 견적서에 싣지 않는다).
  * - 회사 · 연락처 · 계좌는 설정에서만 가져오고, 계좌는 ‘예약 문서에 계좌 표시’를 켰을 때만 싣는다(예약 문서와 같은 규칙).
@@ -38,6 +40,8 @@ export interface FlowDocData {
   issuer: { brand: string; company: string; ceo: string; bizNo: string; license: string; address: string; tel: string; hours: string };
   bank: { name: string; holder: string; account: string } | null;
   today: string;
+  /** 수배서에만: 일행의 여권번호 · 만료일. 부르는 쪽이 채운다(없으면 여권 칸은 빈칸 — 읽지 못했거나 수배서가 아닌 문서) */
+  passports?: ArrangePassports;
 }
 const on = (v: unknown) => v === true || v === 1 || v === "1" || v === "true";
 

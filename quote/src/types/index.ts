@@ -334,7 +334,7 @@ export interface FlowStay { id: string; hotel: string; roomType: string; checkIn
 export interface FlowRound { id: string; course: string; date: string; teeOff: string; holes: number; memo: string }
 /**
  * 예약 일행. 여권번호 · 만료일 · 여권 사본은 **이 기록에 넣지 않고** 따로 잠가서 저장한다(`inquiries/passport-store.ts` — 2026-12-08 사용자 결정).
- * 생년월일 · 주민등록번호는 저장하지 않는다. 수배서 엑셀 · 인쇄 화면의 여권 칸은 빈칸으로 나간다.
+ * 생년월일 · 주민등록번호는 저장하지 않는다. 수배서(인쇄 화면 · 엑셀)에는 따로 읽은 여권번호 · 만료일이 실린다(`arrangePassports` — 같은 날 사용자 결정).
  */
 export interface FlowTraveler { id: string; nameKo: string; surname: string; given: string; gender: "" | "M" | "F"; type: string; phone: string }
 /**
@@ -402,6 +402,8 @@ export interface InquiryFlow {
   localCash?: FlowLocalCash[];
   /** 예전 양식의 현지 케어비 기록(2026-12-07 하루). 읽을 때 `localCash` 한 줄로 바꿔 읽고 새로 쓰지 않는다 */
   localCare?: { perPerson: number; people: number; collected: number; memo: string; updatedAt?: string; updatedBy?: string };
+  /** 고유식별정보(여권번호) 처리 동의를 받은 날짜. 저장 본문으로 받지 않고 여권 API 의 동작으로만 바꾼다(적은 뒤에만 여권 정보를 넣는다 — 여권 정보 자체는 여기 두지 않는다) */
+  passportConsent?: { date: string; by: string; at: string };
   /** 입금이 처음 확인될 때 자동으로 만든 예약(예약 목록 `cms-bookings`)의 예약번호 */
   bookingId?: string;
   logs: FlowLog[];
