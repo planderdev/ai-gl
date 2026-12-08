@@ -31,6 +31,12 @@ export const OPEN_STATUS = "open";
 export const OPEN_LABEL = "확정 전 (신규 · 상담 완료 · 견적서 송부)";
 /** 단계 표시 글: 상담 완료는 갈래(보류 · 견적 중)를 붙인다 */
 export const phaseText = (q: { phase: InquiryPhase; consult?: InquiryConsult }) => (q.phase === "in_progress" && q.consult ? `${PHASE_LABEL.in_progress} · ${CONSULT_LABEL[q.consult]}` : PHASE_LABEL[q.phase]);
+/** 문의관리의 보기 방식(주소의 `?view=`): 목록 · 칸반(단계별 칸) · 달력. 서버 페이지도 읽으므로 화면 컴포넌트가 아니라 여기에 둔다 */
+export type InquiryViewMode = "list" | "board" | "calendar";
+export const INQUIRY_VIEWS: readonly InquiryViewMode[] = ["list", "board", "calendar"];
+/** 목록 · 칸반의 단계 칸에서 고르는 값: 단계, 상담 완료는 갈래(보류 · 견적 중)까지 */
+export const stageValue = (q: Pick<Inquiry, "status" | "consult">) => (q.status === "in_progress" && q.consult ? `in_progress:${q.consult}` : q.status);
+export const STAGE_OPTIONS: [value: string, label: string][] = STATUSES.flatMap((s): [string, string][] => (s === "in_progress" ? [[s, STATUS_LABEL[s]], ...CONSULTS.map((c): [string, string] => [`${s}:${c}`, `${STATUS_LABEL[s]} · ${CONSULT_LABEL[c]}`])] : [[s, STATUS_LABEL[s]]]));
 /** 접수 경로의 표시 이름. 문의폼 자동 접수분만 목록에 따로 표시한다(나머지는 채널만으로 알 수 있어 적지 않는다) */
 export const SOURCE_LABEL: Partial<Record<Inquiry["source"], string>> = { form: "문의폼", "sgl-form": "문의폼" };
 /** 공개 폼으로 들어온 문의(건별 저장 `cms-inquiries`). 접수일은 접수 시각에서 나오므로 고치지 못한다 */

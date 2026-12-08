@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import type { Inquiry, InquiryChannel, InquiryConsult, InquiryStatus } from "@/types";
 import { flowHref } from "@/lib/inquiries/flow";
-import { CHANNEL_LABEL, CHANNELS, CONSULTS, CONSULT_LABEL, OPEN_LABEL, OPEN_STATUS, PHASES, PHASE_CHIP, PHASE_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUSES, isOpenInquiry, isPublicFormInquiry, mdLabel, phaseText, type InquiryView } from "@/lib/inquiries/parse";
+import { CHANNEL_LABEL, CHANNELS, OPEN_LABEL, OPEN_STATUS, PHASES, PHASE_CHIP, PHASE_LABEL, SOURCE_LABEL, STAGE_OPTIONS, STATUS_LABEL, STATUSES, isOpenInquiry, isPublicFormInquiry, mdLabel, phaseText, stageValue, viewOf, type InquiryView, type InquiryViewMode } from "@/lib/inquiries/parse";
 import { dayOf, isMonth, tripDateOf, tripMonthOf, weekdayOf, type CalendarBasis } from "@/lib/inquiries/calendar";
 import InquiryCalendar, { NO_DAY, Segmented } from "./InquiryCalendar";
+import InquiryKanban from "./InquiryKanban";
 
-/** 문의관리 화면: 요약(채널·목적지·출발 달) + 달력(문의일·출발일 기준) + 조건 + 목록 + 등록/수정/엑셀 가져오기 */
+/** 문의관리 화면: 요약(채널·목적지·출발 달) + 달력(문의일·출발일 기준) + 조건 + 목록 또는 칸반(단계별 칸) + 등록/수정/엑셀 가져오기 */
 type Filters = { q: string; channel: string; status: string; origin: string; dest: string; depart: string; received: string };
 const NONE: Filters = { q: "", channel: "", status: "", origin: "", dest: "", depart: "", received: "" };
 /** 달력에서 고른 날(달은 Filters 의 depart·received 로 넘긴다). NO_DAY 는 날짜 없이 달만 적힌 문의 */
@@ -26,9 +27,6 @@ function match(q: InquiryView, x: Filters, sel: DaySel): boolean {
 }
 /** 출발일이 이른 순(날짜를 모르는 문의는 뒤) */
 const byTrip = (a: InquiryView, b: InquiryView) => (tripDateOf(a) || "9999").localeCompare(tripDateOf(b) || "9999");
-/** 목록의 상태 칸에서 고르는 값: 단계, 상담 완료는 갈래(보류 · 견적 중)까지 */
-const stageValue = (q: Pick<Inquiry, "status" | "consult">) => (q.status === "in_progress" && q.consult ? `in_progress:${q.consult}` : q.status);
-const STAGE_OPTIONS: [string, string][] = STATUSES.flatMap((s): [string, string][] => (s === "in_progress" ? [[s, STATUS_LABEL[s]], ...CONSULTS.map((c): [string, string] => [`${s}:${c}`, `${STATUS_LABEL[s]} · ${CONSULT_LABEL[c]}`])] : [[s, STATUS_LABEL[s]]]));
 const PAGE = 100;
 const monthLabel = (ym: string) => `${ym.slice(2, 4)}년 ${Number(ym.slice(5, 7))}월`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -60,11 +58,11 @@ const toDraft = (q: Inquiry | null, today: string): Draft => ({
   productText: q?.productText ?? "", route: q?.route ?? "", people: q?.people ? String(q.people) : "", status: q?.status ?? "new", confirmText: q?.confirmText ?? "", revisit: !!q?.revisit, memo: q?.memo ?? "", message: q?.message, source: q?.source,
 });
 
-export default function InquiryBoard({ items, today, initialStatus = "" }: { items: InquiryView[]; today: string; initialStatus?: string }) {
+export default function InquiryBoard({ items, today, initialStatus = "", initialView = "list" }: { items: InquiryView[]; today: string; initialStatus?: string; initialView?: InquiryViewMode }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [f, setF] = useState<Filters>({ ...NONE, status: initialStatus });
-  const [view, setView] = useState<"list" | "calendar">("list");
+  const [view, setView] = useState<InquiryViewMode>(initialView);
   const [cal, setCal] = useState<{ basis: CalendarBasis; month: string; day: string }>({ basis: "received", month: today.slice(0, 7), day: "" });
   const [limit, setLimit] = useState(PAGE);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -72,9 +70,10 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
   const [importLog, setImportLog] = useState<{ ok: boolean; lines: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  /** 저장 직후 새로 고침이 끝나기 전까지 화면에 먼저 보여 줄 값 */
+  /** 저장이 끝나고 새로 고쳐지기 전까지 화면에 먼저 보여 줄 값. 단계가 바뀌면 화면에 보이는 단계(phase)도 같은 함수로 다시 정한다 → 칸반의 카드가 바로 그 칸으로 옮겨 간다 */
   const [local, setLocal] = useState<Record<string, Partial<Inquiry>>>({});
-  const rows = useMemo(() => items.map((q) => (local[q.id] ? { ...q, ...local[q.id] } : q)), [items, local]);
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  const rows = useMemo(() => items.map((q) => (local[q.id] ? viewOf({ ...q, ...local[q.id] }, today) : q)), [items, local, today]);
 
   const options = useMemo(() => {
     const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
@@ -87,7 +86,9 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
    * → 요약·목록·건수가 모두 달력에 보이는 달(또는 고른 날)의 문의를 가리킨다.
    */
   const calOn = view === "calendar";
-  const eff = useMemo<Filters>(() => (calOn ? { ...f, [cal.basis]: cal.month } : f), [calOn, f, cal.basis, cal.month]);
+  /** 칸반 보기는 단계가 곧 칸이라 상태 조건을 쓰지 않는다(조건은 남겨 두어 목록으로 돌아오면 그대로다) */
+  const boardOn = view === "board";
+  const eff = useMemo<Filters>(() => (calOn ? { ...f, [cal.basis]: cal.month } : boardOn ? { ...f, status: "" } : f), [calOn, boardOn, f, cal.basis, cal.month]);
   const sel = useMemo<DaySel>(() => (calOn && cal.day ? { basis: cal.basis, day: cal.day } : null), [calOn, cal.basis, cal.day]);
   const shown = useMemo(() => { const xs = rows.filter((q) => match(q, eff, sel)); return calOn && cal.basis === "depart" ? xs.sort(byTrip) : xs; }, [rows, eff, sel, calOn, cal.basis]);
   /** 달력에 넘길 문의: 다른 조건은 그대로, 달력의 달·날만 뺀 것 */
@@ -107,26 +108,38 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
     if (calOn && k === cal.basis) { if (isMonth(v)) setCal((c) => ({ ...c, month: v, day: "" })); return; }
     setF((p) => ({ ...p, [k]: p[k] === v ? "" : v }));
   };
-  const openView = (v: "list" | "calendar") => {
+  const openView = (v: InquiryViewMode) => {
     setView(v); setLimit(PAGE);
     // 목록에서 이미 달을 골라 두었으면 달력도 그 달에서 시작한다
     if (v === "calendar") setCal((c) => ({ ...c, month: isMonth(f[c.basis]) ? f[c.basis] : c.month, day: "" }));
+    // 고른 보기를 주소에 적어 둔다(?view=board) → 진행 화면에 다녀오거나 새로 고쳐도 같은 보기로 열린다
+    const u = new URL(window.location.href);
+    if (v === "list") u.searchParams.delete("view"); else u.searchParams.set("view", v);
+    window.history.replaceState(null, "", `${u.pathname}${u.search}`);
   };
   const moveCal = (next: Partial<typeof cal>) => { setCal((c) => ({ ...c, day: "", ...next })); setLimit(PAGE); };
   const confirmedShown = shown.filter((q) => q.won);
   /** 달력이 대신하고 있는 달 조건은 화면에 보이지 않으므로 "조건 지우기"의 대상으로 세지 않는다 */
-  const filtered = (Object.keys(f) as (keyof Filters)[]).some((k) => f[k] && !(calOn && k === cal.basis));
+  const filtered = (Object.keys(f) as (keyof Filters)[]).some((k) => f[k] && !(calOn && k === cal.basis) && !(boardOn && k === "status"));
   const calNoun = cal.basis === "received" ? "접수" : "출발";
 
   /** 단계 조건이 남아 있으면(409 + reasons) 남은 일을 보여 주고 강제로 넘길지 묻는다. 넘기면 이력에 강제로 남는다 */
   const askForce = (j: { error?: string; reasons?: string[] }) => window.confirm(`${j.error ?? "단계를 넘기기 전에 남은 일이 있습니다."}\n\n${(j.reasons ?? []).map((r) => `· ${r}`).join("\n")}\n\n구두로 확인한 건이면 강제로 넘길 수 있습니다(이력에 남습니다). 강제로 넘길까요?`);
+  /** 바꾼 값을 화면에 먼저 보여 주고 저장한다. 저장하지 못했거나 강제로 넘기지 않기로 하면 보여 준 값을 되돌린다 */
   async function patch(id: string, body: Partial<Inquiry> & { force?: boolean }) {
+    if (saving.has(id)) return;
+    const { force: _f, ...next } = body; void _f;
+    const before = local[id];
+    const undo = () => setLocal((p) => { const n = { ...p }; if (before) n[id] = before; else delete n[id]; return n; });
+    setLocal((p) => ({ ...p, [id]: { ...p[id], ...next } }));
+    setSaving((s) => new Set(s).add(id));
     const send = (b: typeof body) => fetch(`/api/inquiries/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
-    let res = await send(body);
-    if (res.status === 409) { const j = await res.json().catch(() => ({})); if (j.canForce && askForce(j)) res = await send({ ...body, force: true }); else { start(() => router.refresh()); return; } }
-    if (!res.ok) alert("저장하지 못했습니다. 다시 시도해 주세요.");
-    else { const { force: _f, ...shown } = body; void _f; setLocal((p) => ({ ...p, [id]: { ...p[id], ...shown } })); }
-    start(() => router.refresh());
+    try {
+      let res = await send(body);
+      if (res.status === 409) { const j = await res.json().catch(() => ({})); if (j.canForce && askForce(j)) res = await send({ ...body, force: true }); else { undo(); return; } }
+      if (!res.ok) { undo(); alert("저장하지 못했습니다. 다시 시도해 주세요."); }
+    } catch { undo(); alert("저장하지 못했습니다. 연결을 확인하고 다시 시도해 주세요."); }
+    finally { setSaving((s) => { const n = new Set(s); n.delete(id); return n; }); start(() => router.refresh()); }
   }
   const setStage = (q: InquiryView, value: string) => { const [status, consult] = value.split(":") as [InquiryStatus, InquiryConsult | undefined]; return patch(q.id, { status, consult: (status === "in_progress" ? consult ?? null : undefined) as InquiryConsult | undefined }); };
   async function saveDraft(e: React.FormEvent) {
@@ -166,7 +179,7 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
         <button type="button" className="admin-btn admin-btn--light" onClick={() => { setImportLog(null); setImporting(true); }}><i className="ri-upload-2-line" /> 엑셀 가져오기</button>
         <a href="/api/inquiries/export" download className="admin-btn admin-btn--light"><i className="ri-file-excel-2-line" /> 엑셀 내려받기</a>
         {pending && <span className="text-xs text-[var(--admin-text-soft)]">새로 고치는 중…</span>}
-        <span className="ml-auto"><Segmented label="보기 방식" value={view} onChange={openView} options={[["list", "목록", "ri-list-check"], ["calendar", "달력", "ri-calendar-line"]]} /></span>
+        <span className="ml-auto"><Segmented label="보기 방식" value={view} onChange={openView} options={[["list", "목록", "ri-list-check"], ["board", "칸반", "ri-kanban-view"], ["calendar", "달력", "ri-calendar-line"]]} /></span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -190,7 +203,8 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--admin-border)] p-3">
           <input value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setLimit(PAGE); }} placeholder="이름 · 상품내용 · 비고 검색" className="w-56" aria-label="검색" />
           <select value={f.channel} onChange={(e) => set("channel", e.target.value)} aria-label="채널"><option value="">채널 전체</option>{CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABEL[c]}</option>)}</select>
-          <select value={f.status} onChange={(e) => set("status", e.target.value)} aria-label="상태"><option value="">상태 전체</option><option value={OPEN_STATUS}>{OPEN_LABEL}</option>{PHASES.map((s) => <option key={s} value={s}>{PHASE_LABEL[s]}</option>)}</select>
+          {/* 칸반 보기는 단계가 칸이라 상태 조건을 숨긴다 */}
+          {!boardOn && <select value={f.status} onChange={(e) => set("status", e.target.value)} aria-label="상태"><option value="">상태 전체</option><option value={OPEN_STATUS}>{OPEN_LABEL}</option>{PHASES.map((s) => <option key={s} value={s}>{PHASE_LABEL[s]}</option>)}</select>}
           <select value={f.origin} onChange={(e) => set("origin", e.target.value)} aria-label="출발지"><option value="">출발지 전체</option>{options.origins.map((o) => <option key={o} value={o}>{o} 출발</option>)}</select>
           <select value={f.dest} onChange={(e) => set("dest", e.target.value)} aria-label="목적지"><option value="">목적지 전체</option>{options.dests.map((o) => <option key={o} value={o}>{o}</option>)}</select>
           {/* 달력 보기에서는 달력이 그 기준의 달을 정하므로 같은 달 조건은 숨긴다 */}
@@ -199,9 +213,14 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
           {calOn && (cal.day
             ? <button type="button" className="admin-chip" title="고른 날짜 풀기" onClick={() => moveCal({ day: "" })}>{cal.day === NO_DAY ? `${monthLabel(cal.month)} ${calNoun} · 날짜 미정` : `${mdLabel(cal.day)}(${weekdayOf(cal.day)}) ${calNoun}`} <i className="ri-close-line" /></button>
             : <span className="admin-chip admin-chip--gray">{monthLabel(cal.month)} {calNoun}</span>)}
-          {filtered && <button type="button" className="btn-ghost" onClick={() => { setF(NONE); setLimit(PAGE); }}><i className="ri-close-line" /> 조건 지우기</button>}
+          {filtered && <button type="button" className="btn-ghost" onClick={() => { setF(boardOn ? { ...NONE, status: f.status } : NONE); setLimit(PAGE); }}><i className="ri-close-line" /> 조건 지우기</button>}
           <span className="ml-auto text-sm text-[var(--admin-text-muted)]"><b className="text-[var(--admin-text-strong)]">{shown.length.toLocaleString()}</b>건{filtered || calOn ? ` / 전체 ${rows.length.toLocaleString()}건` : ""} · 출발 확정 {confirmedShown.length}건{confirmedShown.some((q) => q.confirmPeople) ? ` (${confirmedShown.reduce((a, q) => a + (q.confirmPeople ?? 0), 0)}명 이상)` : ""}</span>
         </div>
+        {boardOn ? (
+          <div className="p-3">
+            <InquiryKanban items={shown} saving={saving} emptyText={rows.length ? "조건에 맞는 문의가 없습니다." : "아직 문의가 없습니다. 문의 등록을 누르거나 엑셀을 가져오세요."} onStage={setStage} onEdit={(q) => { setErr(""); setDraft(toDraft(q, today)); }} />
+          </div>
+        ) : (<>
         <div className="max-h-[72vh] overflow-auto">
           <table className="admin-table min-w-[1060px]">
             <thead className="sticky top-0 z-10"><tr><th>접수</th><th>이름</th><th>출발날짜</th><th>상품내용</th><th>희망 지역</th><th>상태</th><th>출발 확정</th><th>비고</th><th></th></tr></thead>
@@ -216,7 +235,7 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
                   <td>
                     {q.phase !== q.status
                       ? <span className={PHASE_CHIP[q.phase]} title={q.phase === "traveling" ? `출발 확정된 문의입니다. 출발일이 되어 ‘여행 중’으로 보입니다(귀국 ${mdLabel(q.tripEnd)}).` : "출발 확정된 문의입니다. 귀국일이 지나 ‘종료’로 보입니다."}>{PHASE_LABEL[q.phase]}{q.phase === "closed" ? " · 여행 마침" : ""}</span>
-                      : <select value={stageValue(q)} onChange={(e) => setStage(q, e.target.value)} aria-label={`${q.name} 상태`} title={phaseText(q)} className={`!h-8 max-w-40 !rounded-full !border-0 !py-0 !pl-3 !pr-7 text-xs font-bold ${PHASE_CHIP[q.phase]}`}>{STAGE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
+                      : <select value={stageValue(q)} disabled={saving.has(q.id)} onChange={(e) => setStage(q, e.target.value)} aria-label={`${q.name} 상태`} title={phaseText(q)} className={`!h-8 max-w-40 !rounded-full !border-0 !py-0 !pl-3 !pr-7 text-xs font-bold ${PHASE_CHIP[q.phase]}`}>{STAGE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
                   </td>
                   <td className="min-w-28 max-w-48 text-[var(--admin-text-strong)]">{q.confirmText || <span className="text-[var(--admin-text-soft)]">-</span>}</td>
                   <td className="min-w-32 max-w-md text-[13px] leading-snug text-[var(--admin-text-muted)]">{q.memo || "-"}</td>
@@ -228,6 +247,7 @@ export default function InquiryBoard({ items, today, initialStatus = "" }: { ite
           </table>
         </div>
         {shown.length > limit && <div className="border-t border-[var(--admin-border)] p-3 text-center"><button type="button" className="btn-ghost" onClick={() => setLimit(limit + PAGE * 2)}>더 보기 ({(shown.length - limit).toLocaleString()}건 남음)</button></div>}
+        </>)}
       </section>
 
       {draft && (
