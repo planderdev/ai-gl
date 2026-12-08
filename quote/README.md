@@ -28,6 +28,7 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 - 고객 사이트가 아직 열리지 않았으면(공개 스위치 꺼짐) `/` 는 로그인하지 않은 방문자를 `/mng`(→ 로그인)로 보내고, 로그인한 계정에는 미리보기를 보여 준다. `/sgl/…` 아래 화면은 지금처럼 404.
 - 세션이 없는 요청: `/mng/…` → `/mng/login?next=…`, `/api/…` → 401, 그 밖의 모르는 주소 → 404(관리자 로그인으로 보내지 않는다). `robots.txt` 는 `/mng` · `/api/` 를 막는다.
 - 공유 미리보기(OG) · canonical 에 쓰는 사이트 주소는 `src/lib/site-url.ts` 의 `siteBase()` 가 환경 변수 `SITE_URL` 에서 읽는다(없으면 `ai-gl.vercel.app`). `VERCEL_PROJECT_PRODUCTION_URL` 은 쓰지 않는다 — 도메인을 프로젝트에 추가하기만 해도(DNS 연결 전) 그 도메인으로 바뀐다. 도메인을 옮길 때는 새 도메인이 열리는 것을 확인한 뒤 `SITE_URL` 을 바꾸고 재배포한다. 운영 값은 2026-12-08 부터 `https://ai-gl.ai` 다.
+- Vercel 기본 주소(`ai-gl.vercel.app`)로 들어온 **화면**은 자체 도메인의 같은 주소로 넘긴다(307 · 쿼리 그대로 — 2026-12-08 사용자 결정). `next.config.ts` 의 `vercelHostRedirects()` 가 `SITE_URL` 을 읽어 규칙을 만든다: 값이 없거나 https 가 아니거나 기본 주소 그대로면 만들지 않는다(자기 자신으로 넘기는 고리 방지). 빌드할 때 정해지므로 `SITE_URL` 을 바꾸면 재배포한다. **`/api/…` 는 넘기지 않는다** — 크롤러 · 연동 키 조회 · 외부 연동은 기본 주소의 API 를 그대로 쓸 수 있다(자체 도메인의 `/api/…` 도 같은 API 다). 배포마다 생기는 주소(`…-planderdevs-projects.vercel.app`)는 넘기지 않는다.
 - 세션 쿠키는 도메인마다 따로다 — `ai-gl.vercel.app` 에서 로그인해 있어도 `ai-gl.ai` 에서는 다시 로그인한다.
 
 ## 상품 구조 (상하 관계)
@@ -478,7 +479,7 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 - 공개 API(`/api/public/sgl/*`)는 인스턴스별 간이 호출 제한 + 허니팟만 있다. 대량 호출 방어는 Vercel Firewall 로 한다.
 
 ## 배포 (Vercel)
-- 프로젝트: `planderdevs-projects/ai-gl` → https://ai-gl.ai (자체 도메인, 2026-12-08 연결 — 도메인은 클라이언트 명의, DNS 는 카페24. 연결 기록은 저장소 루트 `CLAUDE.md` 의 프로젝트 카드). Vercel 기본 주소 https://ai-gl.vercel.app 도 그대로 열린다
+- 프로젝트: `planderdevs-projects/ai-gl` → https://ai-gl.ai (자체 도메인, 2026-12-08 연결 — 도메인은 클라이언트 명의, DNS 는 카페24. 연결 기록은 저장소 루트 `CLAUDE.md` 의 프로젝트 카드). Vercel 기본 주소 https://ai-gl.vercel.app 은 화면을 자체 도메인으로 넘기고 `/api/…` 만 그대로 받는다
 - 저장소: Vercel Blob(비공개 스토어 `ai-gl-data`) — `BLOB_READ_WRITE_TOKEN` 이 있으면 `src/lib/store/blob-collection.ts` 가 `.data` 대신 사용. 최초 데이터는 `npm run seed:blob`(로컬 `.data` 업로드, `--force` 로 덮어쓰기).
 - 접근 보호: `/mng/login` 에서 이름을 입력하면 서명 쿠키 세션(30일)이 발급된다(`src/lib/auth/session.ts`, `src/proxy.ts`). `LOGIN_ALLOWED_IDS`(콤마 구분 이메일)에 있는 계정만 로그인되며, `APP_PASSWORD` 를 설정하면 공용 비밀번호도 요구. 자기 비밀번호를 쓰는 계정은 `LOGIN_ACCOUNTS`(`아이디:해시` 콤마 구분)에 넣는다 — 해시는 `npm run -s hash-password -- <아이디>` 로 만들고(평문은 넣지 않음) `vercel env add LOGIN_ACCOUNTS --environment production --sensitive --force` 후 재배포. 서명 키는 `AUTH_SECRET`. 크롤러는 `CRAWLER_API_KEY` 헤더로 통과. 계정별 관리자 계정은 `LOGIN_ADMIN_IDS`(위 “계정 역할 · 권한”).
 - 크롤러는 배포 서버에서 실행되지 않는다(Chrome 없음). 로컬에서 `npm run crawl -- --all --server https://ai-gl.vercel.app --api-key <CRAWLER_API_KEY>`.
