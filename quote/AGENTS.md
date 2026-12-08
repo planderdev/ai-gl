@@ -15,7 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 상품은 국가 › 지역 › 상품군(`ProductGroup`, 엑셀 파일) › 원가표(`Product`, 시트) 구조다. 판매 유형 `air`(항공 포함)·`land`(현지착)에 따라 표와 엑셀 양식이 갈린다.
 - 동적 세그먼트 id 는 한글일 수 있으므로 라우트/페이지에서 `decodeId()` 로 복원한다.
 - 엑셀 출력은 원본 원가표 열 배치를 유지한다(여행사 담당자가 그대로 쓰는 양식). 열을 바꾸려면 사용자 확인.
-- 주소 구성: `/` 와 `/sgl/…` = 고객 사이트, `/mng/…` = 관리자 화면(로그인 `/mng/login`), `/api/…` = API. 관리자 화면은 `src/app/mng/(admin)/` 아래에만 만들고 링크는 `/mng/…` 로 적는다(예전 주소 `/mng/bookings` 등은 `next.config.ts` 가 넘겨 주지만 새 코드에 쓰지 않는다). `/mng` 밖에 만든 화면은 `src/proxy.ts` 가 로그인으로 보내 주지 않는다(세션이 없으면 404). 고객 사이트 홈은 `/` 하나다(`src/app/page.tsx` 가 `sgl/layout` · `sgl/page` 를 그린다, `/sgl` 은 `/` 로 넘어간다) — 고객 화면의 홈 링크는 `/` · `/#stays` 로 적는다.
+- 주소 구성: `/` 와 `/sgl/…` = 고객 사이트, `/mng/…` = 관리자 화면(로그인 `/mng/login`), `/api/…` = API. 관리자 화면은 `src/app/mng/(admin)/` 아래에만 만들고 링크는 `/mng/…` 로 적는다(예전 주소 `/bookings` 등은 `next.config.ts` 가 넘겨 주지만 새 코드에 쓰지 않는다). `/mng` 밖에 만든 화면은 `src/proxy.ts` 가 로그인으로 보내 주지 않는다(세션이 없으면 404). 고객 사이트 홈은 `/` 하나다(`src/app/page.tsx` 가 `sgl/layout` · `sgl/page` 를 그린다, `/sgl` 은 `/` 로 넘어간다) — 고객 화면의 홈 링크는 `/` · `/#stays` 로 적는다.
 - 고객 사이트(`/` · `/sgl/…`)는 `src/lib/sgl/catalog.ts` 가 만든 `Public*` 데이터만 화면에 넘긴다. 원가·마진·운임을 고객 화면이나 공개 API 응답에 싣지 않는다. 금액은 예약 시 서버가 다시 계산한다.
 - 정산(`src/lib/settlements/`)은 원가표를 읽기만 한다. 줄 합계·수익 계산은 `calc.ts` 의 순수 함수(`lineKrw`·`totalsOf`·`linesFromCost`)만 고치고, 단계 잠금(정산중 → 정산확정 → 정산마감)은 `service.ts` 의 `updateSettlement` 한 곳에서 지킨다.
 - 조회 화면(예약 현황·실적·라운딩·입금·미수·환불·수지계산서·고객 분석)은 `src/lib/trips/` 의 `listTrips()` 와 정산을 **읽기만** 한다. 새 조회 화면도 여기서 읽고, 화면에서 금액을 다시 계산하지 않는다.
