@@ -1,3 +1,4 @@
+import { siteBase } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
   if (!allowed || preview) return { title: preview ? `[미리보기] ${TITLE}` : undefined, robots: { index: false, follow: false } };
   const title = `${config.brand} ${TITLE}`;
   return {
-    metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "ai-gl.vercel.app"}`),
+    metadataBase: siteBase(),
     title,
     description: DESCRIPTION,
     alternates: { canonical: "/sgl-inquiry" },

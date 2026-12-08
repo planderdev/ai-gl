@@ -1,3 +1,4 @@
+import { siteBase } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import { dDayLabel, dDayOf, formatKstDate, nextRevealAt, ordinalLabel, parseKst, VIP_ANNUAL_FEE, VIP_SUPPORT_TEL } from "@/lib/sgl-vip/config";
@@ -18,7 +19,7 @@ const TITLE = "SGL VIP 사전신청 | 12월 26일 오픈";
 const DESCRIPTION = "SGL 인스타그램 운영 1주년, 감사의 마음을 담아 SGL VIP가 12월 26일 오픈합니다. 연회비 10만원, 매주 일요일 VIP 혜택 공개. 지금 사전신청하세요.";
 export const metadata: Metadata = {
   // 링크 미리보기(카카오톡·인스타 DM)는 절대 주소가 필요하다. 운영 도메인을 연결하면 Vercel 이 이 값을 바꿔 준다
-  metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "ai-gl.vercel.app"}`),
+  metadataBase: siteBase(),
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/sgl-vip" },

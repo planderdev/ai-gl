@@ -1,3 +1,4 @@
+import { siteBase } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { config, preview } = await siteAccess();
   if (config.status === "private") return { title: preview ? `[미리보기] ${TITLE}` : undefined, robots: { index: false, follow: false } };
   return {
-    metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "ai-gl.vercel.app"}`),
+    metadataBase: siteBase(),
     title: { default: TITLE, template: "%s | SGL 골프여행" },
     description: DESCRIPTION,
     openGraph: { title: TITLE, description: DESCRIPTION, url: "/", siteName: "SGL", locale: "ko_KR", type: "website" },
