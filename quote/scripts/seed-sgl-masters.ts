@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import ExcelJS from "exceljs";
 import type { FlightFare, GolfCourse, Hotel, MoneyOrLabel, Product, RowOverride, VehicleRule, WeekdayRates } from "../src/types";
 import { golfCourses, hotels, vehicleRules, getSettings } from "../src/lib/masters/service";
+import { keepCodes } from "../src/lib/products/codes";
 import { products } from "../src/lib/products/service";
 import { fares } from "../src/lib/fares/service";
 import { computeRow, fareKey } from "../src/lib/pricing/engine";
@@ -201,9 +202,10 @@ async function seedJinairProducts() {
 }
 
 async function main() {
-  await hotels().upsertMany(HOTELS);
-  await golfCourses().upsertMany(COURSES);
-  await vehicleRules().upsertMany(VEHICLES);
+  // 다시 돌려도 담당자가 적어 둔 상품 코드용 기초 코드는 지우지 않는다
+  await hotels().upsertMany(keepCodes(HOTELS, await hotels().list()));
+  await golfCourses().upsertMany(keepCodes(COURSES, await golfCourses().list()));
+  await vehicleRules().upsertMany(keepCodes(VEHICLES, await vehicleRules().list()));
   console.log(`호텔 ${HOTELS.length}, 골프장 ${COURSES.length}, 차량규칙 ${VEHICLES.length} 저장`);
   await seedMatsuyamaProduct();
   await seedJinairProducts();

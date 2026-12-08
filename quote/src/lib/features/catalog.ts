@@ -50,6 +50,8 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "원가표 엑셀 가져오기", desc: "입력표(채워서 올리는 양식)나 기존에 쓰던 원가표 파일을 올려 상품군·원가표·단가를 한 번에 만듭니다.", href: "/mng/products/new#import", tags: ["excel"] },
       { name: "원가표 엑셀 내려받기", desc: "원가표 한 장, 상품군 묶음, 전체를 기존 원가표와 같은 열 배치·수식의 엑셀로 받습니다.", href: "/mng/products", tags: ["excel"] },
       { name: "단가 관리", desc: "지역별 호텔 1박 단가, 골프장 그린피, 차량비와 환율·마진·일본 공휴일을 고칩니다. 단가를 고치면 그 단가를 쓰는 원가표가 모두 다시 계산됩니다.", href: "/mng/masters" },
+      { name: "상품 코드 자동 생성", desc: "원가표마다 지역 → 항공 → 호텔 → 골프장 → 이동(렌터카) 순서의 상품 코드가 저절로 붙습니다. 손으로 적지 않고, 원가표에서 고른 구성의 기초 코드를 이어 붙여 만듭니다. 현지착은 항공 자리에 NON, 옵션(박수·홀수)은 코드에 넣지 않습니다.", href: "/mng/products/codes", tags: ["auto"] },
+      { name: "기초데이터 등록(국가 › 지역 › 호텔 › 골프장 › 이동)", desc: "국가 아래에 지역을 등록하고 지역 코드(공항 코드처럼 영문 3자)를 적은 뒤, 지역별로 호텔·골프장·차량 코드를 적습니다. 코드가 빠진 자리와 미완성인 상품 코드를 한 화면에서 봅니다.", href: "/mng/products/codes" },
     ],
   },
   {
@@ -180,6 +182,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "결제 설정", desc: "쓸 결제 수단(무통장입금 · 현장결제 · 부분결제), 입금 계좌, 예약금 정책, 잔금 기한, 결제 안내 문구를 정합니다. 예약 문서에 계좌를 실을지도 여기서 켭니다.", href: "/mng/cms/settings/payment" },
       { name: "취소/환불 설정", desc: "무료 취소 가능 일수, 취소 수수료율, 노쇼·우천 규정을 정합니다. 회사 약관의 취소 수수료 표(출발 며칠 전까지 몇 %)를 넣으면 환불 계산과 고객 사이트·예약 문서의 취소 안내가 그 표를 따릅니다.", href: "/mng/cms/settings/cancellation" },
       { name: "회계 설정", desc: "지출결의서의 사용계정으로 고를 회사 계정과목 목록과, 정산 지급 결의서에 넣을 계정을 정합니다.", href: "/mng/cms/settings/accounting" },
+      { name: "상품 코드 설정", desc: "상품 코드에서 구성에 없는 자리를 무엇으로 채울지 정합니다(항공 미포함 NON, 호텔·골프장·이동 없음 00).", href: "/mng/cms/settings/product-code" },
       { name: "고객 사이트 설정", desc: "사이트 공개, 브랜드·상담 채널·사업자 정보, 판매가 기준(마진 · 올림 단위), 온라인 예약 인원 범위와 마감일을 정합니다.", href: "/mng/cms/settings/sgl" },
     ],
   },

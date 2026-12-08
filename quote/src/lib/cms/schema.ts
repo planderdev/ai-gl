@@ -8,7 +8,8 @@ import { AIRLINES } from "@/lib/format";
 import { ACCOUNTS, ACCOUNTS_SETTING, ACCOUNT_MAX, SETTLEMENT_ACCOUNT_SETTING } from "@/lib/expenses/labels";
 
 export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password" | "image"; // image = 올린 이미지 한 장의 파일 이름(`/api/cms-files`)
-export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; help?: string; full?: boolean; readonly?: boolean }
+/** optionsFrom = 다른 컬렉션에 등록된 이름을 선택지로 쓰는 칸(예: 지역의 국가). 수정 화면이 `withLinkedOptions` 로 채운다 */
+export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; optionsFrom?: string; help?: string; full?: boolean; readonly?: boolean }
 export interface SectionDef { title: string; fields: FieldDef[] }
 export interface ColumnDef { key: string; label: string; type?: "text" | "status" | "number" | "date" | "boolean" | "money"; width?: string }
 export interface CollectionDef {
@@ -153,12 +154,18 @@ export const COLLECTIONS: CollectionDef[] = [
       { title: "배너 상태", fields: [sel("status", "상태", [["active", "노출중"], ["scheduled", "예약 노출"], ["inactive", "비활성"]]), { name: "start_at", label: "노출 시작", type: "datetime" }, { name: "end_at", label: "노출 종료", type: "datetime" }, n("sort_order", "정렬"), t("author", "작성자")] },
     ],
   },
+  // 국가 · 지역은 상품 코드의 기초데이터다(국가 → 지역 → 호텔 → 골프장 → 이동 순서로 등록 — 2026-12-08 회의). 지역의 슬러그가 지역 코드로 쓰인다(`products/codes.ts` 의 `regionCode`)
   ...(["countries", "regions", "themes", "badges"] as const).map((g): CollectionDef => ({
     id: `taxonomy-${g}`, label: { countries: "국가 관리", regions: "지역 관리", themes: "테마 관리", badges: "배지 관리" }[g], singular: { countries: "국가", regions: "지역", themes: "테마", badges: "배지" }[g], titleField: "name", searchFields: ["name", "slug"],
     statusField: "is_active", statusOptions: [["1", "사용"], ["0", "미사용"]],
-    columns: [{ key: "name", label: "이름" }, { key: "slug", label: "슬러그" }, ...(g === "regions" ? [{ key: "country", label: "국가" }] : []), { key: "sort_order", label: "정렬", type: "number" as const }, { key: "is_active", label: "사용", type: "boolean" as const }],
+    ...(g === "countries" ? { desc: "상품을 파는 국가입니다. 기초데이터는 국가 → 지역 → 호텔 → 골프장 → 이동(차량) 순서로 등록합니다. 지역은 여기 등록한 국가 아래에 둡니다." } : g === "regions" ? { desc: "국가 아래의 지역입니다. 슬러그 칸에 적은 지역 코드(공항 코드처럼 영문 3자, 예: 다카마쓰 TAK)가 상품 코드의 첫 자리에 들어갑니다. 호텔 · 골프장 · 차량은 지역을 고른 뒤 등록합니다. 상품/행사 › 기초데이터 · 상품 코드 화면에서 한꺼번에 보고 고칠 수 있습니다." } : {}),
+    columns: [{ key: "name", label: "이름" }, { key: "slug", label: g === "regions" ? "지역 코드(슬러그)" : "슬러그" }, ...(g === "regions" ? [{ key: "country", label: "국가" }] : []), { key: "sort_order", label: "정렬", type: "number" as const }, { key: "is_active", label: "사용", type: "boolean" as const }],
     defaults: { sort_order: 1, is_active: 1 }, sortBy: { key: "sort_order", dir: "asc" }, source: "admin/data/taxonomy.json", sourceGroup: g,
-    sections: [{ title: "정보", fields: [t("name", "이름"), t("slug", "슬러그"), ...(g === "regions" ? [t("country", "국가 연결")] : []), n("sort_order", "정렬 순서"), sel("is_active", "사용 여부", [["1", "사용"], ["0", "미사용"]])] }],
+    sections: [{ title: "정보", fields: [
+      t("name", "이름", g === "regions" ? { help: "단가 · 원가표의 지역 이름과 글자가 같아야 이어집니다. 쓰고 있는 지역의 이름을 바꾸면 그 지역의 상품 코드가 비게 됩니다." } : {}),
+      t("slug", g === "regions" ? "지역 코드(슬러그)" : "슬러그", g === "regions" ? { help: "상품 코드의 첫 자리에 들어갑니다. 공항 코드처럼 영문 · 숫자 2~4자로 적으세요(예: 다카마쓰 TAK). 그보다 긴 값(예: hokkaido)은 코드로 쓰지 않습니다. 다른 지역과 겹치지 않게 적으세요." } : {}),
+      ...(g === "regions" ? [{ name: "country", label: "국가", type: "select" as const, options: [] as [string, string][], optionsFrom: "taxonomy-countries", help: "국가 관리에 등록한 국가에서 고릅니다." }] : []),
+      n("sort_order", "정렬 순서"), sel("is_active", "사용 여부", [["1", "사용"], ["0", "미사용"]])] }],
   })),
 ];
 
@@ -334,6 +341,15 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "지출결의서 사용계정", fields: [
       list(ACCOUNTS_SETTING, "계정과목 목록", `회사가 쓰는 계정과목 표를 한 줄에 하나씩 적습니다(한 줄 ${ACCOUNT_MAX}자까지). 코드를 함께 쓰면 ‘코드 이름’처럼 한 줄에 적으세요 — 그 한 줄이 그대로 계정과목 하나입니다. 지출결의서의 사용계정은 이 목록에서만 고릅니다. 비워 두면 기본 ${ACCOUNTS.length}개(${ACCOUNTS.join(" · ")})를 씁니다. 목록에서 뺀 계정으로 이미 저장된 결의서는 그대로 남습니다.`),
       t(SETTLEMENT_ACCOUNT_SETTING, "정산 지급 결의서의 계정", { full: true, help: "지급 내역에서 ‘결의서 만들기’로 만드는 결의서에 넣을 계정입니다. 위 목록에 있는 줄을 그대로 적으세요. 비우거나 목록에 없는 값이면 목록의 ‘행사경비’, 그것도 없으면 목록의 첫 줄을 씁니다." }),
+    ] },
+  ] },
+  // 상품 코드(지역 → 항공 → 호텔 → 골프장 → 이동)의 빈 자리 표기. 읽는 곳은 `products/codes.ts` 의 `codeRule`. 칸 이름은 `pcode_` 로 시작하게 둔다(저장 API 가 형식을 본다)
+  { id: "product-code", label: "상품 코드 설정", sections: [
+    { title: "빈 자리 표기 — 구성에 없는 자리를 무엇으로 채울지", fields: [
+      t("pcode_no_air", "항공 미포함(현지착)", { help: "현지착 원가표의 항공 자리에 들어가는 글자입니다. 비우면 NON. 영문 · 숫자 1~4자(예: NON 또는 NO)." }),
+      t("pcode_no_hotel", "호텔 없음", { help: "호텔이 없는 구성의 호텔 자리. 비우면 00. 영문 · 숫자 1~4자." }),
+      t("pcode_no_golf", "골프장 없음", { help: "골프 라운드가 없는 구성의 골프장 자리. 비우면 00. 영문 · 숫자 1~4자." }),
+      t("pcode_no_vehicle", "이동(렌터카) 없음", { help: "차량 규칙이 없는 구성의 이동 자리. 비우면 00. 영문 · 숫자 1~4자." }),
     ] },
   ] },
   { id: "sgl", label: "고객 사이트", sections: [

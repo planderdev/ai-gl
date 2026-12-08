@@ -6,6 +6,7 @@ import { productGroups, products } from "../src/lib/products/service";
 import { getSettings } from "../src/lib/masters/service";
 import path from "node:path";
 import { fares } from "../src/lib/fares/service";
+import { keepCodes } from "../src/lib/products/codes";
 
 const [file, ...rest] = process.argv.slice(2);
 if (!file) { console.error("xlsx 경로를 지정하세요"); process.exit(1); }
@@ -14,9 +15,9 @@ async function main() {
 const [settings, h, g, v, groups, prods] = await Promise.all([getSettings(), hotels().list(), golfCourses().list(), vehicleRules().list(), productGroups().list(), products().list()]);
 const res = await importCostWorkbook(readFileSync(file), { region, holidays: settings.holidays, fileName: path.basename(file), existing: { hotels: h, courses: g, vehicles: v, groups, products: prods } });
 await productGroups().upsertMany(res.groups);
-await hotels().upsertMany(res.hotels);
-await vehicleRules().upsertMany(res.vehicles);
-await golfCourses().upsertMany(res.courses);
+await hotels().upsertMany(keepCodes(res.hotels, h));
+await vehicleRules().upsertMany(keepCodes(res.vehicles, v));
+await golfCourses().upsertMany(keepCodes(res.courses, g));
 await products().upsertMany(res.products);
 await fares().upsertMany(res.fares);
 await saveSettings({ exchangeRate: res.exchangeRate, margins: res.margins });

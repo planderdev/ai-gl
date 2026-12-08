@@ -40,6 +40,21 @@ export async function listItems(c: CollectionDef, q: { search?: string; status?:
   return items;
 }
 
+/**
+ * 다른 컬렉션에 등록된 이름을 선택지로 쓰는 칸(`optionsFrom` — 예: 지역의 국가)에 지금 등록된 이름을 채운 정의를 돌려준다(수정 화면용).
+ * ‘미사용’으로 내린 항목은 선택지에서 뺀다. 이미 저장된 값이 선택지에 없으면 화면이 그 값을 함께 보여 준다(지우지 않는다).
+ */
+export async function withLinkedOptions(c: CollectionDef): Promise<CollectionDef> {
+  if (!allFields(c).some((f) => f.optionsFrom)) return c;
+  const names = new Map<string, [string, string][]>();
+  for (const from of new Set(allFields(c).map((f) => f.optionsFrom).filter((x): x is string => !!x))) {
+    const src = collectionById(from);
+    const items = src ? await listItems(src) : [];
+    names.set(from, items.filter((it) => !(it.is_active === 0 || it.is_active === "0" || it.is_active === false)).map((it) => String(it[src!.titleField] ?? "").trim()).filter(Boolean).map((v) => [v, v]));
+  }
+  return { ...c, sections: c.sections.map((sec) => ({ ...sec, fields: sec.fields.map((f) => (f.optionsFrom ? { ...f, options: names.get(f.optionsFrom) ?? [] } : f)) })) };
+}
+
 export async function nextId(c: CollectionDef) {
   const items = [...(await cmsStore(c).list()), ...(await legacyItems(c))];
   return String(items.reduce((m, it) => Math.max(m, Number(it.id) || 0), 0) + 1);

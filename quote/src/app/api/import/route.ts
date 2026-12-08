@@ -4,6 +4,7 @@ import { InputIssues } from "@/lib/excel/input-import";
 import { fares } from "@/lib/fares/service";
 import { getSettings, golfCourses, hotels, saveSettings, vehicleRules } from "@/lib/masters/service";
 import { productGroups, products } from "@/lib/products/service";
+import { keepCodes } from "@/lib/products/codes-service";
 
 /**
  * POST multipart/form-data { file: .xlsx, region? } — 원가표 입력표 또는 기존 원가표를 상품군·원가표·단가·운임으로 가져오기.
@@ -24,9 +25,10 @@ export const POST = handle(async (req: Request) => {
   // 기존 원가표 파일: 이미 있는 상품군은 이름·정렬 등 사람이 고친 값을 지키고 파일명만 갱신. 입력표: 파일 내용대로 고친다
   const known = new Map(groups.map((x) => [x.id, x]));
   await productGroups().upsertMany(res.groups.map((x) => (res.kind === "sheet" && known.has(x.id) ? { ...known.get(x.id)!, fileName: x.fileName ?? known.get(x.id)!.fileName, updatedAt: x.updatedAt } : x)));
-  await hotels().upsertMany(res.hotels);
-  await vehicleRules().upsertMany(res.vehicles);
-  await golfCourses().upsertMany(res.courses);
+  // 가져오기는 단가 기록을 다시 만들기도 한다 → 상품 코드용 코드(code)는 지금 값을 지킨다
+  await hotels().upsertMany(keepCodes(res.hotels, h));
+  await vehicleRules().upsertMany(keepCodes(res.vehicles, v));
+  await golfCourses().upsertMany(keepCodes(res.courses, g));
   await products().upsertMany(res.products);
   await fares().upsertMany(res.fares);
   // 가장 최근 원가표의 환율·마진을 새 원가표 기본값으로 삼는다(이미 있는 원가표는 각자 값을 유지)

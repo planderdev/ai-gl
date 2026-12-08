@@ -2,14 +2,17 @@ import Link from "next/link";
 import { GolfEditor, HotelEditor, SettingsEditor, VehicleEditor } from "@/components/MasterEditors";
 import PageHead from "@/components/PageHead";
 import { getSettings, golfCourses, hotels, vehicleRules } from "@/lib/masters/service";
+import { regionNames } from "@/lib/products/codes-service";
 
 export const dynamic = "force-dynamic";
 /** 지역별 단가(호텔·골프장·차량). ?region= 으로 한 지역만 본다 */
 export default async function MastersPage({ searchParams }: PageProps<"/mng/masters">) {
   const sp = await searchParams;
   const region = typeof sp?.region === "string" ? sp.region : "";
-  const [h, g, v, s] = await Promise.all([hotels().list(), golfCourses().list(), vehicleRules().list(), getSettings()]);
+  const [h, g, v, s, registered] = await Promise.all([hotels().list(), golfCourses().list(), vehicleRules().list(), getSettings(), regionNames().catch(() => [] as string[])]);
   const regions = [...new Set([...h, ...g, ...v].map((x) => x.region))].sort((a, b) => a.localeCompare(b, "ko"));
+  // 고를 수 있는 지역 = 지역 관리에 등록한 지역 + 이미 단가에서 쓰는 지역. 새 지역은 먼저 기초데이터 · 상품 코드에서 등록한다
+  const regionOptions = [...new Set([...registered, ...regions])].sort((a, b) => a.localeCompare(b, "ko"));
   const pick = <T extends { name: string; region: string }>(a: T[]) => a.filter((x) => !region || x.region === region).sort((x, y) => x.region.localeCompare(y.region, "ko") || x.name.localeCompare(y.name, "ko"));
   const fh = pick(h), fg = pick(g), fv = pick(v);
   return (
@@ -21,9 +24,10 @@ export default async function MastersPage({ searchParams }: PageProps<"/mng/mast
           <Link key={r || "all"} href={r ? `/mng/masters?region=${encodeURIComponent(r)}` : "/mng/masters"} className={`rounded-xl border px-3 py-1.5 font-semibold ${r === region ? "border-[var(--admin-primary)] bg-[var(--admin-primary-soft)] text-[var(--admin-primary)]" : "border-[var(--admin-border)] bg-white text-[var(--admin-text-muted)] hover:border-[var(--admin-border-strong)]"}`}>{r || "전체"}</Link>
         ))}
       </nav>
-      <div id="hotels" key={`h-${region}`}><HotelEditor items={fh} region={region || undefined} /></div>
-      <div id="golf" key={`g-${region}`}><GolfEditor items={fg} region={region || undefined} /></div>
-      <div id="vehicles" key={`v-${region}`}><VehicleEditor items={fv} region={region || undefined} /></div>
+      <p className="rounded-xl bg-[var(--admin-surface-muted)] px-3 py-2 text-sm text-[var(--admin-text-muted)]"><i className="ri-barcode-line" /> 호텔 · 골프장 · 차량은 <b>지역을 고른 뒤</b> 등록합니다. 고를 지역이 없으면 <Link href="/mng/products/codes" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</Link>에서 국가 → 지역을 먼저 등록하세요. 이름 옆 <b>코드</b> 칸(영문 · 숫자 2~4자)은 상품 코드에 들어갑니다.</p>
+      <div id="hotels" key={`h-${region}`}><HotelEditor items={fh} region={region || undefined} regions={regionOptions} /></div>
+      <div id="golf" key={`g-${region}`}><GolfEditor items={fg} region={region || undefined} regions={regionOptions} /></div>
+      <div id="vehicles" key={`v-${region}`}><VehicleEditor items={fv} region={region || undefined} regions={regionOptions} /></div>
       <div id="settings"><SettingsEditor settings={s} /></div>
     </>
   );

@@ -4,10 +4,12 @@ import { assertCan } from "@/lib/auth/roles";
 import { getSiteSettings, saveSiteSettings } from "@/lib/cms/service";
 import { NOTIFY_SETTING_PREFIX, sameSetting } from "@/lib/notify/labels";
 import { cancelTableProblem } from "@/lib/sgl/cancel";
+import { blankProblem, cleanCode, CODE_SETTING_PREFIX } from "@/lib/products/codes";
 
 export const GET = handle(async () => json(await getSiteSettings()));
 /**
  * 보낸 칸만 덮어쓴다. 취소 수수료 표(`cancel_fee_table`)는 형식이 틀린 줄이 있으면 저장하지 않고 400 과 이유를 돌려준다.
+ * 상품 코드의 빈 자리 표기(`pcode_*`)도 형식이 틀리면 400 과 이유를 돌려준다.
  * 알림 설정(`alimtalk_*`)을 **바꾸는** 저장은 관리자만 한다(권한 `notify.manage` — 2026-12-08 사용자 결정). 값이 지금과 같으면 막지 않는다.
  */
 export const PUT = handle(async (req: Request) => {
@@ -16,6 +18,12 @@ export const PUT = handle(async (req: Request) => {
   if ("cancel_fee_table" in patch) {
     const problem = cancelTableProblem(patch.cancel_fee_table);
     if (problem) return fail(problem, 400);
+  }
+  // 상품 코드의 빈 자리 표기(`pcode_*`)는 영문 · 숫자 1~4자만 받고 대문자로 맞춰 저장한다(빈 값 = 기본값)
+  for (const k of Object.keys(patch).filter((x) => x.startsWith(CODE_SETTING_PREFIX))) {
+    const problem = blankProblem(patch[k]);
+    if (problem) return fail(problem, 400);
+    patch[k] = cleanCode(patch[k]);
   }
   const notifyKeys = Object.keys(patch).filter((k) => k.startsWith(NOTIFY_SETTING_PREFIX));
   if (notifyKeys.length) {

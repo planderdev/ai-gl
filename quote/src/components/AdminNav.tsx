@@ -20,6 +20,9 @@ const MENU: Group[] = [
     { section: "상품" },
     { label: "상품 구조 · 원가표", href: "/mng/products" }, { label: "새 원가표 만들기", href: "/mng/products/new" }, { label: "원가표 엑셀 가져오기", href: "/mng/products/new#import" }, { label: "입력표 빈 양식 받기", href: "/api/input-template", external: true },
     { label: "전체 원가표 다운로드", href: "/api/export", external: true },
+    // 상품 코드를 만드는 기초데이터: 국가 → 지역 → 호텔 → 골프장 → 이동(차량) 순서로 등록한다(2026-12-08 회의). 호텔 · 골프장 · 차량의 등록은 아래 단가 화면
+    { section: "기초데이터" },
+    { label: "기초데이터 · 상품 코드", href: "/mng/products/codes" }, { label: "국가 관리", href: "/mng/cms/taxonomy-countries" }, { label: "지역 관리", href: "/mng/cms/taxonomy-regions" },
     { section: "단가 · 운임" },
     { label: "호텔·골프장·차량 단가", href: "/mng/masters" }, { label: "항공 운임·크롤러", href: "/mng/fares" }, { label: "차량 요금표(MK택시)", href: "/mng/vehicles" },
   ] },
@@ -51,13 +54,13 @@ const MENU: Group[] = [
     { label: "고객 사이트 열기", href: "/", external: true, newTab: true }, { label: "고객 사이트 설정", href: "/mng/cms/settings/sgl" }, { label: "포스터 상품", href: "/mng/cms/sgl-posters" },
     { section: "사이트 상품" },
     { label: "전체 상품", href: "/mng/cms/products" }, { label: "골프장 등록", href: "/mng/cms/products/new?type=golf_course" }, { label: "패키지 등록", href: "/mng/cms/products/new?type=travel_package" },
-    { label: "호텔 관리", href: "/mng/cms/hotels" }, { label: "국가 관리", href: "/mng/cms/taxonomy-countries" }, { label: "지역 관리", href: "/mng/cms/taxonomy-regions" }, { label: "테마 관리", href: "/mng/cms/taxonomy-themes" }, { label: "배지 관리", href: "/mng/cms/taxonomy-badges" },
+    { label: "호텔 관리", href: "/mng/cms/hotels" }, { label: "테마 관리", href: "/mng/cms/taxonomy-themes" }, { label: "배지 관리", href: "/mng/cms/taxonomy-badges" },
     { section: "이벤트 · VIP" },
     { label: "이벤트 목록", href: "/mng/cms/events" }, { label: "이벤트 등록", href: "/mng/cms/events/new" }, { label: "VIP 사전신청", href: "/mng/cms/vip-applications" }, { label: "VIP 혜택 공개", href: "/mng/cms/vip-benefits" }, { label: "VIP 랜딩페이지", href: "/sgl-vip", external: true, newTab: true },
     { section: "콘텐츠" },
     { label: "공지사항", href: "/mng/cms/notices" }, { label: "FAQ", href: "/mng/cms/faqs" }, { label: "배너관리", href: "/mng/cms/banners" },
   ] },
-  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/mng/cms/settings/general" }, { label: "결제 설정", href: "/mng/cms/settings/payment" }, { label: "취소/환불 설정", href: "/mng/cms/settings/cancellation" }, { label: "회계 설정", href: "/mng/cms/settings/accounting" }, { label: "알림 설정", href: "/mng/cms/settings/notify" }, { label: "API 설정", href: "/mng/cms/settings/api" }] },
+  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/mng/cms/settings/general" }, { label: "결제 설정", href: "/mng/cms/settings/payment" }, { label: "취소/환불 설정", href: "/mng/cms/settings/cancellation" }, { label: "회계 설정", href: "/mng/cms/settings/accounting" }, { label: "상품 코드 설정", href: "/mng/cms/settings/product-code" }, { label: "알림 설정", href: "/mng/cms/settings/notify" }, { label: "API 설정", href: "/mng/cms/settings/api" }] },
   { key: "help", label: "도움말", icon: "ri-book-open-line", children: [{ label: "사용 가이드", href: "/mng/guide" }, { label: "기능소개서", href: "/mng/features" }] }, // 기능소개서 = 지금 제공하는 기능을 업무 영역별로 정리한 문서
 ];
 

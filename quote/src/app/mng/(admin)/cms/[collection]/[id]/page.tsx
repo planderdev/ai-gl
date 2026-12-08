@@ -4,7 +4,7 @@ import CmsForm from "@/components/CmsForm";
 import PageHead from "@/components/PageHead";
 import { decodeId } from "@/lib/api";
 import { collectionById } from "@/lib/cms/schema";
-import { getItem, isSeedItem } from "@/lib/cms/service";
+import { getItem, isSeedItem, withLinkedOptions } from "@/lib/cms/service";
 import { docHref } from "@/lib/trips/labels";
 import { currentActor } from "@/lib/auth/access";
 import { can, whoCan } from "@/lib/auth/roles";
@@ -29,7 +29,7 @@ export default async function CmsEditPage({ params, searchParams }: PageProps<"/
         {c.id === "bookings" && item && item.status !== "cancelled" && <><Link href={docHref(id)} className="admin-btn admin-btn--light" title="고객에게 보낼 예약 확정서(인쇄 · PDF). 저장한 내용 기준"><i className="ri-file-list-3-line" /> 확정서</Link><Link href={docHref(id, "itinerary")} className="admin-btn admin-btn--light" title="고객에게 보낼 여행 일정표(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link></>}
         <Link href={`/mng/cms/${c.id}`} className="admin-btn admin-btn--light"><i className="ri-arrow-left-line" /> 목록</Link>
       </>} />
-      <CmsForm readOnly={readOnly} collection={c} item={initial ?? (Object.keys(defaults).length ? { ...defaults, __new: true } : null)} key={id} />
+      <CmsForm readOnly={readOnly} collection={await withLinkedOptions(c)} item={initial ?? (Object.keys(defaults).length ? { ...defaults, __new: true } : null)} key={id} />
     </>
   );
 }

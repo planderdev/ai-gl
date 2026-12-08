@@ -2,6 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { GolfCourse, Hotel, Product, ProductGroup, VehicleRule } from "@/types";
+import ProductCodeChip from "@/components/ProductCodeChip";
+import { productCode, type CodeBase } from "@/lib/products/codes";
 
 const Field = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) => (<label className="block text-sm"><span className="admin-label mb-1 block">{label}</span>{children}{hint && <span className="mt-0.5 block text-[11px] text-neutral-400">{hint}</span>}</label>);
 const Section = ({ icon, title, hint, children }: { icon: string; title: string; hint?: string; children: React.ReactNode }) => (
@@ -11,7 +13,8 @@ const Section = ({ icon, title, hint, children }: { icon: string; title: string;
   </fieldset>
 );
 
-type Props = { product?: Product; groups: ProductGroup[]; hotels: Hotel[]; courses: GolfCourse[]; vehicles: VehicleRule[]; defaults: { exchangeRate: number; margins: number[] } };
+/** codeBase = 상품 코드를 만드는 기초 코드(지역 · 호텔 · 골프장 · 이동 · 빈 자리 표기), regions = 고를 수 있는 지역(지역 관리에 등록된 지역 + 단가에서 쓰는 지역) */
+type Props = { product?: Product; groups: ProductGroup[]; hotels: Hotel[]; courses: GolfCourse[]; vehicles: VehicleRule[]; defaults: { exchangeRate: number; margins: number[] }; codeBase: CodeBase; regions: string[] };
 type Stay = { hotelId: string; nights: number };
 type Round = { courseId: string; style: string };
 type Extra = { label: string; krw: string; jpy: string };
@@ -20,7 +23,7 @@ const parsePlan = (s: string) => s.split(",").map((x) => parseInt(x.trim()) || 0
 /** 골프장이 가진 플레이 스타일(요금 구간에 적힌 것) */
 const stylesOf = (c?: GolfCourse) => [...new Set((c?.periods ?? []).map((p) => p.style).filter((s): s is string => !!s))];
 
-export default function ProductForm({ product, groups, hotels, courses, vehicles, defaults }: Props) {
+export default function ProductForm({ product, groups, hotels, courses, vehicles, defaults, codeBase, regions }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -54,6 +57,9 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
   const regionHotels = (id: string) => hotels.filter((h) => h.region === f.region || h.id === id);
   const regionCourses = (id: string) => courses.filter((c) => c.region === f.region || c.id === id);
   const land = f.saleType === "land";
+  // 지금 고른 구성으로 만든 상품 코드(저장하면 이 코드가 붙는다). 계산은 서버 · 목록과 같은 함수
+  const code = productCode({ region: f.region, airline: f.airline, saleType: f.saleType as "air" | "land", hotelId: stays[0]?.hotelId ?? "", stays: stays.filter((x) => x.hotelId), golfCourseIds: shownRounds.map((r) => r.courseId).filter(Boolean), vehicleRuleId: f.vehicleRuleId }, codeBase);
+  const regionOptions = [...new Set([...regions, f.region].filter(Boolean))];
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr(null);
@@ -90,13 +96,19 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
             </select>
           </Field>
           <Field label="원가표 이름(시트명)"><input required value={f.name} onChange={set("name")} className="w-full" placeholder="다카마쓰 사카이데 그랜드호텔 3박 36홀" /></Field>
-          <Field label="지역"><input value={f.region} onChange={set("region")} className="w-full" /></Field>
+          <Field label="지역" hint="지역 관리에 등록한 지역에서 고릅니다"><select value={f.region} onChange={set("region")} className="w-full">{regionOptions.map((r) => <option key={r} value={r}>{r}</option>)}</select></Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="판매 유형"><select value={f.saleType} onChange={set("saleType")} className="w-full"><option value="air">항공 포함</option><option value="land">현지착</option></select></Field>
             <Field label="기준 인원"><input type="number" min={1} value={f.paxBasis} onChange={set("paxBasis")} className="w-full" placeholder="4" /></Field>
           </div>
         </div>
       </Section>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-4 py-3 text-sm" aria-live="polite">
+        <span className="font-bold text-[var(--admin-text-strong)]"><i className="ri-barcode-line mr-1 text-[var(--admin-primary)]" />상품 코드(자동)</span>
+        <ProductCodeChip code={code} />
+        <span className="text-xs text-[var(--admin-text-muted)]">{code.complete ? "지역 · 항공 · 호텔 · 골프장 · 이동을 고르면 저절로 바뀝니다. 손으로 적지 않습니다." : <>코드가 아직 없는 기초데이터: {code.missing.join(" · ")} — <a href={`/mng/products/codes?region=${encodeURIComponent(f.region)}`} target="_blank" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</a>에서 적으면 채워집니다.</>}</span>
+      </div>
 
       <Section icon="ri-flight-takeoff-line" title="항공 · 일정" hint={land ? "현지착: 항공료는 원가에 넣지 않고 참고용으로만 보여 줍니다" : "인디비 운임은 크롤러, 그룹가는 표에서 날짜별 입력"}>
         <div className="grid gap-3 md:grid-cols-7">

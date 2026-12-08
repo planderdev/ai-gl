@@ -8,6 +8,10 @@ import { todayKst } from "@/lib/crawler/airseoul";
 import { loadConfig } from "@/lib/sgl/catalog";
 import { golfText, SALE_TYPE_LABEL, saleTypeOf, stayText } from "@/lib/products/describe";
 import { airlineName } from "@/lib/format";
+import ProductCodeChip from "@/components/ProductCodeChip";
+import { codeRule, productCode } from "@/lib/products/codes";
+import { codeBaseOf, listRegions } from "@/lib/products/codes-service";
+import { getSiteSettings } from "@/lib/cms/service";
 import type { ProductGroup } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +20,10 @@ type Quote = NonNullable<Awaited<ReturnType<typeof quoteProduct>>>;
 
 /** 상품관리 첫 화면: 국가 › 지역 › 상품군(원가표 파일) › 원가표(시트) */
 export default async function ProductsPage() {
-  const [list, groups, h, g, v, sgl] = await Promise.all([products().list(), productGroups().list(), hotels().list(), golfCourses().list(), vehicleRules().list(), loadConfig()]);
+  const [list, groups, h, g, v, sgl, codeRegions, siteSettings] = await Promise.all([products().list(), productGroups().list(), hotels().list(), golfCourses().list(), vehicleRules().list(), loadConfig(), listRegions().catch(() => []), getSiteSettings().catch(() => ({}))]);
+  // 상품 코드(지역 → 항공 → 호텔 → 골프장 → 이동)는 저장해 둔 값이 아니라 기초데이터의 코드로 그때그때 만든다
+  const codeBase = codeBaseOf(codeRegions, h, g, v, codeRule(siteSettings));
+  const regionCountry = new Map(codeRegions.map((r) => [r.name, r.country]));
   const siteOpen = sgl.status === "open"; // 설정 › 고객 사이트의 공개 스위치와 사이트 상태
   const quotes = new Map((await Promise.all(list.map((p) => quoteProduct(p.id)))).filter((q): q is Quote => !!q).map((q) => [q.product.id, q]));
   const hotelsById = new Map(h.map((x) => [x.id, x])), coursesById = new Map(g.map((x) => [x.id, x]));
@@ -34,6 +41,7 @@ export default async function ProductsPage() {
       <tr key={p.id}>
         <td className="pl-12">
           <Link href={`/mng/products/${p.id}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]"><i className="ri-file-list-3-line mr-1.5 text-[var(--admin-text-soft)]" />{p.name}</Link>
+          <span className="mt-1 block pl-6"><ProductCodeChip code={productCode(p, codeBase)} compact /></span>
         </td>
         <td className="whitespace-nowrap"><span className={`admin-chip ${type === "land" ? "admin-chip--success" : ""}`}>{SALE_TYPE_LABEL[type]}</span>{p.paxBasis ? <span className="ml-1 text-xs text-[var(--admin-text-soft)]">{p.paxBasis}인</span> : null}</td>
         <td className="text-[var(--admin-text-muted)]">{p.nights}박{p.nights + 1}일 · {p.outbound.flightNo}/{p.inbound.flightNo}</td>
@@ -88,7 +96,7 @@ export default async function ProductsPage() {
       <PageHead
         crumb="상품/행사"
         title="상품 구조 · 원가표"
-        desc={<>국가 › 지역 › <b>상품군</b>(원가표 엑셀 파일 1개) › <b>원가표</b>(시트 1장) 순으로 묶여 있습니다. 원가표마다 숙박·골프·차량·기타 원가와 항공(포함 또는 현지착)을 조합해 출발일별 원가와 판매가를 계산합니다.</>}
+        desc={<>국가 › 지역 › <b>상품군</b>(원가표 엑셀 파일 1개) › <b>원가표</b>(시트 1장) 순으로 묶여 있습니다. 원가표마다 숙박·골프·차량·기타 원가와 항공(포함 또는 현지착)을 조합해 출발일별 원가와 판매가를 계산합니다. 원가표 이름 아래의 칸은 자동으로 만든 <b>상품 코드</b>(지역 · 항공 · 호텔 · 골프장 · 이동)입니다 — 코드는 <Link href="/mng/products/codes" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</Link>에서 등록합니다.</>}
         stats={[{ label: "지역", value: regions.length }, { label: "상품군", value: groups.length }, { label: "원가표", value: list.length }, { label: "운임 미수집", value: missing }]}
         actions={<>
           <Link href="/mng/products/new" className="admin-btn admin-btn--primary"><i className="ri-add-line" /> 새 원가표</Link>
@@ -108,7 +116,10 @@ export default async function ProductsPage() {
             <div className="admin-card__head">
               <div className="flex flex-wrap items-center gap-2">
                 <i className="ri-map-pin-2-fill text-lg text-[var(--admin-primary)]" />
-                <h2><span className="font-semibold text-[var(--admin-text-muted)]">{countryOf.get(region) ?? "일본"} ›</span> {region}</h2>
+                <h2><span className="font-semibold text-[var(--admin-text-muted)]">{regionCountry.get(region) || countryOf.get(region) || "일본"} ›</span> {region}</h2>
+                {(() => { const rc = codeBase.regions.find((r) => r.name === region)?.code; return rc
+                  ? <span className="admin-chip admin-chip--gray font-mono" title="지역 코드 — 상품 코드의 첫 자리">{rc}</span>
+                  : <Link href="/mng/products/codes" className="admin-chip admin-chip--warning" title="지역 코드가 없어 이 지역의 상품 코드가 미완성입니다. 기초데이터 · 상품 코드에서 등록하세요">지역 코드 없음</Link>; })()}
                 <span className="admin-card__desc">상품군 {regionGroups.length} · 원가표 {list.filter((p) => p.region === region).length}</span>
               </div>
               <Link href={`/mng/masters?region=${encodeURIComponent(region)}`} className="admin-btn admin-btn--light admin-btn--xs" title="이 지역의 호텔·골프장·차량 단가"><i className="ri-price-tag-3-line" /> 단가: 호텔 {count.hotel} · 골프장 {count.golf} · 차량 {count.vehicle}</Link>

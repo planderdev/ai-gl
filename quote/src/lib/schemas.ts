@@ -114,17 +114,25 @@ export const overridePatchSchema = z.object({
   }),
 });
 
+// 상품 코드의 호텔 · 골프장 · 이동 자리 코드. 보내지 않으면 지금 값을 지키고 빈 값이면 지운다(`resolveCode`) — 형식 검사도 거기서 한다
+const masterCode = z.string().max(12).optional();
 export const hotelSchema = z.object({
   id: z.string().optional(), name: z.string().min(1), region: z.string().min(1), nightlyRates: weekdayRates,
   seasons: z.array(z.object({ label: z.string(), from: date, to: date, rates: weekdayRates.partial() })).optional(),
-  dateRates: z.record(date, z.number()).optional(), roomBasis: z.string().optional(), memo: z.string().optional(),
+  dateRates: z.record(date, z.number()).optional(), roomBasis: z.string().optional(), memo: z.string().optional(), code: masterCode,
 });
 export const golfCourseSchema = z.object({
   id: z.string().optional(), name: z.string().min(1), region: z.string().min(1), tel: z.string().optional(), holes: z.number().int().default(18), playStyle: z.string().default("셀프플레이"),
   periods: z.array(z.object({ label: z.string().optional(), from: z.string(), to: z.string(), weekday: z.number().nullable(), weekend: z.number().nullable(), holiday: z.number().nullable(), style: z.string().optional() })),
-  notes: z.string().optional(),
+  notes: z.string().optional(), code: masterCode,
 });
-export const vehicleRuleSchema = z.object({ id: z.string().optional(), name: z.string().min(1), region: z.string().min(1), feesByWeekday: weekdayRates, memo: z.string().optional() });
+export const vehicleRuleSchema = z.object({ id: z.string().optional(), name: z.string().min(1), region: z.string().min(1), feesByWeekday: weekdayRates, memo: z.string().optional(), code: masterCode });
+/** 기초 코드를 고치는 동작(`/api/product-codes`). 형식 · 겹침 검사는 서비스(`products/codes-service.ts`)가 한다 */
+export const productCodeActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("region"), id: z.string().min(1).max(80).optional(), name: z.string().max(60).optional(), country: z.string().max(60), code: z.string().max(12) }),
+  z.object({ action: z.literal("code"), kind: z.enum(["hotel", "golf", "vehicle"]), id: z.string().min(1).max(200), code: z.string().max(12) }),
+  z.object({ action: z.literal("link"), id: z.string().min(1).max(80), name: z.string().min(1).max(60) }),
+]);
 export const settingsSchema = z.object({ exchangeRate: z.number().positive().optional(), margins: z.array(z.number()).optional(), holidays: z.array(date).optional() });
 
 const clipped = z.string().transform((v) => v.slice(0, 300)).default("");

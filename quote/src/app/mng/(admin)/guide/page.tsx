@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** 사용 가이드(원가표부터 정산·회계까지). 내용은 고정 문서이고, 숫자와 예시 링크만 현재 데이터에서 가져온다 */
 const SECTIONS = [
   ["structure", "구조 한눈에 보기"], ["menu", "메뉴 안내"], ["dashboard", "첫 화면(대시보드)"], ["types", "원가표 유형 두 가지"], ["input", "입력표로 만들기"], ["import", "기존 원가표 가져오기"], ["sheet", "원가표 보기·고치기"], ["settings", "원가표 설정"],
-  ["rates", "단가 고치기"], ["export", "엑셀 받기"], ["groups", "상품군 관리"], ["fares", "항공 운임"], ["rules", "계산 규칙"], ["inquiries", "문의관리"], ["bookings", "예약 현황·라운딩·실적"], ["settlements", "정산"], ["accounting", "회계"], ["customers", "고객 분석"], ["base", "인사 · 부가정보"], ["faq", "자주 묻는 질문"],
+  ["rates", "단가 고치기"], ["codes", "기초데이터 · 상품 코드"], ["export", "엑셀 받기"], ["groups", "상품군 관리"], ["fares", "항공 운임"], ["rules", "계산 규칙"], ["inquiries", "문의관리"], ["bookings", "예약 현황·라운딩·실적"], ["settlements", "정산"], ["accounting", "회계"], ["customers", "고객 분석"], ["base", "인사 · 부가정보"], ["faq", "자주 묻는 질문"],
 ] as const;
 
 function Section({ id, icon, title, children }: { id: string; icon: string; title: string; children: ReactNode }) {
@@ -82,14 +82,14 @@ export default async function GuidePage() {
           <table className="admin-table">
             <thead><tr><th>묶음</th><th>들어 있는 화면</th></tr></thead>
             <tbody>
-              <tr><td className="whitespace-nowrap"><b>상품/행사</b></td><td>상품 구조 · 원가표, 새 원가표, 엑셀 가져오기, 단가, 항공 운임, 차량 요금표</td></tr>
+              <tr><td className="whitespace-nowrap"><b>상품/행사</b></td><td>상품 구조 · 원가표, 새 원가표, 엑셀 가져오기, 단가, 항공 운임, 차량 요금표, <b>기초데이터</b>(기초데이터 · 상품 코드 · 국가 관리 · 지역 관리)</td></tr>
               <tr><td className="whitespace-nowrap"><b>상담/예약</b></td><td>문의관리 · 현지 현금 수취(관리자만) · 예약 목록 · 예약 등록 · 예약 현황 · 예약 캘린더 · 라운딩·숙박 현황 · 여권 정보 보관 현황 · <b>정산</b>(정산 현황 · 수지계산서 · 수익 현황) · 입금 현황 · 환불 현황 · 미수 현황 · 실적 현황. 정산은 따로 묶지 않고 여기에 있습니다 — 예약 한 건 안에서 그 정산을 엽니다.</td></tr>
               <tr><td className="whitespace-nowrap"><b>고객</b></td><td>고객 목록 · 고객 등록 · 고객 분석(여행 횟수 · 지역 상품 · 연령대 · 여행 기록)</td></tr>
               <tr><td className="whitespace-nowrap"><b>회계</b></td><td>지출결의서 · 은행 입금 · 지급 내역(정산 항목별) · 거래처별 지급 현황</td></tr>
               <tr><td className="whitespace-nowrap"><b>인사</b></td><td>직원 · 부서</td></tr>
               <tr><td className="whitespace-nowrap"><b>부가정보</b></td><td>사내 공지 · 안내 문구 템플릿 · 거래처 · 교통편 · 유류할증료 · 로그인 이력</td></tr>
               <tr><td className="whitespace-nowrap"><b>사이트관리</b></td><td>고객 사이트 · 포스터 상품 · 사이트 상품 · 이벤트 · VIP · 공지사항 · FAQ · 배너</td></tr>
-              <tr><td className="whitespace-nowrap"><b>설정 · 도움말</b></td><td>기본 · 결제 · 취소/환불 · 회계 · API 설정, 사용 가이드 · 기능소개서</td></tr>
+              <tr><td className="whitespace-nowrap"><b>설정 · 도움말</b></td><td>기본 · 결제 · 취소/환불 · 회계 · 상품 코드 · API 설정, 사용 가이드 · 기능소개서</td></tr>
             </tbody>
           </table>
         </div>
@@ -103,6 +103,7 @@ export default async function GuidePage() {
               <tr><td className="whitespace-nowrap"><Go href="/mng/products/new#import">원가표 엑셀 가져오기</Go></td><td>입력표(채워서 올리는 양식)나 기존에 쓰던 원가표 파일을 올려 상품군·원가표·단가를 한 번에 만듭니다.</td></tr>
               <tr><td className="whitespace-nowrap"><a href="/api/input-template" className="font-bold text-[var(--admin-primary)] hover:underline">입력표 빈 양식 받기</a></td><td>원가표를 만드는 데 필요한 값을 적는 엑셀 양식을 내려받습니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/mng/masters">호텔·골프장·차량 단가</Go></td><td>지역별 호텔 1박 단가, 골프장 그린피, 차량비와 환율·마진·일본 공휴일을 고칩니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/mng/products/codes">기초데이터 · 상품 코드</Go></td><td>국가 → 지역 → 호텔 → 골프장 → 이동(렌터카) 순서로 코드를 적어 두는 화면입니다. 원가표마다 자동으로 만들어진 상품 코드도 여기서 봅니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/mng/fares">항공 운임·크롤러</Go></td><td>항공사에서 수집한 날짜별 운임을 보고, 직접 입력하거나 수집을 요청합니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/mng/vehicles">차량 요금표(MK택시)</Go></td><td>MK택시 공항 송영 요금표를 도시별로 봅니다.</td></tr>
               <tr><td className="whitespace-nowrap">전체 원가표 다운로드</td><td>모든 원가표를 시트로 담은 엑셀 파일 하나를 받습니다.</td></tr>
@@ -233,6 +234,25 @@ export default async function GuidePage() {
           <li><b>기본 설정</b> — 새 원가표의 기본 환율·마진과 일본 공휴일 목록입니다. 공휴일은 골프 연휴 요금 판정에 쓰입니다.</li>
         </ul>
         <Tip>단가를 저장하면 그 단가를 쓰는 모든 원가표가 바로 다시 계산됩니다. 특정 날짜만 다르게 하고 싶으면 단가가 아니라 원가표의 그 날짜 셀에 직접 넣으세요.</Tip>
+      </Section>
+
+      <Section id="codes" icon="ri-barcode-line" title="기초데이터 · 상품 코드">
+        <p>원가표마다 <b>상품 코드</b>가 저절로 붙습니다. 코드는 손으로 적지 않고, 원가표에서 고른 <b>지역 → 항공 → 호텔 → 골프장 → 이동(렌터카)</b>의 코드를 그 순서로 이어 붙여 만듭니다. 예: 다카마쓰(TAK) · 에어서울(RS) · 호텔(SK) · 골프장(SG) · 차량(MV) → <code className="rounded bg-[var(--admin-surface-muted)] px-1 font-mono">TAKRSSKSGMV</code>.</p>
+        <p>그래서 코드가 붙으려면 기초데이터에 코드를 먼저 적어 두어야 합니다. <Go href="/mng/products/codes">기초데이터 · 상품 코드</Go> 화면에서 위에서부터 차례로 등록합니다.</p>
+        <Steps items={[
+          <><b>국가</b> — <Go href="/mng/cms/taxonomy-countries">국가 관리</Go>에 나라를 등록합니다(한국 · 일본 · 태국 · 베트남 …).</>,
+          <><b>지역</b> — 국가를 고르고 지역 이름과 <b>지역 코드</b>를 적습니다. 공항 코드처럼 영문 3자로 적습니다(예: 다카마쓰 TAK). 지역 관리의 슬러그 칸이 바로 이 코드입니다. 단가 · 원가표에서 이미 쓰고 있는 지역은 ‘미등록’으로 보이니 국가와 코드를 적고 <b>지역 등록</b>을 누릅니다. 지역 관리에 표기만 다른 이름(예: 다카마츠 ↔ 다카마쓰)으로 이미 등록해 두었다면 그 줄에 뜨는 <b>잇기</b>를 누르면 됩니다 — 이름이 같아야 코드가 이어집니다.</>,
+          <><b>호텔 · 골프장 · 이동</b> — 지역 버튼을 누른 뒤 항목마다 영문 · 숫자 2~4자 코드를 적습니다. 코드 칸에서 Enter 를 누르면 그 줄이 저장됩니다. <Go href="/mng/masters">단가 화면</Go>의 이름 옆 코드 칸에 적어도 같습니다.</>,
+          <>아래 <b>상품 코드</b> 표와 <Go href="/mng/products">상품 구조 · 원가표</Go>의 원가표 이름 아래에서 만들어진 코드를 확인합니다. 코드가 아직 없는 자리는 <code className="rounded bg-[var(--admin-surface-muted)] px-1 font-mono">??</code> 로 보이고 ‘미완성’으로 표시됩니다.</>,
+        ]} />
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li><b>현지착</b>(항공 미포함) 원가표는 항공 자리에 <b>NON</b> 이 들어갑니다. 호텔 · 골프장 · 차량이 없는 구성은 그 자리에 <b>00</b> 이 들어갑니다. 이 표기는 <Go href="/mng/cms/settings/product-code">설정 › 상품 코드 설정</Go>에서 바꿉니다.</li>
+          <li><b>옵션</b>(박수 · 홀수 · 기타 원가)은 코드에 넣지 않습니다. 구성이 같은 원가표는 코드가 같습니다.</li>
+          <li>호텔을 나눠 묵거나 골프장이 여러 곳이면 <b>첫 호텔 · 첫 라운드의 골프장</b> 코드가 들어갑니다.</li>
+          <li>기초 코드를 고치면 그 코드를 쓰는 상품 코드도 함께 바뀝니다(코드를 따로 저장해 두지 않습니다).</li>
+          <li>지역 코드는 서로 겹치면 안 됩니다. 호텔 · 골프장 · 이동 코드는 같은 지역 안에서 겹쳐도 저장되지만 ‘같은 코드’로 표시됩니다.</li>
+        </ul>
+        <Tip>호텔 · 골프장 · 차량을 새로 등록할 때는 지역을 먼저 고릅니다. 고를 지역이 없으면 이 화면에서 국가 → 지역부터 등록하세요.</Tip>
       </Section>
 
       <Section id="export" icon="ri-file-excel-2-line" title="엑셀 받기">
