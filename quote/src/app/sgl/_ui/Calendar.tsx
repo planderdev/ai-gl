@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { manwon } from "@/lib/sgl/config";
+import { Icon } from "./icons";
 
 const WD = ["월", "화", "수", "목", "금", "토", "일"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -9,7 +10,7 @@ const shift = (ym: string, n: number) => { const [y, m] = ym.split("-").map(Numb
 export interface DayInfo { price?: number | null; disabled?: boolean; mark?: boolean; low?: boolean }
 
 /**
- * 월 달력(월요일 시작). from~to 를 주면 양 끝은 검은 칸, 사이는 살구색 띠로 칠한다.
+ * 월 달력(월요일 시작). from~to 를 주면 양 끝은 남색 동그라미, 사이는 옅은 띠로 칠한다.
  * day 가 날짜별 정보를 돌려주면 가격·출발 가능 표시를 그린다.
  */
 export default function Calendar({ start, min, max, from, to, onPick, day, priced, foot }: {
@@ -24,9 +25,9 @@ export default function Calendar({ start, min, max, from, to, onPick, day, price
   return (
     <div className={`sgl-cal ${priced ? "sgl-cal--price" : ""}`}>
       <div className="sgl-cal__head">
-        <button type="button" className="sgl-cal__nav" aria-label="이전 달" disabled={ym <= min.slice(0, 7)} onClick={() => setYm(shift(ym, -1))}>‹</button>
+        <button type="button" className="sgl-cal__nav" aria-label="이전 달" disabled={ym <= min.slice(0, 7)} onClick={() => setYm(shift(ym, -1))}><Icon name="prev" size={16} stroke={2} /></button>
         <span aria-live="polite">{y}년 {m}월</span>
-        <button type="button" className="sgl-cal__nav" aria-label="다음 달" disabled={!!max && ym >= max.slice(0, 7)} onClick={() => setYm(shift(ym, 1))}>›</button>
+        <button type="button" className="sgl-cal__nav" aria-label="다음 달" disabled={!!max && ym >= max.slice(0, 7)} onClick={() => setYm(shift(ym, 1))}><Icon name="next" size={16} stroke={2} /></button>
       </div>
       <div className="sgl-cal__grid">
         {WD.map((w) => <span key={w} className="sgl-cal__wd">{w}</span>)}

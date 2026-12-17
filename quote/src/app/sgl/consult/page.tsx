@@ -27,9 +27,9 @@ export default async function ConsultPage({ searchParams }: Props) {
       <div className="sgl-narrow">
         <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><span>상담 문의</span></nav>
         <h1 className="sgl-h1">상담 문의</h1>
-        <p className="sgl-sub" style={{ marginBottom: 26 }}>일정·인원·예산을 알려 주시면 담당자가 맞는 상품과 출발일을 안내해 드립니다.</p>
+        <p className="sgl-sub" style={{ marginBottom: 32 }}>일정·인원·예산을 알려 주시면 담당자가 맞는 상품과 출발일을 안내해 드립니다.</p>
         <div className="sgl-two">
-          <section className="sgl-panel">
+          <section className="sgl-panel sgl-panel--plain">
             <ConsultForm tel={config.tel} retention={config.inquiryRetention} regions={[...new Set(packages.map((p) => p.region))]} packages={packages.map((p) => ({ id: p.id, title: `${p.title}${p.airline ? ` (${p.airline})` : ""}`, region: p.region }))}
               initial={{ packageId, sheetId: hit?.sheet.id ?? "", date, people: one(sp.pax).replace(/\D/g, "").slice(0, 2), message: poster ? `[포스터 상품] ${poster.title} 문의드립니다.` : "" }} />
           </section>

@@ -17,8 +17,8 @@ export default async function LookupPage({ searchParams }: Props) {
       <div className="sgl-narrow" style={{ maxWidth: 520 }}>
         <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><span>예약 조회</span></nav>
         <h1 className="sgl-h1">예약 조회 · 결제</h1>
-        <p className="sgl-sub" style={{ marginBottom: 26 }}>예약번호와 예약자 휴대폰 번호로 예약 현황을 확인하고 결제를 이어서 진행할 수 있습니다.</p>
-        <section className="sgl-panel"><LookupForm initialNo={no} tel={config.tel} /></section>
+        <p className="sgl-sub" style={{ marginBottom: 32 }}>예약번호와 예약자 휴대폰 번호로 예약 현황을 확인하고 결제를 이어서 진행할 수 있습니다.</p>
+        <section className="sgl-panel sgl-panel--plain"><LookupForm initialNo={no} tel={config.tel} /></section>
         <p className="sgl-small" style={{ marginTop: 18 }}>예약번호를 잊으셨다면 고객센터 <a href={`tel:${config.tel}`}><b>{config.tel}</b></a> ({config.hours})로 연락해 주세요.</p>
       </div>
     </div>

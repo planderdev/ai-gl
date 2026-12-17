@@ -2,44 +2,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { sized, type SglConfig } from "@/lib/sgl/config";
+import { CARD_PHOTO_W, sized, type SglConfig } from "@/lib/sgl/config";
 import { Icon } from "./icons";
 import { LogoMark } from "./Logo";
-
-/* ---------- 커서: 포인터를 따라다니는 회색 원 ---------- */
-const CLICKABLE = "a, button, [role='button'], label, summary, select, input[type='checkbox'], input[type='radio'], .sgl-card";
-function Cursor() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    const root = el?.closest(".sgl");
-    if (!el || !root || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    root.classList.add("has-cursor");
-    el.classList.toggle("is-rec", new URLSearchParams(window.location.search).has("rec"));
-    const move = (e: PointerEvent) => {
-      el.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-      el.classList.add("is-on");
-      const t = e.target instanceof Element ? e.target : null;
-      el.classList.toggle("is-hover", !!t?.closest(CLICKABLE));
-      el.classList.toggle("is-text", !!t?.closest("input:not([type='checkbox']):not([type='radio']), textarea"));
-    };
-    const down = () => el.classList.add("is-down");
-    const up = () => el.classList.remove("is-down");
-    const leave = () => el.classList.remove("is-on");
-    window.addEventListener("pointermove", move, { passive: true });
-    window.addEventListener("pointerdown", down);
-    window.addEventListener("pointerup", up);
-    document.documentElement.addEventListener("pointerleave", leave);
-    return () => {
-      root.classList.remove("has-cursor");
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerdown", down);
-      window.removeEventListener("pointerup", up);
-      document.documentElement.removeEventListener("pointerleave", leave);
-    };
-  }, []);
-  return <div ref={ref} className="sgl-cursor" aria-hidden />;
-}
 
 /* ---------- 공유 요소 비행: 카드 사진이 상세의 큰 사진 자리로 날아간다 ---------- */
 type Rect = { left: number; top: number; width: number; height: number };
@@ -47,48 +12,63 @@ interface Flight { start: (el: Element, src: string, href: string) => void; land
 const FlightContext = createContext<Flight>({ start: () => {}, land: () => false });
 export const useFlight = () => useContext(FlightContext);
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const FLIGHT_MS = 900;
+const FLIGHT_MS = 650;
+/**
+ * 날아가는 중인 사진. 홈(`/`)과 상세(`/sgl/p/…`)는 서로 다른 layout 이 그려서 넘어갈 때 이 틀이 통째로 새로 그려진다
+ * → ref 가 아니라 모듈에 두어야 새 틀이 이어받는다.
+ */
+let pending: { src: string; from: Rect; timer: number } | null = null;
+const place = (node: HTMLElement, r: Rect, radius: number) => Object.assign(node.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, borderRadius: `${radius}px` });
 
 function FlightProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const layer = useRef<HTMLDivElement>(null);
-  const pending = useRef<{ src: string; from: Rect; timer: number } | null>(null);
 
   const clear = useCallback(() => {
-    if (pending.current) window.clearTimeout(pending.current.timer);
-    pending.current = null;
+    if (pending) window.clearTimeout(pending.timer);
+    pending = null;
     if (layer.current) layer.current.style.display = "none";
   }, []);
 
   const start = useCallback((el: Element, src: string, href: string) => {
     const node = layer.current;
     if (node && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const r = el.getBoundingClientRect();
-      const from = { left: r.left, top: r.top, width: r.width, height: r.height };
-      Object.assign(node.style, { display: "block", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, borderRadius: "12px", backgroundImage: `url("${sized(src, 700)}")`, opacity: "1" });
+      const { left, top, width, height } = el.getBoundingClientRect();
+      const from = { left, top, width, height };
       clear();
+      place(node, from, 12);
+      node.style.backgroundImage = `url("${sized(src, CARD_PHOTO_W)}")`;
       node.style.display = "block";
-      pending.current = { src, from, timer: window.setTimeout(clear, 6000) }; // 상세가 끝내 뜨지 않으면 치운다
+      pending = { src, from, timer: window.setTimeout(clear, 6000) }; // 상세가 끝내 뜨지 않으면 치운다
     }
     router.push(href);
   }, [clear, router]);
 
   const land = useCallback((src: string, target: HTMLElement) => {
-    const p = pending.current, node = layer.current;
+    const p = pending, node = layer.current;
     if (!p || !node) return false; // 날아오는 사진이 없거나 이미 내려앉는 중(개발 모드는 효과를 두 번 실행한다)
     if (p.src !== src) { clear(); return false; }
     window.clearTimeout(p.timer);
-    pending.current = null;
+    pending = null;
+    // 틀이 새로 그려졌으면 이 층도 새것이다 → 떠난 자리에 같은 사진을 다시 놓는다
+    place(node, p.from, 12);
+    node.style.backgroundImage = `url("${sized(src, CARD_PHOTO_W)}")`;
+    node.style.display = "block";
     target.classList.add("is-flying");
     const begin = () => {
-      const r = target.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
       const t0 = performance.now();
       const step = (now: number) => {
-        const t = Math.min(1, (now - t0) / FLIGHT_MS), e = easeInOutCubic(t);
+        const t = Math.min(1, Math.max(0, now - t0) / FLIGHT_MS), e = easeInOutCubic(t);
         const lerp = (a: number, b: number) => a + (b - a) * e;
-        Object.assign(node.style, { left: `${lerp(p.from.left, r.left)}px`, top: `${lerp(p.from.top, r.top)}px`, width: `${lerp(p.from.width, r.width)}px`, height: `${lerp(p.from.height, r.height)}px`, borderRadius: `${lerp(12, 10)}px` });
+        place(node, { left: lerp(p.from.left, to.left), top: lerp(p.from.top, to.top), width: lerp(p.from.width, to.width), height: lerp(p.from.height, to.height) }, lerp(12, 0));
         if (t < 1) requestAnimationFrame(step);
-        else { target.classList.remove("is-flying"); node.style.display = "none"; }
+        else {
+          // 큰 사진을 다 받기 전이면 날아온 사진이 그 자리에 남아 보이게 밑에 깔아 둔다
+          target.style.backgroundImage = node.style.backgroundImage;
+          target.classList.remove("is-flying");
+          node.style.display = "none";
+        }
       };
       requestAnimationFrame(step);
     };
@@ -99,22 +79,28 @@ function FlightProvider({ children }: { children: ReactNode }) {
 
   return (
     <FlightContext.Provider value={{ start, land }}>
-      {children}
+      {/* 화면(children)보다 앞에 둔다 — 상세의 사진 띠가 land 를 부를 때 이 층의 ref 가 이미 붙어 있어야 한다 */}
       <div ref={layer} className="sgl-flight" style={{ display: "none" }} aria-hidden />
+      {children}
     </FlightContext.Provider>
   );
 }
 
-/* ---------- 내비게이션 ---------- */
+/* ---------- 머리줄 ---------- */
+const LINKS = [
+  { href: "/#stays", label: "골프여행 상품" },
+  { href: "/#how", label: "이용 방법" },
+  { href: "/sgl/consult", label: "상담 문의" },
+  { href: "/sgl/lookup", label: "예약 조회" },
+];
 function Nav({ config }: { config: ChromeConfig }) {
   const path = usePathname();
-  const onHero = path === "/";
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > window.innerHeight * 0.3);
+    const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -127,37 +113,25 @@ function Nav({ config }: { config: ChromeConfig }) {
     return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
   }, [open]);
 
+  const links = LINKS.map((l) => <Link key={l.href} href={l.href} aria-current={path === l.href ? "page" : undefined}>{l.label}</Link>);
   return (
-    <header className={`sgl-nav ${!onHero || scrolled ? "is-solid" : ""}`}>
-      <div className="sgl-nav__left">
-        <Link href="/" className="sgl-logo" aria-label={`${config.brand} 홈`}><LogoMark brand={config.brand} /></Link>
-        <span className="sgl-nav__divider" aria-hidden />
-        <span className="sgl-nav__tag">일본 골프여행 <Icon name="chevron" size={12} /></span>
-      </div>
+    <header className={`sgl-nav ${scrolled || open ? "is-scrolled" : ""}`}>
+      <Link href="/" className="sgl-logo" aria-label={`${config.brand} 홈`}><LogoMark brand={config.brand} /></Link>
       <nav className="sgl-nav__links" aria-label="주요 메뉴">
-        <Link href="/#stays">골프여행 상품</Link>
-        <Link href="/#how">이용 방법</Link>
-        <Link href="/sgl/consult">상담 문의</Link>
+        {links}
+        <span className="sgl-nav__divider" aria-hidden />
+        {config.kakaoUrl && <a href={config.kakaoUrl} target="_blank" rel="noreferrer">카카오톡 상담</a>}
+        <a href={`tel:${config.tel}`} className="sgl-nav__tel" aria-label={`고객센터 ${config.tel}`}><Icon name="phone" size={18} /> {config.tel}</a>
       </nav>
-      <div className="sgl-nav__right">
-        <Link href="/sgl/lookup" className="sgl-nav__host">예약 조회</Link>
-        <a href={`tel:${config.tel}`} className="sgl-nav__icon" aria-label={`고객센터 ${config.tel}`}><Icon name="globe" size={21} stroke={1.3} /></a>
-        <div className="sgl-nav__menu" ref={menu}>
-          <button type="button" className="sgl-nav__pill" aria-expanded={open} aria-label="메뉴" onClick={() => setOpen(!open)}>
-            <Icon name="menu" size={17} />
-            <span className="sgl-nav__user"><Icon name="user" size={14} stroke={1.8} /></span>
-          </button>
-          {open && (
-            <div className="sgl-menu" onClick={() => setOpen(false)}>
-              <Link href="/#stays"><Icon name="flag" /> 골프여행 상품</Link>
-              <Link href="/sgl/consult"><Icon name="chat" /> 상담 문의</Link>
-              <Link href="/sgl/lookup"><Icon name="search" /> 예약 조회 · 결제</Link>
-              <hr />
-              <a href={`tel:${config.tel}`}><Icon name="phone" /> {config.tel}</a>
-              {config.kakaoUrl && <a href={config.kakaoUrl} target="_blank" rel="noreferrer"><Icon name="chat" /> 카카오톡 상담</a>}
-            </div>
-          )}
-        </div>
+      <div className="sgl-nav__menu" ref={menu}>
+        <button type="button" className="sgl-nav__btn" aria-expanded={open} aria-label={open ? "메뉴 닫기" : "메뉴 열기"} onClick={() => setOpen(!open)}><Icon name={open ? "x" : "menu"} size={24} /></button>
+        {open && (
+          <nav className="sgl-menu" aria-label="주요 메뉴" onClick={() => setOpen(false)}>
+            {links}
+            {config.kakaoUrl && <a href={config.kakaoUrl} target="_blank" rel="noreferrer">카카오톡 상담</a>}
+            <a href={`tel:${config.tel}`}><Icon name="phone" size={18} /> {config.tel}</a>
+          </nav>
+        )}
       </div>
     </header>
   );
@@ -174,21 +148,44 @@ export default function Chrome({ config, children }: { config: ChromeConfig; chi
     <FlightProvider>
       <Nav config={config} />
       {children}
-      <Cursor />
     </FlightProvider>
   );
 }
 
-/** 상세의 큰 사진. 카드에서 날아온 사진이 내려앉은 뒤 선명한 사진으로 바뀐다 */
-export function LandingPhoto({ src, children }: { src: string; children?: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
+/**
+ * 상세 맨 위의 사진 띠. 손가락으로 밀거나 양쪽 단추로 넘기고, 오른쪽 아래에 몇 번째 사진인지 적는다.
+ * 카드를 누르고 들어오면 그 카드의 사진이 날아와 첫 사진 자리에 내려앉는다(그동안 띠는 가려 둔다).
+ */
+export function Gallery({ photos, title }: { photos: string[]; title: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
   const { land } = useFlight();
-  useLayoutEffect(() => { if (ref.current) land(src, ref.current); }, [land, src]);
+  const first = photos[0];
+  useLayoutEffect(() => { if (box.current) land(first, box.current); }, [land, first]);
+
+  const move = (dir: 1 | -1) => {
+    const el = track.current;
+    if (!el) return;
+    const next = (at + dir + photos.length) % photos.length;
+    // 끝에서 처음으로 돌아갈 때는 지나온 사진을 되감지 않고 바로 바꾼다
+    el.scrollTo({ left: next * el.clientWidth, behavior: Math.abs(next - at) > 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   return (
-    <div ref={ref} className="sgl-main-photo">
-      <i style={{ backgroundImage: `url("${sized(src, 700)}")` }} />
-      <i style={{ backgroundImage: `url("${sized(src, 1400)}")` }} />
-      {children}
+    <div ref={box} className="sgl-gallery" role="group" aria-label={`${title} 사진`}>
+      <div ref={track} className="sgl-gallery__track" onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
+        {photos.map((src, i) => (
+          // eslint-disable-next-line @next/next/no-img-element -- 크기를 주소로 정하는 외부 사진이라 이미지 최적화를 거치지 않는다
+          <img key={src} src={sized(src, 2000)} alt={`${title} 사진 ${i + 1}`} loading={i === 0 ? "eager" : "lazy"} />
+        ))}
+      </div>
+      {photos.length > 1 && (
+        <>
+          <button type="button" className="sgl-gallery__arrow is-prev" aria-label="이전 사진" onClick={() => move(-1)}><Icon name="prev" size={20} stroke={1.8} /></button>
+          <button type="button" className="sgl-gallery__arrow is-next" aria-label="다음 사진" onClick={() => move(1)}><Icon name="next" size={20} stroke={1.8} /></button>
+          <span className="sgl-gallery__count" aria-live="polite">{at + 1} / {photos.length}</span>
+        </>
+      )}
     </div>
   );
 }

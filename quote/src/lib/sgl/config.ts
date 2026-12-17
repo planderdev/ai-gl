@@ -17,9 +17,6 @@ export const SGL_DEFAULTS = {
   address: "제주특별자치도 제주시 전농로 119, 909호",
 } as const;
 
-/** 구름 레이어(검은 바탕의 흰 구름 → mix-blend-mode: screen 으로 합성) */
-export const CLOUD_IMAGE = "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261115_005635_6590354a-216c-40a2-9f84-93abe97dc7b1.png&w=2400&q=85";
-
 /** 관리자에서 사진을 지정하지 않았을 때 쓰는 기본 사진(Unsplash). 실제 골프장·호텔 사진이 아니라 분위기 예시다 */
 const PHOTO = {
   golfMist: "1592937238247-cd0090e02f65",
@@ -42,19 +39,22 @@ const unsplash = (id: string) => `https://images.unsplash.com/photo-${id}`;
 export const CARD_PHOTOS = [PHOTO.golfMist, PHOTO.golfAerial, PHOTO.golfLinks, PHOTO.golfBunker, PHOTO.golfFriends, PHOTO.golfBall, PHOTO.golfCourseMap, PHOTO.golfSwing].map(unsplash);
 export const GALLERY_PHOTOS = [PHOTO.roomModern, PHOTO.golfBall, PHOTO.ryokan, PHOTO.golfSwing, PHOTO.roomClassic].map(unsplash);
 
-/** 사진 주소에 너비를 붙인다. Unsplash·higgs 는 주소로 크기를 바꾸고, 그 밖의 주소는 그대로 쓴다 */
+/** 사진 주소에 너비를 붙인다. Unsplash 는 주소로 크기를 바꾸고, 그 밖의 주소는 그대로 쓴다 */
 export function sized(url: string, w: number): string {
   if (url.startsWith("https://images.unsplash.com/")) return `${url.split("?")[0]}?auto=format&fit=crop&w=${w}&q=80`;
-  if (url.startsWith("https://images.higgs.ai/")) return url.replace(/([?&])w=\d+/, `$1w=${w}`);
   return url;
 }
 
-export interface HeroSlide { title: string[]; photo: string; position: string; thumb: string; heading: string; desc: string }
+/** 상품 카드 사진의 폭. 상세로 날아가는 사진도 같은 크기를 써야 이미 받아 둔 파일이 바로 보인다 */
+export const CARD_PHOTO_W = 900;
+
+/** title 은 한 줄에 하나씩(두 줄까지), position 은 사진에서 꼭 보여야 하는 자리(object-position) */
+export interface HeroSlide { title: string[]; desc: string; photo: string; position: string }
 /** 히어로 3장. 마지막 장의 설명은 화면에서 판매 중인 지역 이름으로 바뀐다 */
 export const HERO_SLIDES: HeroSlide[] = [
-  { title: ["TEE OFF IN JAPAN"], photo: unsplash(PHOTO.golfMist), position: "center 58%", thumb: unsplash(PHOTO.golfSwing), heading: "일본 골프여행", desc: "항공·숙박·그린피·차량을 한 번에. 출발일별 요금을 확인하고 바로 예약하세요" },
-  { title: ["STAY BY THE ONSEN"], photo: unsplash(PHOTO.ryokan), position: "center 55%", thumb: unsplash(PHOTO.roomModern), heading: "온천과 숙소", desc: "라운드를 마치면 온천으로. 골프장에서 가까운 호텔을 골라 담았습니다" },
-  { title: ["EXPLORE", "JAPAN"], photo: unsplash(PHOTO.pagodaDusk), position: "center 40%", thumb: unsplash(PHOTO.kyotoStreet), heading: "여행지 둘러보기", desc: "시코쿠와 규슈, 직항으로 닿는 일본 골프 여행지" },
+  { title: ["이번 라운드는", "일본에서"], desc: "항공 · 숙박 · 그린피 · 차량을 한 번에 준비해 드립니다", photo: unsplash(PHOTO.golfMist), position: "center 62%" },
+  { title: ["라운드를 마치면", "온천으로"], desc: "골프장에서 가까운 호텔을 골라 담았습니다", photo: unsplash(PHOTO.ryokan), position: "center 55%" },
+  { title: ["직항으로 닿는", "일본 골프 여행지"], desc: "시코쿠와 규슈의 골프 코스", photo: unsplash(PHOTO.pagodaDusk), position: "center 40%" },
 ];
 
 export interface RegionInfo { en: string; area: string; blurb: string }

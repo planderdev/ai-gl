@@ -22,7 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { title: TITLE, description: DESCRIPTION, url: "/", siteName: "SGL", locale: "ko_KR", type: "website" },
   };
 }
-export const viewport: Viewport = { themeColor: "#dfe5f3" };
+/** 안쪽 화면은 흰 바탕. 어두운 홈(`/`)은 `src/app/page.tsx` 가 자기 색을 쓴다 */
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 /**
  * 고객 사이트 공통 틀: 관리자 설정의 공개 스위치·사이트 상태(정상/점검/비공개)와 연락처·사업자 정보를 따른다.

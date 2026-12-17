@@ -33,7 +33,7 @@ function Consent({ id, checked, onChange, error, label, children }: { id: string
     <div>
       <label className="sgl-check"><input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={!!error} /><span>{label}</span></label>
       {children && <details className="sgl-terms"><summary>내용 보기</summary>{children}</details>}
-      {error && <p className="sgl-error" style={{ marginLeft: 29 }}>{error}</p>}
+      {error && <p className="sgl-error" style={{ marginLeft: 30 }}>{error}</p>}
     </div>
   );
 }
@@ -211,9 +211,9 @@ export function ConsultForm({ packages, regions, initial, tel, retention = INQUI
   if (done) return (
     <div className="sgl-done">
       <span className="sgl-done__mark"><Icon name="check" size={30} stroke={2.2} /></span>
-      <h2 className="sgl-h3" style={{ fontSize: 26 }}>상담 신청이 접수되었습니다</h2>
+      <h2 className="sgl-h2" style={{ marginBottom: 10 }}>상담 신청이 접수되었습니다</h2>
       <p className="sgl-muted"><b>{v.name.trim()}</b>님, 남겨 주신 연락처로 담당자가 {v.contact === "kakao" ? "카카오톡" : "전화"}로 연락드릴게요.</p>
-      <p style={{ marginTop: 22 }}><Link className="sgl-btn sgl-btn--ink" href="/#stays">골프여행 상품 보기</Link></p>
+      <p style={{ marginTop: 22 }}><Link className="sgl-btn" href="/#stays">골프여행 상품 보기</Link></p>
     </div>
   );
 
@@ -296,7 +296,7 @@ export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = fal
   if (done) return (
     <div className="sgl-done" role="status">
       <span className="sgl-done__mark"><Icon name="check" size={30} stroke={2.2} /></span>
-      <h2 className="sgl-h3" style={{ fontSize: 26 }}>문의가 접수되었습니다</h2>
+      <h2 className="sgl-h2" style={{ marginBottom: 10 }}>문의가 접수되었습니다</h2>
       <p className="sgl-muted"><b>{v.name.trim()}</b>님, 남겨 주신 연락처로 담당자가 {v.contact === "kakao" ? "카카오톡" : "전화"}로 연락드릴게요.</p>
       <p className="sgl-muted" style={{ marginTop: 6 }}>상담 시간은 {hours}입니다. 급하시면 고객센터 <a href={`tel:${tel}`} style={{ whiteSpace: "nowrap" }}><b>{tel}</b></a>로 연락해 주세요.</p>
       {confirmNotice && <p className="sgl-muted" style={{ marginTop: 6 }}>접수 확인은 카카오 알림톡으로도 보내 드립니다. 알림톡이 오지 않아도 문의는 정상 접수되었습니다.</p>}
@@ -366,7 +366,7 @@ export function LookupForm({ initialNo, tel }: { initialNo: string; tel: string 
       <Field id="lookup-no" label="예약번호" help="예약 접수 화면에 표시된 SGL로 시작하는 번호"><input id="lookup-no" className="sgl-input" value={no} onChange={(e) => setNo(e.target.value.toUpperCase())} autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={30} placeholder="SGL261122ABCDE" /></Field>
       <Field id="lookup-phone" label="예약자 휴대폰 번호"><input id="lookup-phone" className="sgl-input" type="tel" inputMode="numeric" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} autoComplete="tel-national" placeholder="010-1234-5678" /></Field>
       {error && <p className="sgl-alert sgl-alert--bad" role="alert">{error}</p>}
-      <button type="submit" className="sgl-btn sgl-btn--ink sgl-btn--full" disabled={busy}>{busy ? "조회 중…" : "예약 조회"}</button>
+      <button type="submit" className="sgl-btn sgl-btn--full" disabled={busy}>{busy ? "조회 중…" : "예약 조회"}</button>
     </form>
   );
 }

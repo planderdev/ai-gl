@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { addDaysIso, airportName, cancelPolicy, dateKo, depositOf, sized, won, type PublicPackage, type PublicSheet, type SglConfig } from "@/lib/sgl/config";
+import { addDaysIso, airportName, cancelPolicy, dateKo, depositOf, won, type PublicPackage, type PublicSheet, type SglConfig } from "@/lib/sgl/config";
 import Calendar from "./Calendar";
-import { LandingPhoto } from "./Chrome";
+import { Gallery } from "./Chrome";
 import { Icon, type IconName } from "./icons";
 import { useWish } from "./wish";
 
@@ -28,6 +28,26 @@ function itinerary(sheet: PublicSheet) {
   });
 }
 
+/** 화면에 보이는 구역에 밑줄이 따라오는 안쪽 차례 */
+function Tabs({ items }: { items: { id: string; label: string }[] }) {
+  const [on, setOn] = useState(items[0].id);
+  const ids = items.map((x) => x.id).join(",");
+  useEffect(() => {
+    const onScroll = () => {
+      const list = ids.split(",");
+      const line = window.innerHeight * 0.32;
+      const passed = list.filter((id) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <= line);
+      // 맨 아래까지 내려오면 짧은 마지막 구역도 켜지게 한다
+      const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      setOn(end ? list[list.length - 1] : passed.at(-1) ?? list[0]);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [ids]);
+  return <nav className="sgl-tabs" aria-label="상품 안내 차례">{items.map((x) => <a key={x.id} href={`#${x.id}`} aria-current={on === x.id ? "true" : undefined}>{x.label}</a>)}</nav>;
+}
+
 export default function Detail({ pkg, config, initial }: { pkg: PublicPackage; config: Cfg; initial: { sheet?: string; date?: string; pax?: number } }) {
   const [sheetId, setSheetId] = useState(() => pkg.sheets.find((s) => s.id === initial.sheet)?.id ?? pkg.sheets[0].id);
   const sheet = pkg.sheets.find((s) => s.id === sheetId) ?? pkg.sheets[0];
@@ -36,8 +56,7 @@ export default function Detail({ pkg, config, initial }: { pkg: PublicPackage; c
   const [pax, setPax] = useState(() => Math.min(config.maxPax, Math.max(config.minPax, initial.pax || sheet.paxBasis || config.minPax)));
   const [calOpen, setCalOpen] = useState(false);
   const [liked, toggleLike] = useWish(pkg.id);
-  const photos = [pkg.image, ...pkg.gallery];
-  const [main, setMain] = useState(0);
+  const photos = [...new Set([pkg.image, ...pkg.gallery])];
   const dates = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,58 +85,61 @@ export default function Detail({ pkg, config, initial }: { pkg: PublicPackage; c
   const days = itinerary(sheet);
   const policy = cancelPolicy(config);
 
+  const kinds = [...new Set(pkg.sheets.map((s) => `${s.nights}박 ${s.holes}홀`))];
+  const rows: [string, string][] = [
+    ["여행지", `${pkg.region}, ${pkg.area}`],
+    ["항공", sheet.saleType === "air" ? `왕복 항공 포함${pkg.airline ? ` · ${pkg.airline}` : ""}` : "현지 합류(항공 별도)"],
+    ["출발", `${open.length}일 출발 가능${lowest[0] ? ` · 최저가 ${dateKo(lowest[0])}` : ""}`],
+    ["운영", "SGL 골프여행팀"],
+  ];
+
   return (
     <>
-      <div className="sgl-detail">
-        <div>
-          <LandingPhoto src={photos[main]}>
-            <button type="button" className={`sgl-heart ${liked ? "is-on" : ""}`} aria-pressed={liked} aria-label={liked ? "찜 해제" : "찜하기"} onClick={toggleLike}><Icon name="heart" size={16} stroke={1.7} /></button>
-          </LandingPhoto>
-          <div className="sgl-thumbs sgl-rise" style={{ "--i": 1 } as React.CSSProperties}>
-            {photos.slice(1, 4).map((src, k) => (
-              <button key={src} type="button" aria-label={`사진 ${k + 2} 크게 보기`} className={main === k + 1 ? "is-on" : ""} style={{ backgroundImage: `url("${sized(src, 500)}")` }} onClick={() => setMain(main === k + 1 ? 0 : k + 1)}>
-                {k === 2 && photos.length > 4 && <em>+{photos.length - 4}</em>}
-              </button>
-            ))}
-          </div>
-        </div>
+      <Gallery photos={photos} title={pkg.title} />
+      <div className="sgl-wrap">
+        <nav className="sgl-crumb" aria-label="현재 위치">
+          <Link href="/">홈</Link><span aria-hidden>›</span>
+          <Link href="/#stays">골프여행 상품</Link><span aria-hidden>›</span>
+          <span>{pkg.title}</span>
+        </nav>
+        <div className="sgl-detail">
+          <header className="sgl-detail__head">
+            <div className="sgl-detail__title">
+              <div><h1 className="sgl-h1">{pkg.title}</h1><p>{pkg.country}, {pkg.region}</p></div>
+              <button type="button" className={`sgl-heart ${liked ? "is-on" : ""}`} aria-pressed={liked} aria-label={liked ? "찜 해제" : "찜하기"} onClick={toggleLike}><Icon name="heart" size={26} stroke={1.5} /></button>
+            </div>
+            <ul className="sgl-tags">{kinds.map((k) => <li key={k}>{k}</li>)}<li>{pkg.saleTypes.includes("air") ? "항공 포함" : "현지 합류"}</li></ul>
+            <dl className="sgl-rows">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          </header>
 
-        <div>
-          <h1 className="sgl-h1 sgl-rise" style={{ "--i": 0 } as React.CSSProperties}>{pkg.title}</h1>
-          <p className="sgl-host sgl-rise" style={{ "--i": 1 } as React.CSSProperties}><i>SGL</i> SGL 골프여행팀 운영 · {pkg.region}, {pkg.area}{pkg.airline ? ` · ${pkg.airline}` : ""}</p>
-
-          <div className="sgl-about sgl-rise" style={{ "--i": 2 } as React.CSSProperties}>
-            <h2 className="sgl-h3">상품 소개</h2>
-            <p>{pkg.description || `${pkg.area}의 ${pkg.region}에서 즐기는 ${pkg.sheets.map((s) => `${s.nights}박 ${s.holes}홀`).filter((v, i, a) => a.indexOf(v) === i).join(" · ")} 골프여행입니다. ${pkg.summary}`}</p>
-            {pkg.highlights.length > 0 && <ul>{pkg.highlights.map((h) => <li key={h}><Icon name="check" size={15} stroke={2} />{h}</li>)}</ul>}
-          </div>
-
-          <div className="sgl-panel sgl-book sgl-rise" style={{ "--i": 3 } as React.CSSProperties}>
+          <aside className="sgl-detail__book sgl-panel" aria-label="예약">
             <p className="sgl-book__price">
-              {dep?.p != null ? <>{won(dep.p)} <small>/1인 · {dateKo(dep.d)} 출발</small></> : sheet.minPrice != null ? <>{won(sheet.minPrice)}~ <small>/1인</small></> : <>가격 문의 <small>상담으로 안내해 드려요</small></>}
+              {dep?.p != null ? <><small>{dateKo(dep.d)} 출발, 1인</small>{won(dep.p)}</> : sheet.minPrice != null ? <><small>1인 최저가</small>{won(sheet.minPrice)}~</> : <><small>상담으로 안내해 드려요</small>가격 문의</>}
             </p>
             {pkg.sheets.length > 1 && (
               <div className="sgl-seg" role="group" aria-label="일정 선택">
                 {pkg.sheets.map((s) => <button key={s.id} type="button" aria-pressed={s.id === sheet.id} className={s.id === sheet.id ? "is-on" : ""} onClick={() => chooseSheet(s.id)}>{s.label}<small>{s.minPrice != null ? `${won(s.minPrice)}~` : "가격 문의"}</small></button>)}
               </div>
             )}
-            <div className="sgl-dates" ref={dates}>
-              <button type="button" aria-expanded={calOpen} onClick={() => setCalOpen(!calOpen)}><small>가는 날</small><b>{date ? dateKo(date) : "출발일 선택"}</b></button>
-              <div><small>오는 날</small><b>{date ? dateKo(addDaysIso(date, sheet.nights)) : `${sheet.nights}박 ${sheet.nights + 1}일`}</b></div>
-              {calOpen && first && (
-                <div className="sgl-pop">
-                  <Calendar key={sheet.id} priced start={date || open[0]?.d || first} min={first} max={last} from={date || undefined} onPick={(d) => { setDate(d); setCalOpen(false); }}
-                    day={(d) => { const x = byDate.get(d); return x && x.s !== "c" ? { price: x.s === "o" ? x.p : null, mark: true, low: x.s === "o" && x.p === sheet.minPrice } : { disabled: true }; }}
-                    foot="1인 요금(만원) · '문의'는 상담으로 요금을 안내해 드리는 날입니다" />
+            <div className="sgl-pick">
+              <div className="sgl-dates" ref={dates}>
+                <button type="button" aria-expanded={calOpen} onClick={() => setCalOpen(!calOpen)}><small>가는 날</small><b>{date ? dateKo(date) : "출발일 선택"}</b></button>
+                <div><small>오는 날</small><b>{date ? dateKo(addDaysIso(date, sheet.nights)) : `${sheet.nights}박 ${sheet.nights + 1}일`}</b></div>
+                {calOpen && first && (
+                  <div className="sgl-pop">
+                    <Calendar key={sheet.id} priced start={date || open[0]?.d || first} min={first} max={last} from={date || undefined} onPick={(d) => { setDate(d); setCalOpen(false); }}
+                      day={(d) => { const x = byDate.get(d); return x && x.s !== "c" ? { price: x.s === "o" ? x.p : null, mark: true, low: x.s === "o" && x.p === sheet.minPrice } : { disabled: true }; }}
+                      foot="1인 요금(만원) · '문의'는 상담으로 요금을 안내해 드리는 날입니다" />
+                  </div>
+                )}
+              </div>
+              <div className="sgl-row">
+                <div><b>인원</b> <span className="sgl-small">{sheet.paxBasis ? `${sheet.paxBasis}인 기준 요금` : `${config.minPax}~${config.maxPax}명`}</span></div>
+                <div className="sgl-stepper__ctl">
+                  <button type="button" aria-label="인원 줄이기" disabled={pax <= config.minPax} onClick={() => setPax(pax - 1)}>−</button>
+                  <span>{pax}</span>
+                  <button type="button" aria-label="인원 늘리기" disabled={pax >= config.maxPax} onClick={() => setPax(pax + 1)}>+</button>
                 </div>
-              )}
-            </div>
-            <div className="sgl-row">
-              <div><b>인원</b> <span className="sgl-small">{sheet.paxBasis ? `${sheet.paxBasis}인 기준 요금` : `${config.minPax}~${config.maxPax}명`}</span></div>
-              <div className="sgl-stepper__ctl">
-                <button type="button" aria-label="인원 줄이기" disabled={pax <= config.minPax} onClick={() => setPax(pax - 1)}>−</button>
-                <span>{pax}</span>
-                <button type="button" aria-label="인원 늘리기" disabled={pax >= config.maxPax} onClick={() => setPax(pax + 1)}>+</button>
               </div>
             </div>
             {total != null && (
@@ -126,41 +148,40 @@ export default function Detail({ pkg, config, initial }: { pkg: PublicPackage; c
                 <b>{won(total)}</b>
               </div>
             )}
-            {deposit != null && <p className="sgl-small" style={{ margin: "-8px 0 14px" }}>예약금 {won(deposit)}만 먼저 결제하고, 잔금은 출발 {config.balanceDueDays}일 전까지 내실 수 있어요.</p>}
-            {total == null && <div style={{ height: 16 }} />}
-            {bookable
-              ? <Link className="sgl-btn sgl-btn--full" href={`/sgl/book?sheet=${encodeURIComponent(sheet.id)}&date=${date}&pax=${pax}`}>예약하기 <Icon name="arrow" size={18} /></Link>
-              : date
-                ? <Link className="sgl-btn sgl-btn--full" href={consultHref}>이 날짜로 상담 신청 <Icon name="arrow" size={18} /></Link>
-                : <button type="button" className="sgl-btn sgl-btn--full" onClick={() => setCalOpen(true)}>출발일 선택하기</button>}
+            {deposit != null && <p className="sgl-small" style={{ margin: "6px 0 0" }}>예약금 {won(deposit)}만 먼저 결제하고, 잔금은 출발 {config.balanceDueDays}일 전까지 내실 수 있어요.</p>}
+            <div className="sgl-book__acts">
+              {bookable
+                ? <Link className="sgl-btn sgl-btn--full" href={`/sgl/book?sheet=${encodeURIComponent(sheet.id)}&date=${date}&pax=${pax}`}>예약하기</Link>
+                : date
+                  ? <Link className="sgl-btn sgl-btn--full" href={consultHref}>이 날짜로 상담 신청</Link>
+                  : <button type="button" className="sgl-btn sgl-btn--full" onClick={() => setCalOpen(true)}>출발일 선택하기</button>}
+              {(bookable || !date) && <Link className="sgl-btn sgl-btn--line sgl-btn--full" href={consultHref}>상담 문의</Link>}
+            </div>
             {sheet.paxBasis && pax !== sheet.paxBasis && <p className="sgl-note">{sheet.paxBasis}인 기준 요금입니다. 인원이 다르면 골프장·차량 조건에 따라 요금이 달라질 수 있으며, 예약 후 담당자가 확정 금액을 안내해 드립니다.</p>}
             {sheet.note && <p className="sgl-note">{sheet.note}</p>}
-          </div>
+          </aside>
 
-          <div className="sgl-facts sgl-rise" style={{ "--i": 4 } as React.CSSProperties}>
-            <span><b>{open.length}</b>일 출발 가능</span>
-            {lowest[0] && <span>최저가 출발 <b style={{ fontSize: 15 }}>{dateKo(lowest[0])}</b></span>}
-            <Link href={consultHref} className="sgl-pill">상담하기</Link>
-          </div>
-
-          <div className="sgl-rise" style={{ "--i": 5 } as React.CSSProperties}>
-            <h2 className="sgl-h3">포함 사항</h2>
-            <ul className="sgl-amen">{sheet.includes.map((t) => <li key={t}><Icon name={includeIcon(t)} size={22} stroke={1.3} />{t}</li>)}</ul>
+          <div className="sgl-detail__body">
+            <Tabs items={[{ id: "intro", label: "상품 소개" }, { id: "plan", label: "일정" }, { id: "include", label: "포함 사항" }, ...(policy.length ? [{ id: "policy", label: "취소 · 환불" }] : [])]} />
+            <section className="sgl-part" id="intro">
+              <h2 className="sgl-h3">상품 소개</h2>
+              <p>{pkg.description || `${pkg.area}의 ${pkg.region}에서 즐기는 ${kinds.join(" · ")} 골프여행입니다. ${pkg.summary}`}</p>
+              {pkg.highlights.length > 0 && <ul className="sgl-list" style={{ marginTop: 16 }}>{pkg.highlights.map((h) => <li key={h}><Icon name="check" size={18} stroke={1.8} />{h}</li>)}</ul>}
+            </section>
+            <section className="sgl-part" id="plan">
+              <h2 className="sgl-h3">일정 · {sheet.label}</h2>
+              <ol className="sgl-days">{days.map((lines, i) => <li key={i}><b>{i + 1}일차</b><div>{lines.map((l) => <p key={l}>{l}</p>)}</div></li>)}</ol>
+              <p className="sgl-small">항공 스케줄과 골프장 배정은 현지 사정에 따라 바뀔 수 있으며, 변경 시 미리 안내해 드립니다.</p>
+            </section>
+            <section className="sgl-part" id="include">
+              <h2 className="sgl-h3">포함 사항</h2>
+              <ul className="sgl-list sgl-list--two">{sheet.includes.map((t) => <li key={t}><Icon name={includeIcon(t)} size={22} stroke={1.4} />{t}</li>)}</ul>
+              <h3>불포함 사항</h3>
+              <ul className="sgl-list sgl-list--two">{sheet.excludes.map((t) => <li key={t}><Icon name="x" size={20} stroke={1.4} />{t}</li>)}</ul>
+            </section>
+            {policy.length > 0 && <section className="sgl-part" id="policy"><h2 className="sgl-h3">취소 · 환불 규정</h2>{policy.map((t) => <p key={t}>{t}</p>)}</section>}
           </div>
         </div>
-      </div>
-
-      <div className="sgl-cols">
-        <section className="sgl-rise" style={{ "--i": 6 } as React.CSSProperties}>
-          <h2 className="sgl-h3">일정 · {sheet.label}</h2>
-          <ol className="sgl-days">{days.map((lines, i) => <li key={i}><b>DAY {i + 1}</b><div>{lines.map((l) => <p key={l}>{l}</p>)}</div></li>)}</ol>
-          <p className="sgl-small">항공 스케줄과 골프장 배정은 현지 사정에 따라 바뀔 수 있으며, 변경 시 미리 안내해 드립니다.</p>
-        </section>
-        <section className="sgl-rise" style={{ "--i": 7 } as React.CSSProperties}>
-          <h2 className="sgl-h3">불포함 사항</h2>
-          <ul className="sgl-list sgl-list--no">{sheet.excludes.map((t) => <li key={t}><Icon name="x" size={14} stroke={2} />{t}</li>)}</ul>
-          {policy.length > 0 && <div className="sgl-policy" style={{ marginTop: 30 }}><h2 className="sgl-h3">취소 · 환불 규정</h2>{policy.map((t) => <p key={t}>{t}</p>)}</div>}
-        </section>
       </div>
     </>
   );

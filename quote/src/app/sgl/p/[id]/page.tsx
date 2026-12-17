@@ -5,6 +5,7 @@ import { decodeId } from "@/lib/api";
 import { guardSite, siteAccess } from "@/lib/sgl/access";
 import { findPackage, loadCatalog } from "@/lib/sgl/catalog";
 import Detail from "../../_ui/Detail";
+import { Icon } from "../../_ui/icons";
 import PackageCard from "../../_ui/PackageCard";
 
 export const dynamic = "force-dynamic";
@@ -27,19 +28,13 @@ export default async function PackagePage({ params, searchParams }: Props) {
   const { config } = catalog;
   const others = catalog.packages.filter((p) => p.id !== pkg.id).slice(0, 4);
   return (
-    <div className="sgl-page">
-      <nav className="sgl-crumb" aria-label="현재 위치">
-        <Link href="/">홈</Link><span aria-hidden>›</span>
-        <Link href="/#stays">골프여행 상품</Link><span aria-hidden>›</span>
-        <span>{pkg.country} {pkg.region}</span><span aria-hidden>›</span>
-        <span>{pkg.title}</span>
-      </nav>
+    <div className="sgl-page sgl-page--detail">
       <Detail pkg={pkg} initial={{ sheet: one(sp.sheet), date: one(sp.date), pax: Number(one(sp.pax)) || undefined }}
         config={{ minPax: config.minPax, maxPax: config.maxPax, tel: config.tel, deposit: config.deposit, partial: config.partial, balanceDueDays: config.balanceDueDays, cancel: config.cancel, notice: config.notice }} />
       {others.length > 0 && (
-        <section style={{ marginTop: 72 }}>
-          <div className="sgl-sec__head"><h2 className="sgl-h2">다른 골프여행</h2><Link href="/#stays" className="sgl-pill">전체 보기</Link></div>
-          <div className="sgl-grid">{others.map((p, i) => <PackageCard key={p.id} pkg={p} col={i} />)}</div>
+        <section className="sgl-sec">
+          <div className="sgl-sec__head"><h2 className="sgl-h2">다른 골프여행</h2><Link href="/#stays" className="sgl-more">전체 보기 <Icon name="next" size={16} stroke={2} /></Link></div>
+          <div className="sgl-grid">{others.map((p) => <PackageCard key={p.id} pkg={p} look="list" />)}</div>
         </section>
       )}
     </div>

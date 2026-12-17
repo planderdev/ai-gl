@@ -1,206 +1,87 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { addDaysIso, CLOUD_IMAGE, dateShort, diffDays, sized, type HeroSlide, type PublicPackage } from "@/lib/sgl/config";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
+import { addDaysIso, dateShort, diffDays, regionInfo, sized, type HeroSlide, type PublicPackage } from "@/lib/sgl/config";
 import Calendar from "./Calendar";
 import { Icon } from "./icons";
 import PackageCard, { type CardPick } from "./PackageCard";
+import Rail from "./Rail";
 
-const clamp = (min: number, v: number, max: number) => Math.min(max, Math.max(min, v));
-const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const WIPE_MS = 1250;
-const AUTO_MS = 5200;
+const FADE_MS = 800; // sgl.css 의 .sgl-hero__photo.is-cur 전환 시간과 같다
+const AUTO_MS = 6000;
+const two = (n: number) => String(n).padStart(2, "0");
 
-/* ---------- 히어로: 슬라이드 3장 · 구름 · 오른쪽 레일 ---------- */
-function Hero({ slides, children }: { slides: HeroSlide[]; children: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null);
-  const [cap, setCap] = useState(0);
-  const go = useRef<(i: number) => void>(() => {});
+/* ---------- 히어로: 사진 3장이 겹쳐 떠오르며 바뀐다 ---------- */
+function Hero({ slides }: { slides: HeroSlide[] }) {
+  const [cur, setCur] = useState(0);
+  const [prev, setPrev] = useState(-1);
+  const [paused, setPaused] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
+  const hold = useRef(false); // 마우스를 올렸거나 안쪽에 초점이 있으면 저절로 넘기지 않는다
+  const touchX = useRef<number | null>(null);
+  const n = slides.length;
+
+  /** 새 사진을 다 받아 풀어 둔 뒤에만 넘긴다 — 덜 받은 사진이 조각나 보이거나 빈 화면으로 넘어가지 않게. 전환 중에 누른 것은 무시한다 */
+  const go = useCallback((i: number) => {
+    const img = frame.current?.querySelectorAll<HTMLImageElement>(".sgl-hero__photo")[i];
+    if (!img || busy.current || i === cur) return;
+    busy.current = true;
+    img.decode().then(() => {
+      setPrev(cur);
+      setCur(i);
+      window.setTimeout(() => { busy.current = false; setPrev(-1); }, FADE_MS);
+    }, () => { busy.current = false; });
+  }, [cur]);
 
   useEffect(() => {
-    const top = root.current;
-    const hero = top?.querySelector<HTMLElement>(".sgl-hero");
-    if (!top || !hero) return;
-    const $ = <T extends HTMLElement>(sel: string) => hero.querySelector<T>(sel)!;
-    const all = <T extends HTMLElement>(sel: string) => [...hero.querySelectorAll<T>(sel)];
-    const stack = $(".sgl-hero__stack"), mist = $(".sgl-mist"), clouds = $(".sgl-clouds"), cloudsTop = $(".sgl-clouds-top"), rail = $(".sgl-rail"), conn = $(".sgl-conn"), capEl = $(".sgl-cap");
-    const slideEls = all(".sgl-slide"), photos = all(".sgl-slide__photo"), titles = all(".sgl-title"), thumbs = all(".sgl-thumb"), rings = all(".sgl-ring");
-    const n = slideEls.length;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let current = 0, previous = -1, wiping = false, t0 = 0, settledAt = performance.now();
-    let px = 0, py = 0, tx = 0, ty = 0, raf = 0, visible = true, alive = true;
-    const timers: number[] = [];
-    let autoTimer = 0, capTimer = 0;
-
-    const setMask = (el: HTMLElement, v: string) => { el.style.setProperty("-webkit-mask-image", v); el.style.setProperty("mask-image", v); };
-    /** 사진마다 마지막으로 준 자리 · 크기. 전환이 시작되면 나가는 사진은 여기서 이어 움직인다 — 처음 값(1.04)으로 되돌려 시작하면 그동안 커진 만큼 사진이 한 번 튄다 */
-    const REST = { x: 0, y: 0, s: 1.04 };
-    const pose = photos.map(() => ({ ...REST }));
-    let from = { ...REST };
-    const setPose = (i: number, x: number, y: number, s: number) => { pose[i] = { x, y, s }; photos[i].style.transform = `translate3d(${x}%, ${y}%, 0) scale(${s})`; };
-    const place = (el: HTMLElement, left: number, topPx: number, w: number, h: number) => Object.assign(el.style, { left: `${left}px`, top: `${topPx}px`, width: `${w}px`, height: `${h}px` });
-
-    /** 켜진 썸네일은 제자리에서 커지고 나머지는 줄어든다. 동심원·연결선·설명은 켜진 썸네일을 따라간다 */
-    function layout(animate: boolean) {
-      const W = hero!.clientWidth, H = hero!.clientHeight;
-      const A = clamp(96, W * 0.113, 190), I = clamp(46, W * 0.054, 92), gap = Math.max(8, W * 0.009);
-      const cx = W * 0.855;
-      let y = 74 + H * 0.085, cy = y;
-      if (!animate) rail.classList.add("no-anim");
-      for (let v = 0; v < n; v++) {
-        const i = n - 1 - v, size = i === current ? A : I; // 위에서부터 3 → 2 → 1번 슬라이드
-        place(thumbs[i], cx - size / 2, y, size, size);
-        thumbs[i].classList.toggle("is-active", i === current);
-        thumbs[i].setAttribute("aria-pressed", String(i === current));
-        if (i === current) cy = y + size / 2;
-        y += size + gap;
-      }
-      [W * 0.05, W * 0.108].forEach((extra, k) => { const r = A / 2 + extra; place(rings[k], cx - r, cy - r, r * 2, r * 2); });
-      const connW = Math.max(40, W * 0.047), connLeft = cx - A / 2 - W * 0.008 - connW;
-      Object.assign(conn.style, { left: `${connLeft}px`, top: `${cy - 1.5}px`, width: `${connW}px` });
-      Object.assign(capEl.style, { right: `${W - connLeft + 16}px`, top: `${cy}px` });
-      if (!animate) { void rail.offsetWidth; rail.classList.remove("no-anim"); }
-    }
-
-    function finish() {
-      wiping = false;
-      settledAt = performance.now();
-      setMask(slideEls[current], "");
-      if (previous >= 0) { slideEls[previous].classList.remove("is-prev"); titles[previous].classList.remove("is-out"); photos[previous].style.transform = ""; pose[previous] = { ...REST }; }
-      previous = -1;
-      mist.style.opacity = "0";
-    }
-
-    function schedule() {
-      window.clearTimeout(autoTimer);
-      if (reduce) return;
-      autoTimer = window.setTimeout(() => { if (document.hidden || !visible || window.scrollY > hero!.offsetHeight * 0.6) schedule(); else change((current + 1) % n); }, AUTO_MS);
-    }
-
-    function change(i: number) {
-      if (i === current || wiping) return;
-      if (previous >= 0) { slideEls[previous].classList.remove("is-prev"); titles[previous].classList.remove("is-out"); }
-      previous = current;
-      current = i;
-      from = { ...pose[previous] };
-      slideEls.forEach((el, k) => { el.classList.toggle("is-cur", k === current); el.classList.toggle("is-prev", k === previous); });
-      // 제목은 사진과 따로 바뀐다: 나가는 제목이 위로 빠지고(is-out) 그 뒤에 새 제목이 올라온다(is-live 가 기다리는 시간을 준다)
-      titles.forEach((el, k) => { el.classList.toggle("is-cur", k === current); el.classList.toggle("is-out", k === previous); });
-      hero!.classList.add("is-live");
-      rail.classList.remove("show-cap");
-      layout(true);
-      window.clearTimeout(capTimer);
-      capTimer = window.setTimeout(() => { setCap(i); rail.classList.add("show-cap"); }, 650);
-      if (reduce) finish(); else { wiping = true; t0 = performance.now(); setMask(slideEls[current], "linear-gradient(to left, transparent, transparent)"); }
-      schedule();
-    }
-    go.current = change;
-
-    function tick(now: number) {
-      if (!alive) return;
-      px += (tx - px) * 0.06; py += (ty - py) * 0.06;
-      if (wiping) {
-        const t = Math.min(1, (now - t0) / WIPE_MS), e = easeInOutCubic(t);
-        const a = e * 135 - 35, b = e * 135; // 오른쪽 끝에서 a% 까지 불투명, b% 에서 투명
-        setMask(slideEls[current], `linear-gradient(to left, #000 ${a}%, rgba(0,0,0,.6) ${(a + b) / 2}%, transparent ${b}%)`);
-        setPose(current, (1 - e) * 2 + px * 0.6 * e, py * 0.5 * e, 1.12 - 0.08 * e);
-        if (previous >= 0) setPose(previous, from.x - 2 * e, from.y, from.s + 0.05 * e);
-        const W = hero!.clientWidth, band = mist.offsetWidth;
-        mist.style.opacity = String(Math.sin(Math.PI * t) * 0.95);
-        mist.style.transform = `translate3d(${W * (1 - (e * 135 - 17.5) / 100) - band / 2}px, 0, 0)`;
-        if (t >= 1) finish();
-      } else if (visible && !reduce) {
-        const k = Math.min(12, (now - settledAt) / 1000); // 와이프가 끝나면 아주 느린 켄 번스
-        setPose(current, px * 0.6, py * 0.5, 1.04 + 0.0035 * k);
-      }
-      raf = requestAnimationFrame(tick);
-    }
-
-    function onScroll() {
-      const sy = window.scrollY, vh = window.innerHeight;
-      if (sy > hero!.offsetHeight * 1.3) return;
-      stack.style.transform = `translate3d(0, ${sy * 0.42}px, 0)`;
-      clouds.style.transform = `translate3d(0, ${-sy * 0.38}px, 0) scale(${1 + (0.35 * sy) / vh})`;
-      cloudsTop.style.opacity = String(Math.min(1, sy / (0.45 * vh)));
-      cloudsTop.style.transform = `translate3d(0, ${-sy * 0.22}px, 0) scaleY(-1)`;
-      rail.style.transform = `translate3d(0, ${sy * 0.2}px, 0)`;
-      rail.style.opacity = String(Math.max(0, 1 - sy / (0.5 * vh)));
-    }
-    const onMove = (e: PointerEvent) => { if (e.pointerType === "mouse") { tx = (e.clientX / window.innerWidth - 0.5) * 2; ty = (e.clientY / window.innerHeight - 0.5) * 2; } };
-    const onResize = () => { layout(false); onScroll(); };
+    const el = frame.current;
+    if (!el || paused || n < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let visible = true;
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
-    io.observe(hero);
+    io.observe(el);
+    const timer = window.setInterval(() => { if (visible && !hold.current && !document.hidden) go((cur + 1) % n); }, AUTO_MS);
+    return () => { io.disconnect(); window.clearInterval(timer); };
+  }, [cur, paused, n, go]);
 
-    layout(false);
-    onScroll();
-    raf = requestAnimationFrame(tick);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onResize);
-    hero.addEventListener("pointermove", onMove, { passive: true });
-    timers.push(window.setTimeout(() => { top.classList.add("is-in"); hero.classList.add("is-in"); }, 250));
-    timers.push(window.setTimeout(() => rail.classList.add("show-cap"), 250 + 900));
-    timers.push(window.setTimeout(() => thumbs.forEach((el) => el.style.setProperty("--d", "0s")), 2200));
-    schedule();
-    // 사진을 모두 받아 풀어 둔 뒤에 뒤에 깔린 슬라이드도 그려 둔다(is-warm) → 처음 넘어갈 때 사진이 늦게 뜨거나 조각나 보이지 않는다. 한 장이라도 못 받으면 켜지 않는다
-    Promise.all(photos.map((el) => { const img = new Image(); img.src = el.dataset.src ?? ""; return img.decode(); })).then(() => { if (alive) hero.classList.add("is-warm"); }, () => {});
-    return () => {
-      alive = false;
-      cancelAnimationFrame(raf);
-      [...timers, autoTimer, capTimer].forEach((t) => window.clearTimeout(t));
-      io.disconnect();
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onResize);
-      hero.removeEventListener("pointermove", onMove);
-    };
-  }, []);
+  const onTouchEnd = (e: TouchEvent) => {
+    const dx = touchX.current == null ? 0 : e.changedTouches[0].clientX - touchX.current;
+    touchX.current = null;
+    if (Math.abs(dx) > 44) go((cur + (dx < 0 ? 1 : n - 1)) % n);
+  };
 
-  const cloud = `url("${CLOUD_IMAGE}")`;
   return (
-    <div ref={root} className="sgl-top">
-      <section className="sgl-hero sgl-on-photo" aria-roledescription="carousel" aria-label="SGL 일본 골프여행">
-        <div className="sgl-hero__stack">
-          {slides.map((s, i) => {
-            const src = sized(s.photo, 2400);
-            return (
-              <div key={s.heading} className={`sgl-slide ${i === 0 ? "is-cur" : ""}`}>
-                <div className="sgl-slide__photo" data-src={src} style={{ backgroundImage: `url("${src}")`, backgroundPosition: s.position }} />
-              </div>
-            );
-          })}
-          <div className="sgl-hero__tint" />
-          {/* 제목은 슬라이드 밖의 따로 둔 층이다 — 슬라이드 안에 두면 사진을 닦아 내는 마스크에 함께 잘려, 전환 도중 두 제목의 글자가 섞여 보인다 */}
-          {slides.map((s, i) => {
-            const Tag = i === 0 ? "h1" : "p";
-            const lines = s.title.map((line) => line.split(" "));
-            const before = (li: number) => lines.slice(0, li).reduce((a, l) => a + l.length, 0);
-            return (
-              <Tag key={s.heading} className={`sgl-title ${s.title.length > 1 ? "sgl-title--two" : ""} ${i === 0 ? "is-cur" : ""}`}>
-                {lines.map((words, li) => (
-                  <span key={li} className="sgl-title__line">
-                    {words.map((w, wi) => <span key={wi} className="sgl-word"><span style={{ "--d": `${(before(li) + wi) * 90}ms` } as React.CSSProperties}>{w}</span></span>)}
-                  </span>
-                ))}
-              </Tag>
-            );
-          })}
-          <div className="sgl-mist" />
-        </div>
-        <div className="sgl-clouds-top" style={{ backgroundImage: cloud }} />
-        <div className="sgl-clouds" aria-hidden><i style={{ backgroundImage: cloud }} /><i style={{ backgroundImage: cloud }} /></div>
-        <div className="sgl-hero__fade" />
-        <div className="sgl-rail">
-          <span className="sgl-ring" /><span className="sgl-ring" />
-          <span className="sgl-conn" />
-          <div className="sgl-cap" aria-live="polite">
-            <span className="sgl-cap__bar" />
-            <div className="sgl-cap__text"><h2>{slides[cap].heading}</h2><p>{slides[cap].desc}</p></div>
-          </div>
-          {slides.map((s, i) => (
-            <button key={s.heading} type="button" className="sgl-thumb" aria-label={`${s.heading} 보기`} style={{ backgroundImage: `url("${sized(s.thumb, 400)}")`, "--d": `${0.35 + (slides.length - 1 - i) * 0.14}s` } as React.CSSProperties} onClick={() => go.current(i)} />
-          ))}
-        </div>
-      </section>
-      {children}
-    </div>
+    <section className="sgl-hero" aria-roledescription="carousel" aria-label="SGL 일본 골프여행">
+      <div ref={frame} className="sgl-hero__frame" onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }} onTouchEnd={onTouchEnd}
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") hold.current = true; }} onPointerLeave={() => { hold.current = false; }} onFocus={() => { hold.current = true; }} onBlur={() => { hold.current = false; }}>
+        {slides.map((s, i) => (
+          // eslint-disable-next-line @next/next/no-img-element -- 크기를 주소로 정하는 외부 사진이라 이미지 최적화를 거치지 않는다
+          <img key={s.photo} className={`sgl-hero__photo ${i === cur ? "is-cur" : i === prev ? "is-prev" : ""}`} src={sized(s.photo, 2000)} alt="" style={{ objectPosition: s.position }} fetchPriority={i === 0 ? "high" : "low"} />
+        ))}
+        <div className="sgl-hero__shade" />
+        {/* 제목은 사진과 다른 층이다 — 나가는 제목이 사라진 뒤에 새 제목이 나온다(sgl.css 의 .sgl-hero__text) */}
+        {slides.map((s, i) => {
+          const Title = i === 0 ? "h1" : "p";
+          return (
+            <div key={s.photo} className={`sgl-hero__text ${i === cur ? "is-cur" : ""}`}>
+              <Title className="sgl-hero__title">{s.title.map((line) => <span key={line}>{line} </span>)}</Title>
+              <p>{s.desc}</p>
+            </div>
+          );
+        })}
+        {n > 1 && (
+          <>
+            <button type="button" className="sgl-hero__arrow is-prev" aria-label="이전 사진" onClick={() => go((cur + n - 1) % n)}><Icon name="prev" size={36} stroke={1} /></button>
+            <button type="button" className="sgl-hero__arrow is-next" aria-label="다음 사진" onClick={() => go((cur + 1) % n)}><Icon name="next" size={36} stroke={1} /></button>
+            <div className="sgl-hero__bar">
+              <span className="sgl-hero__track" aria-hidden><i style={{ "--p": (cur + 1) / n } as React.CSSProperties} /></span>
+              <span>{two(cur + 1)} / {two(n)}</span>
+              <button type="button" className="sgl-hero__pause" aria-label={paused ? "사진 자동 넘김 켜기" : "사진 자동 넘김 멈추기"} onClick={() => setPaused(!paused)}><Icon name={paused ? "play" : "pause"} size={18} stroke={1.8} /></button>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -248,94 +129,92 @@ export default function Landing({ packages, slides, today, minPax, maxPax }: { p
   function search() {
     setPop(null);
     setApplied(draft);
-    document.getElementById("stays")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("stays")?.scrollIntoView({ block: "start" });
   }
+  /** 지역 단추는 검색 칸의 지역과 같은 값을 쓴다(날짜 · 인원 조건은 그대로) */
+  const pickRegion = (region: string) => { setDraft({ ...draft, region }); setApplied({ ...applied, region }); };
   const reset = () => { setDraft(EMPTY); setApplied(EMPTY); };
 
-  const filtered = applied.region || applied.from;
   const results = packages.map((pkg) => ({ pkg, pick: match(pkg, applied) })).filter((x): x is { pkg: PublicPackage; pick: CardPick } => !!x.pick);
-  const others = filtered && !results.length ? packages.filter((p) => !applied.region || p.region === applied.region) : [];
-  const fallback = others.length ? others : filtered && !results.length ? packages : [];
+  const sameRegion = packages.filter((p) => !applied.region || p.region === applied.region);
+  const shown = results.length ? results : (sameRegion.length ? sameRegion : packages).map((pkg) => ({ pkg, pick: { pax: applied.pax || undefined } as CardPick }));
+  const title = applied.from ? "조건에 맞는 골프여행" : applied.region ? `${applied.region} 골프여행` : "추천 골프여행";
 
   return (
     <>
-      <Hero slides={slides}>
-        <div ref={bar} className="sgl-search" role="search" aria-label="골프여행 검색">
-          <div className="sgl-search__cell">
-            <button type="button" className={`sgl-field ${pop === "region" ? "is-active" : ""}`} aria-expanded={pop === "region"} onClick={() => setPop(pop === "region" ? null : "region")}>
-              <span className="sgl-field__label"><Icon name="pin" /> {draft.region || "일본"}</span>
-              <span className={`sgl-field__sub ${draft.region ? "is-set" : ""}`}>{draft.region ? "여행지 선택됨" : "여행지를 골라 주세요"}</span>
-            </button>
-            {pop === "region" && (
-              <div className="sgl-pop">
-                <p className="sgl-pop__title">어디로 떠나시나요?</p>
-                <button type="button" className={`sgl-opt ${!draft.region ? "is-on" : ""}`} onClick={() => { setDraft({ ...draft, region: "" }); setPop("dates"); }}>전체 지역 <small>상품 {packages.length}개</small></button>
-                {regions.map((r) => <button key={r} type="button" className={`sgl-opt ${draft.region === r ? "is-on" : ""}`} onClick={() => { setDraft({ ...draft, region: r }); setPop("dates"); }}>{r} <small>상품 {packages.filter((p) => p.region === r).length}개</small></button>)}
-              </div>
-            )}
-          </div>
-          <div className="sgl-search__cell">
-            <button type="button" className={`sgl-field ${pop === "dates" || (!pop && !draft.from) ? "is-active" : ""}`} aria-expanded={pop === "dates"} onClick={() => setPop(pop === "dates" ? null : "dates")}>
-              <span className="sgl-field__label"><Icon name="calendar" /> 가는 날</span>
-              <span className={`sgl-field__sub ${draft.from ? "is-set" : ""}`}>{draft.from ? dateShort(draft.from) : "날짜 선택"}</span>
-            </button>
-            {pop === "dates" && (
-              <div className="sgl-pop">
-                <Calendar start={draft.from || [...marks].sort()[0] || today} min={addDaysIso(today, 1)} max={lastDate ? addDaysIso(lastDate, 14) : undefined} from={draft.from} to={draft.to} onPick={pickDate}
-                  day={(d) => ({ mark: marks.has(d) })} foot={draft.from && !draft.to ? "오는 날을 골라 주세요" : "점이 있는 날에 출발 상품이 있어요"} />
-              </div>
-            )}
-          </div>
-          <div className="sgl-search__cell">
-            <button type="button" className="sgl-field" aria-expanded={pop === "dates"} onClick={() => setPop(pop === "dates" ? null : "dates")}>
-              <span className="sgl-field__label"><Icon name="calendar" /> 오는 날</span>
-              <span className={`sgl-field__sub ${draft.to ? "is-set" : ""}`}>{draft.to ? `${dateShort(draft.to)} · ${diffDays(draft.from, draft.to)}박` : "날짜 선택"}</span>
-            </button>
-          </div>
-          <div className="sgl-search__cell">
-            <button type="button" className={`sgl-field ${pop === "pax" ? "is-active" : ""}`} aria-expanded={pop === "pax"} onClick={() => setPop(pop === "pax" ? null : "pax")}>
-              <span className="sgl-field__label"><Icon name="people" /> 인원</span>
-              <span className={`sgl-field__sub ${draft.pax ? "is-set" : ""}`}>{draft.pax ? `${draft.pax}명` : "인원 선택"}</span>
-            </button>
-            {pop === "pax" && (
-              <div className="sgl-pop sgl-pop--right">
-                <div className="sgl-stepper">
-                  <div><b>여행 인원</b><small>{minPax}명부터 예약할 수 있어요</small></div>
-                  <div className="sgl-stepper__ctl">
-                    <button type="button" aria-label="인원 줄이기" disabled={draft.pax <= minPax} onClick={() => setDraft({ ...draft, pax: Math.max(minPax, draft.pax - 1) })}>−</button>
-                    <span>{draft.pax || 0}</span>
-                    <button type="button" aria-label="인원 늘리기" disabled={draft.pax >= maxPax} onClick={() => setDraft({ ...draft, pax: draft.pax ? Math.min(maxPax, draft.pax + 1) : minPax })}>+</button>
-                  </div>
+      <Hero slides={slides} />
+      <div ref={bar} className="sgl-search" role="search" aria-label="골프여행 검색">
+        <div className="sgl-search__cell">
+          <button type="button" className="sgl-field" aria-expanded={pop === "region"} onClick={() => setPop(pop === "region" ? null : "region")}>
+            <span className="sgl-field__label">여행지</span>
+            <span className={`sgl-field__value ${draft.region ? "is-set" : ""}`}>{draft.region || "어디로 떠날까요?"}</span>
+          </button>
+          {pop === "region" && (
+            <div className="sgl-pop">
+              <button type="button" className={`sgl-opt ${!draft.region ? "is-on" : ""}`} onClick={() => { setDraft({ ...draft, region: "" }); setPop("dates"); }}>전체 지역 <small>상품 {packages.length}개</small></button>
+              {regions.map((r) => <button key={r} type="button" className={`sgl-opt ${draft.region === r ? "is-on" : ""}`} onClick={() => { setDraft({ ...draft, region: r }); setPop("dates"); }}>{r} <small>상품 {packages.filter((p) => p.region === r).length}개</small></button>)}
+            </div>
+          )}
+        </div>
+        <div className="sgl-search__cell">
+          <button type="button" className="sgl-field" aria-expanded={pop === "dates"} onClick={() => setPop(pop === "dates" ? null : "dates")}>
+            <span className="sgl-field__label">일정</span>
+            <span className={`sgl-field__value ${draft.from ? "is-set" : ""}`}>{draft.from ? (draft.to ? `${dateShort(draft.from)} – ${dateShort(draft.to)}, ${diffDays(draft.from, draft.to)}박` : `${dateShort(draft.from)} 출발`) : "가는 날, 오는 날"}</span>
+          </button>
+          {pop === "dates" && (
+            <div className="sgl-pop">
+              <Calendar start={draft.from || [...marks].sort()[0] || today} min={addDaysIso(today, 1)} max={lastDate ? addDaysIso(lastDate, 14) : undefined} from={draft.from} to={draft.to} onPick={pickDate}
+                day={(d) => ({ mark: marks.has(d) })} foot={draft.from && !draft.to ? "오는 날을 골라 주세요" : "점이 있는 날에 출발 상품이 있어요"} />
+            </div>
+          )}
+        </div>
+        <div className="sgl-search__cell">
+          <button type="button" className="sgl-field" aria-expanded={pop === "pax"} onClick={() => setPop(pop === "pax" ? null : "pax")}>
+            <span className="sgl-field__label">인원</span>
+            <span className={`sgl-field__value ${draft.pax ? "is-set" : ""}`}>{draft.pax ? `${draft.pax}명` : "몇 명인가요?"}</span>
+          </button>
+          {pop === "pax" && (
+            <div className="sgl-pop sgl-pop--right">
+              <div className="sgl-stepper">
+                <div><b>여행 인원</b><small>{minPax}명부터 예약할 수 있어요</small></div>
+                <div className="sgl-stepper__ctl">
+                  <button type="button" aria-label="인원 줄이기" disabled={draft.pax <= minPax} onClick={() => setDraft({ ...draft, pax: Math.max(minPax, draft.pax - 1) })}>−</button>
+                  <span>{draft.pax || 0}</span>
+                  <button type="button" aria-label="인원 늘리기" disabled={draft.pax >= maxPax} onClick={() => setDraft({ ...draft, pax: draft.pax ? Math.min(maxPax, draft.pax + 1) : minPax })}>+</button>
                 </div>
-                <p className="sgl-help">{maxPax + 1}명 이상 단체는 상담으로 문의해 주세요.</p>
               </div>
-            )}
-          </div>
-          <button type="button" className="sgl-send" aria-label="상품 찾기" onClick={search}><Icon name="plane" size={18} stroke={1.7} /><span>상품 찾기</span></button>
+              <p className="sgl-help">{maxPax + 1}명 이상 단체는 상담으로 문의해 주세요.</p>
+            </div>
+          )}
         </div>
-      </Hero>
+        <button type="button" className="sgl-send" onClick={search}><Icon name="search" size={18} stroke={2} />상품 찾기</button>
+      </div>
 
-      <section className="sgl-stays" id="stays">
+      <section className="sgl-sec" id="stays">
         <div className="sgl-sec__head">
-          <h2 className="sgl-h2">{filtered ? "조건에 맞는 골프여행" : "추천 골프여행"}</h2>
-          {filtered ? <button type="button" className="sgl-pill" onClick={reset}>전체 보기</button> : <a className="sgl-pill" href="/sgl/consult">맞춤 상담</a>}
+          <div>
+            <h2 className="sgl-h2">{title}</h2>
+            <p className="sgl-sub">{(applied.region && regionInfo(applied.region).blurb) || "출발일별 요금을 확인하고 바로 예약하세요"}</p>
+          </div>
+          <Link className="sgl-more" href="/sgl/consult">맞춤 상담 <Icon name="next" size={16} stroke={2} /></Link>
         </div>
-        {filtered && (
-          <p className="sgl-filter">
-            {applied.region && <span className="sgl-chip"><Icon name="pin" size={12} /> {applied.region}</span>}
-            {applied.from && <span className="sgl-chip"><Icon name="calendar" size={12} /> {dateShort(applied.from)}{applied.to ? ` → ${dateShort(applied.to)} (${diffDays(applied.from, applied.to)}박)` : " 출발"}</span>}
-            {applied.pax > 0 && <span className="sgl-chip"><Icon name="people" size={12} /> {applied.pax}명</span>}
+        {regions.length > 1 && (
+          <div className="sgl-chips" role="group" aria-label="지역으로 보기">
+            {["", ...regions].map((r) => <button key={r} type="button" className="sgl-chip" aria-pressed={applied.region === r} onClick={() => pickRegion(r)}>{r || "전체"}</button>)}
+          </div>
+        )}
+        {(applied.from || applied.pax > 0) && (
+          <p className="sgl-filter" aria-live="polite">
+            {applied.from && <span>{dateShort(applied.from)}{applied.to ? ` – ${dateShort(applied.to)}, ${diffDays(applied.from, applied.to)}박` : " 출발"}</span>}
+            {applied.pax > 0 && <span>{applied.pax}명</span>}
             <span><b>{results.length}</b>개 상품</span>
+            <button type="button" className="sgl-linkbtn" onClick={reset}>조건 지우기</button>
           </p>
         )}
-        {results.length > 0 && <div className="sgl-grid">{results.map(({ pkg, pick }, i) => <PackageCard key={pkg.id} pkg={pkg} pick={pick} col={i % 4} />)}</div>}
         {!packages.length && <div className="sgl-empty"><b>지금 예약할 수 있는 상품을 준비하고 있어요</b>원하시는 일정이 있다면 상담으로 먼저 알려 주세요.</div>}
-        {filtered && !results.length && packages.length > 0 && (
-          <>
-            <div className="sgl-empty" style={{ marginBottom: 28 }}><b>고르신 날짜에 출발하는 상품이 없어요</b>아래 상품에서 다른 출발일을 확인하거나, 원하시는 일정을 상담으로 알려 주세요.</div>
-            <div className="sgl-grid">{fallback.map((pkg, i) => <PackageCard key={pkg.id} pkg={pkg} pick={{ pax: applied.pax || undefined }} col={i % 4} />)}</div>
-          </>
-        )}
+        {packages.length > 0 && !results.length && <div className="sgl-empty"><b>고르신 날짜에 출발하는 상품이 없어요</b>아래 상품에서 다른 출발일을 확인하거나, 원하시는 일정을 상담으로 알려 주세요.</div>}
+        {/* key: 조건이 바뀌면 목록을 처음 자리부터 다시 보여 준다 */}
+        {shown.length > 0 && <Rail key={`${applied.region}|${applied.from}|${applied.to}`} label={title}>{shown.map(({ pkg, pick }) => <PackageCard key={pkg.id} pkg={pkg} pick={pick} />)}</Rail>}
       </section>
     </>
   );

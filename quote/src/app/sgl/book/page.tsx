@@ -56,15 +56,15 @@ export default async function BookPage({ searchParams }: Props) {
     <div className="sgl-page">
       <div className="sgl-narrow">
         <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><Link href={v.back}>{v.backLabel}</Link><span aria-hidden>›</span><span>예약하기</span></nav>
-        <h1 className="sgl-h1" style={{ marginBottom: 26 }}>예약하기</h1>
+        <h1 className="sgl-h1" style={{ marginBottom: 32 }}>예약하기</h1>
         <div className="sgl-two">
-          <section className="sgl-panel">
+          <section className="sgl-panel sgl-panel--plain">
             <h2 className="sgl-h3">예약자 정보</h2>
             <BookForm sheetId={v.sheetId} posterId={v.posterId} date={v.date} people={v.people} tel={config.tel} cancelSummary={cancel} scope={v.scope} />
           </section>
           <aside className="sgl-panel">
             {/* eslint-disable-next-line @next/next/no-img-element -- 포스터 이미지는 공개 여부를 확인하는 경로로 내보낸다 */}
-            {v.poster ? <img src={v.photo} alt="" style={{ display: "block", width: "100%", maxHeight: 320, objectFit: "cover", objectPosition: "top", borderRadius: 12, marginBottom: 16 }} /> : <div className="sgl-sum-photo" style={{ backgroundImage: `url("${v.photo}")` }} />}
+            {v.poster ? <img src={v.photo} alt="" className="sgl-sum-photo" /> : <div className="sgl-sum-photo" style={{ backgroundImage: `url("${v.photo}")` }} />}
             <h2 className="sgl-h3">{v.title}</h2>
             <dl className="sgl-sum">
               {v.rows.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}
