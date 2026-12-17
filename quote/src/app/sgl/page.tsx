@@ -31,7 +31,7 @@ export default async function SglHome() {
   const slides = HERO_SLIDES.map((s, i) => (i === 2 && regions.length ? { ...s, desc: `${regions.join(" · ")}의 골프 코스` } : s));
   const pay = config.methods.map((m) => PAY_METHOD_LABEL[m]).join(" · ");
 
-  // .sgl-home: 이 표시가 있는 화면은 머리줄 · 푸터까지 어두운 면으로 바뀐다(sgl.css 의 토큰)
+  // .sgl-home: 맨 위에 있을 때 머리줄의 아래 선을 감춘다(sgl.css)
   return (
     <div className="sgl-home">
       <Landing packages={packages} slides={slides} today={todayKstIso()} minPax={config.minPax} maxPax={config.maxPax} />

@@ -22,7 +22,6 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { title: TITLE, description: DESCRIPTION, url: "/", siteName: "SGL", locale: "ko_KR", type: "website" },
   };
 }
-/** 안쪽 화면은 흰 바탕. 어두운 홈(`/`)은 `src/app/page.tsx` 가 자기 색을 쓴다 */
 export const viewport: Viewport = { themeColor: "#ffffff" };
 
 /**

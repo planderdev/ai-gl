@@ -34,7 +34,7 @@ export default async function PackagePage({ params, searchParams }: Props) {
       {others.length > 0 && (
         <section className="sgl-sec">
           <div className="sgl-sec__head"><h2 className="sgl-h2">다른 골프여행</h2><Link href="/#stays" className="sgl-more">전체 보기 <Icon name="next" size={16} stroke={2} /></Link></div>
-          <div className="sgl-grid">{others.map((p) => <PackageCard key={p.id} pkg={p} look="list" />)}</div>
+          <div className="sgl-grid">{others.map((p) => <PackageCard key={p.id} pkg={p} />)}</div>
         </section>
       )}
     </div>

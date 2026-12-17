@@ -5,17 +5,10 @@
 export const TOUCH_ICONS = { apple: [{ url: "/sgl-brand/apple-icon.png", sizes: "180x180", type: "image/png" }] };
 
 /**
- * SGL 로고(이미지 두 장 — `public/sgl-brand/`). 흰 화면에는 남색, 어두운 홈에는 흰색이 보인다.
- * 어느 장을 보일지는 CSS 가 화면의 면에 따라 고른다(`sgl.css` 의 `.sgl-logo`).
- * 감싸는 요소에 `className="sgl-logo"` 를 준다(링크 · span 어느 쪽이든). 이름은 남색 장의 alt 로 읽힌다(가려져 있어도 읽기 프로그램에는 남는다).
+ * SGL 로고(남색 — `public/sgl-brand/logo-navy.png`). 고객 화면은 모두 흰 바탕이라 한 장만 쓴다. 어두운 바탕에 놓을 일이 생기면 같은 폴더의 `logo-white.png` 를 쓴다.
+ * 감싸는 요소에 `className="sgl-logo"` 를 준다(링크 · span 어느 쪽이든).
  */
 export function LogoMark({ brand }: { brand: string }) {
-  return (
-    <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- 13KB 짜리 로고라 이미지 최적화를 거치지 않는다 */}
-      <img className="sgl-logo__navy" src="/sgl-brand/logo-navy.png" alt={brand} width={384} height={200} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="sgl-logo__white" src="/sgl-brand/logo-white.png" alt="" aria-hidden="true" width={384} height={200} />
-    </>
-  );
+  // eslint-disable-next-line @next/next/no-img-element -- 13KB 짜리 로고라 이미지 최적화를 거치지 않는다
+  return <img src="/sgl-brand/logo-navy.png" alt={brand} width={384} height={200} />;
 }

@@ -1,32 +1,20 @@
 /*
  * SGL 고객 화면 디자인 시스템(고객 사이트 `/` · `/sgl/…`, 자체 문의폼 `/sgl-inquiry`). 관리자 화면에 영향이 없도록 모든 규칙을 .sgl 아래에 둔다.
- * 구조와 리듬은 스테이폴리오를 참고했다: 어두운 홈 + 흰 안쪽 화면, 1280px 폭, 사진이 주인공, 그림자 대신 가는 선, 작은 모서리.
+ * 구조와 리듬은 스테이폴리오를 참고했다: 흰 바탕, 1280px 폭, 사진이 주인공, 그림자 대신 가는 선, 작은 모서리.
  * 색 · 모서리 · 폭은 바로 아래 변수에서만 정한다. 규칙에는 색 값을 새로 적지 않는다(사진 위에 얹는 흰 글자 · 덮개만 예외).
  */
 html:has(.sgl) { background: #fff; scroll-behavior: smooth; }
-html:has(.sgl-home) { background: #050a33; }
 body:has(.sgl) { background: none; overflow-x: hidden; }
 
 /* ---------- 토큰 ---------- */
-/* 밝은 면: 안쪽 화면 전체, 그리고 어두운 홈 위에 뜨는 팝오버 */
-.sgl, .sgl-pop {
-  --navy: #050a33; /* 로고 색. 글자 · 으뜸 버튼 · 홈 바탕의 기준 */
+.sgl {
+  --navy: #050a33; /* 로고 색. 글자 · 으뜸 버튼의 기준 */
   --bg: #fff; --bg-2: #f5f6fa; --bg-3: #e9ebf3;
   --ink: #0b1033; --ink-2: #4a5070; --ink-3: #656b8a;
   --line: #e3e6ee; --line-2: #c8cddc;
   --key: var(--navy); --key-hover: #1a2260; --on-key: #fff;
   --blue: #2f55d4; /* 작은 표시(출발일 점 · 최저가)에만 */
   --ok: #17603a; --ok-bg: #e6f5ec; --bad: #b3261a; --bad-bg: #fdeceb; --wait: #8f5208; --wait-bg: #fff2de; --heart: #ff4d5e;
-}
-/* 어두운 면: 홈. 같은 부품이 변수만 바꿔 그대로 쓰인다 */
-.sgl:has(.sgl-home) {
-  --bg: var(--navy); --bg-2: #10174c; --bg-3: #1b2461;
-  --ink: #fff; --ink-2: #c5cae2; --ink-3: #9aa1c6;
-  --line: rgba(255, 255, 255, 0.15); --line-2: rgba(255, 255, 255, 0.34);
-  --key: #fff; --key-hover: #dfe3f2; --on-key: var(--navy);
-  --blue: #a9beff;
-}
-.sgl {
   --r-1: 4px; --r-2: 6px; --r-3: 12px; --r-4: 20px; --r-full: 999px;
   --wrap: 1280px; --gut: clamp(20px, 4vw, 40px);
   --pad: max(var(--gut), calc((100% - var(--wrap)) / 2)); /* 폭을 꽉 채운 상자의 좌우 여백 → 내용은 1280px 가운데 */
@@ -45,12 +33,9 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 
 /* ---------- 머리줄 ---------- */
 .sgl-nav { position: sticky; top: 0; z-index: 100; height: var(--nav); padding: 0 var(--pad); display: flex; align-items: center; justify-content: space-between; gap: 24px; background: var(--bg); color: var(--ink); border-bottom: 1px solid var(--line); }
-.sgl:has(.sgl-home) .sgl-nav:not(.is-scrolled) { border-bottom-color: transparent; }
-/* 로고는 이미지 두 장(남색 · 흰색)을 겹쳐 두고 자리에 따라 한 장만 보인다: 밝은 바탕에는 남색, 어두운 홈에는 흰색 */
-.sgl-logo { position: relative; display: block; flex: none; height: 30px; aspect-ratio: 384 / 200; }
-.sgl-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.sgl-logo__white, .sgl:has(.sgl-home) .sgl-logo__navy { opacity: 0; }
-.sgl:has(.sgl-home) .sgl-logo__white { opacity: 1; }
+.sgl:has(.sgl-home) .sgl-nav:not(.is-scrolled) { border-bottom-color: transparent; } /* 홈 맨 위에서는 바로 아래 히어로 사진이 경계가 된다 */
+.sgl-logo { display: block; flex: none; height: 30px; aspect-ratio: 384 / 200; }
+.sgl-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .sgl-nav__links { display: flex; align-items: center; gap: 32px; height: 100%; }
 .sgl-nav__links a { position: relative; display: flex; align-items: center; gap: 7px; height: 100%; font-size: 16px; font-weight: 600; white-space: nowrap; transition: color 0.2s; }
 .sgl-nav__links a:hover { color: var(--ink-3); }
@@ -66,7 +51,7 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 @keyframes sgl-drop { from { opacity: 0; transform: translateY(-6px); } }
 
 /* ---------- 홈 히어로 ---------- */
-.sgl-home { padding-bottom: 40px; }
+.sgl-home { padding-bottom: 96px; }
 .sgl-hero { padding: 0 var(--pad); }
 .sgl-hero__frame { position: relative; height: 500px; border-radius: var(--r-4); overflow: hidden; isolation: isolate; background: var(--bg-2); color: #fff; touch-action: pan-y; }
 /*
@@ -163,13 +148,14 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-empty { margin-bottom: 28px; padding: 40px 24px; border: 1px solid var(--line); border-radius: var(--r-3); text-align: center; color: var(--ink-2); }
 .sgl-empty b { display: block; margin-bottom: 4px; color: var(--ink); font-size: 18px; font-weight: 600; }
 
-/* 가로로 넘기는 목록 */
-.sgl-rail { position: relative; }
-.sgl-rail__track { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; border-radius: var(--r-3); }
+/* 가로로 넘기는 목록. 카드 폭은 목록 폭에서 정하고(한 줄에 3개), 넘기는 단추는 글을 뺀 사진의 가운데 높이에 둔다 */
+.sgl-rail { --gap: 24px; --card-w: calc((100cqw - var(--gap) * 2) / 3); --photo-h: calc(var(--card-w) * 2 / 3); position: relative; container-type: inline-size; }
+.sgl-rail:has(.sgl-poster) { --card-w: calc((100cqw - var(--gap) * 3) / 4); --photo-h: calc(var(--card-w) * 4 / 3); }
+.sgl-rail__track { display: flex; gap: var(--gap); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; border-radius: var(--r-3) var(--r-3) 0 0; }
 .sgl-rail__track::-webkit-scrollbar { display: none; }
-.sgl-rail__track > * { flex: none; width: 342px; scroll-snap-align: start; }
-.sgl .sgl-rail__btn { position: absolute; top: calc(50% - 22px); z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--navy); box-shadow: 0 2px 10px rgba(5, 10, 51, 0.3); transition: background 0.2s; }
-.sgl-rail__btn:hover { background: #e9ebf3; }
+.sgl-rail__track > * { flex: none; width: var(--card-w); scroll-snap-align: start; }
+.sgl .sgl-rail__btn { position: absolute; top: calc(var(--photo-h) / 2 - 22px); z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--bg); color: var(--navy); box-shadow: 0 2px 10px rgba(5, 10, 51, 0.2); transition: background 0.2s; }
+.sgl-rail__btn:hover { background: var(--bg-3); }
 .sgl-rail__btn.is-prev { left: -22px; }
 .sgl-rail__btn.is-next { right: -22px; }
 
@@ -184,34 +170,25 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-card__tags span { padding: 0 7px; border-radius: 5px; background: rgba(5, 10, 51, 0.62); color: #fff; font-size: 12px; font-weight: 500; line-height: 24px; white-space: nowrap; }
 .sgl-card__tags .is-date { background: #fff; color: var(--navy); font-weight: 600; }
 .sgl .sgl-heart { display: grid; place-items: center; width: 44px; height: 44px; }
-.sgl .sgl-card .sgl-heart { position: absolute; right: 5px; top: 4px; z-index: 2; color: #fff; filter: drop-shadow(0 1px 3px rgba(5, 10, 51, 0.45)); }
+.sgl .sgl-card .sgl-heart { position: absolute; right: 5px; top: 4px; z-index: 2; color: #fff; filter: drop-shadow(0 0 3px rgba(5, 10, 51, 0.7)); }
 .sgl-heart svg { transition: transform 0.2s; }
 .sgl-heart:hover svg { transform: scale(1.1); }
 .sgl .sgl-heart.sgl-heart.is-on { color: var(--heart); }
 .sgl-heart.is-on svg { fill: currentColor; }
-.sgl-card__name { margin: 0; font-weight: 700; letter-spacing: -0.015em; }
-.sgl-card__meta, .sgl-card__price { margin: 0; }
-.sgl-card__price { font-weight: 600; font-variant-numeric: tabular-nums; }
-/* 홈: 세로로 긴 사진 위에 글 */
-.sgl-card--cover .sgl-card__photo { aspect-ratio: 342 / 426; }
-.sgl-card--cover .sgl-card__photo::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(180deg, rgba(5, 10, 51, 0), rgba(5, 10, 51, 0.78)); }
-.sgl-card--cover .sgl-card__body { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 2; color: #fff; pointer-events: none; }
-.sgl-card--cover .sgl-card__name { font-size: 20px; line-height: 1.4; }
-.sgl-card--cover .sgl-card__meta { font-size: 14px; font-weight: 500; }
-.sgl-card--cover .sgl-card__price { margin-top: 8px; font-size: 18px; line-height: 1.4; }
-.sgl-card__price small { font-size: 13px; font-weight: 500; }
-/* 흰 화면의 목록: 가로 사진 아래에 글 */
-.sgl-card--list .sgl-card__photo { aspect-ratio: 4 / 3; }
-.sgl-card--list .sgl-card__body { padding-top: 12px; }
-.sgl-card--list .sgl-card__name { font-size: 16px; font-weight: 600; line-height: 1.4; }
-.sgl-card--list .sgl-card__meta { font-size: 14px; color: var(--ink-3); }
-.sgl-card--list .sgl-card__price { margin-top: 4px; font-size: 17px; line-height: 1.4; }
-.sgl-card--list .sgl-card__price small { color: var(--ink-3); font-weight: 400; }
+.sgl-card__photo { aspect-ratio: 4 / 3; }
+.sgl-card__body { padding-top: 12px; }
+.sgl-card__name { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; letter-spacing: -0.015em; }
+.sgl-card__meta { margin: 0; font-size: 14px; color: var(--ink-3); }
+.sgl-card__price { margin: 4px 0 0; font-size: 17px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.sgl-card__price small { font-size: 13px; font-weight: 400; color: var(--ink-3); }
+/* 홈의 큰 카드 */
+.sgl-rail .sgl-card__photo { aspect-ratio: 3 / 2; }
+.sgl-rail .sgl-card__name { font-size: 17px; }
+.sgl-rail .sgl-card__price { font-size: 18px; }
 .sgl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
 
 /* 포스터 상품: 이미지 한 장 + 아래에 글 */
 .sgl-poster { display: block; }
-.sgl-rail__track > .sgl-poster { width: 302px; }
 .sgl-poster img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: var(--r-3); background: var(--bg-3); }
 .sgl-poster__body { display: block; padding-top: 12px; }
 .sgl-poster__body > * { display: block; }
@@ -418,7 +395,6 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 /* ---------- 카드 사진 비행 · 푸터 · 떠 있는 것 ---------- */
 .sgl-flight { position: fixed; z-index: 90; background-size: cover; background-position: center; pointer-events: none; will-change: left, top, width, height; }
 .sgl-footer { padding: 36px var(--pad) 56px; background: var(--bg-2); color: var(--ink-3); font-size: 13px; line-height: 1.7; }
-.sgl:has(.sgl-home) .sgl-footer { margin-top: 40px; background: none; border-top: 1px solid var(--line); }
 .sgl-footer__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; color: var(--ink); }
 .sgl-footer .sgl-logo { height: 26px; }
 .sgl-footer__links { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; font-weight: 600; }
@@ -431,7 +407,7 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-preview b { font-weight: 700; white-space: nowrap; }
 .sgl-preview a { padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.3); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 /* 홈 화면의 문의폼 버튼(문의폼 공개 스위치가 켜져 있을 때만 그린다) */
-.sgl .sgl-fab { position: fixed; right: 28px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); z-index: 80; display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 22px 0 18px; border-radius: var(--r-full); background: var(--key); color: var(--on-key); font-size: 16px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.34); transition: background 0.2s; }
+.sgl .sgl-fab { position: fixed; right: 28px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); z-index: 80; display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 22px 0 18px; border-radius: var(--r-full); background: var(--key); color: var(--on-key); font-size: 16px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 18px rgba(5, 10, 51, 0.28); transition: background 0.2s; }
 .sgl-fab:hover { background: var(--key-hover); }
 .sgl .sgl-fab:focus-visible { border-radius: var(--r-full); outline-offset: 3px; }
 .sgl:has(.sgl-preview) .sgl-fab { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
@@ -445,6 +421,8 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 @media (max-width: 1080px) {
   .sgl-detail, .sgl-two { column-gap: 40px; grid-template-columns: minmax(0, 1fr) 344px; }
   .sgl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sgl-rail { --card-w: calc((100cqw - var(--gap)) / 2); }
+  .sgl-rail:has(.sgl-poster) { --card-w: calc((100cqw - var(--gap) * 2) / 3); }
 }
 @media (max-width: 900px) {
   .sgl { --nav: 60px; }
@@ -490,20 +468,21 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
   .sgl-rail__track, .sgl-chips { margin-left: calc(var(--gut) * -1); margin-right: calc(var(--gut) * -1); padding-left: var(--gut); padding-right: var(--gut); scroll-padding-left: var(--gut); border-radius: 0; }
   .sgl-chips { overflow-x: auto; scrollbar-width: none; margin-bottom: 18px; }
   .sgl-chips::-webkit-scrollbar { display: none; }
-  .sgl-rail__track { gap: 12px; }
-  .sgl-rail__track > * { width: min(78vw, 342px); }
-  .sgl-rail__track > .sgl-poster { width: min(64vw, 302px); }
+  .sgl-rail { --gap: 12px; --card-w: min(78vw, 342px); container-type: normal; }
+  .sgl-rail:has(.sgl-poster) { --card-w: min(64vw, 302px); }
+  .sgl-rail .sgl-card__photo { aspect-ratio: 1; }
   .sgl .sgl-rail__btn { display: none; }
   .sgl-grid { gap: 28px 12px; }
-  .sgl-card--list .sgl-card__tags { left: 8px; top: 8px; right: 44px; }
-  .sgl-card--list .sgl-card__tags span { font-size: 11px; line-height: 22px; padding: 0 6px; }
-  .sgl-card--list .sgl-card__tags span:not(:last-child):not(.is-date) { display: none; }
-  .sgl .sgl-card--list .sgl-heart { right: 0; top: -2px; }
+  /* 두 칸 목록의 작은 카드 */
+  .sgl-grid .sgl-card__tags { left: 8px; top: 8px; right: 44px; }
+  .sgl-grid .sgl-card__tags span { font-size: 11px; line-height: 22px; padding: 0 6px; }
+  .sgl-grid .sgl-card__tags span:not(:last-child):not(.is-date) { display: none; }
+  .sgl .sgl-grid .sgl-heart { right: 0; top: -2px; }
   .sgl-steps { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .sgl-steps li { padding-top: 16px; }
   .sgl-cta { padding: 28px 20px; border-radius: var(--r-3); }
   .sgl-faq summary { font-size: 16px; }
-  .sgl-page { padding-bottom: 72px; }
+  .sgl-page, .sgl-home { padding-bottom: 72px; }
   .sgl-crumb { padding: 18px 0 16px; }
   .sgl-gallery { height: 78vw; }
   .sgl .sgl-gallery__arrow { display: none; }

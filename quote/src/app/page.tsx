@@ -1,12 +1,9 @@
-import type { Viewport } from "next";
 import { redirect } from "next/navigation";
 import { siteAccess } from "@/lib/sgl/access";
 import SglLayout from "./sgl/layout";
 import SglHome from "./sgl/page";
 
-export { generateMetadata } from "./sgl/layout";
-/** 홈은 어두운 바탕(로고 남색)이라 브라우저 테두리 색도 맞춘다 */
-export const viewport: Viewport = { themeColor: "#050a33" };
+export { generateMetadata, viewport } from "./sgl/layout";
 /** 관리자에서 고친 상품·요금·설정과 공개 스위치가 곧바로 반영되도록 요청마다 그린다 */
 export const dynamic = "force-dynamic";
 
