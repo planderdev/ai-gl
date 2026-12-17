@@ -137,7 +137,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
   {
     id: "sgl", label: "고객 사이트(SGL)", icon: "ri-global-line", summary: "관리자에서 만든 상품과 판매가를 고객이 보고 상담·예약·결제하는 공개 사이트입니다.",
     features: [
-      { name: "상품 목록 · 검색", desc: "공개한 상품군이 출발일별 판매가와 함께 나옵니다. 원가·마진·운임 내역은 고객에게 내려가지 않습니다.", href: "/", newTab: true, tags: ["public"] },
+      { name: "상품 목록 · 검색", desc: "공개한 상품군이 출발일별 판매가와 함께 나옵니다. 지역 · 항공 포함 · 100만원 이하 같은 테마 아이콘으로 골라 보고, 달마다 요금이 가장 낮은 출발일을 티켓으로 보여 줍니다(상품 정보에서 자동으로 만듭니다). 원가·마진·운임 내역은 고객에게 내려가지 않습니다.", href: "/", newTab: true, tags: ["public"] },
       { name: "상품 상세 · 가격 달력", desc: "일정과 인원을 고르고 날짜별 판매가를 달력에서 봅니다.", href: "/", newTab: true, tags: ["public"] },
       { name: "온라인 예약", desc: "예약할 때 서버가 그 날짜의 판매가를 다시 계산합니다. 예약은 예약 목록에 쌓입니다.", href: "/", newTab: true, tags: ["public"] },
       { name: "예약 조회 · 결제", desc: "예약번호와 휴대폰 번호로 예약을 찾고, 무통장입금·현장 결제를 신청합니다. 입금은 관리자가 확인해 결제완료로 바꿉니다.", href: "/sgl/lookup", newTab: true, tags: ["public"] },

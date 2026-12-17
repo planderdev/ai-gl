@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { addDaysIso, airportName, cancelPolicy, dateKo, depositOf, won, type PublicPackage, type PublicSheet, type SglConfig } from "@/lib/sgl/config";
 import Calendar from "./Calendar";
 import { Gallery } from "./Chrome";
+import { Emblem, regionEmblem, type EmblemName } from "./emblems";
 import { Icon, type IconName } from "./icons";
 import { useWish } from "./wish";
 
@@ -17,13 +18,13 @@ function itinerary(sheet: PublicSheet) {
   const nightsAt = sheet.stays.flatMap((s) => Array<string>(s.nights).fill(s.hotel));
   const air = sheet.saleType === "air";
   return Array.from({ length: sheet.nights + 1 }, (_, i) => {
-    const lines: string[] = [];
+    const lines: { icon: IconName; text: string }[] = [];
     const leg = i === 0 ? sheet.outbound : i === sheet.nights ? sheet.inbound : null;
     const flight = leg ? `${airportName(leg.origin)} ${leg.dep} 출발 → ${airportName(leg.destination)} ${leg.arr} 도착 · ${leg.flightNo}` : "";
-    if (i === 0) lines.push(air ? flight : `현지 합류 · 참고 항공편 ${flight}`);
-    for (const r of sheet.rounds.filter((x) => x.day === i + 1)) lines.push(`${r.course} ${r.holes}홀 라운드${r.style ? ` · ${r.style}` : ""}`);
-    if (i === sheet.nights) lines.push(air ? flight : `현지 해산 · 참고 항공편 ${flight}`);
-    else lines.push(`숙박 · ${nightsAt[i] ?? "호텔"}`);
+    if (i === 0) lines.push(air ? { icon: "flight", text: flight } : { icon: "pin", text: `현지 합류 · 참고 항공편 ${flight}` });
+    for (const r of sheet.rounds.filter((x) => x.day === i + 1)) lines.push({ icon: "flag", text: `${r.course} ${r.holes}홀 라운드${r.style ? ` · ${r.style}` : ""}` });
+    if (i === sheet.nights) lines.push(air ? { icon: "flight", text: flight } : { icon: "pin", text: `현지 해산 · 참고 항공편 ${flight}` });
+    else lines.push({ icon: "bed", text: `숙박 · ${nightsAt[i] ?? "호텔"}` });
     return lines;
   });
 }
@@ -86,10 +87,17 @@ export default function Detail({ pkg, config, initial }: { pkg: PublicPackage; c
   const policy = cancelPolicy(config);
 
   const kinds = [...new Set(pkg.sheets.map((s) => `${s.nights}박 ${s.holes}홀`))];
+  const air = sheet.saleType === "air";
+  /** 고른 일정의 한눈 요약. 일정을 바꾸면 함께 바뀐다 */
+  const facts: { emblem: EmblemName; title: string; text: string }[] = [
+    { emblem: regionEmblem(pkg.region), title: pkg.region, text: pkg.area },
+    { emblem: "night", title: `${sheet.nights}박 ${sheet.nights + 1}일`, text: [...new Set(sheet.stays.map((s) => s.hotel))].join(", ") },
+    { emblem: "score", title: `${sheet.holes}홀`, text: `라운드 ${sheet.rounds.length}회` },
+    air ? { emblem: "plane", title: "항공 포함", text: pkg.airline ? `${pkg.airline} 왕복` : "왕복 항공권" } : { emblem: "bag", title: "현지 합류", text: "항공 별도" },
+  ];
   const rows: [string, string][] = [
-    ["여행지", `${pkg.region}, ${pkg.area}`],
-    ["항공", sheet.saleType === "air" ? `왕복 항공 포함${pkg.airline ? ` · ${pkg.airline}` : ""}` : "현지 합류(항공 별도)"],
-    ["출발", `${open.length}일 출발 가능${lowest[0] ? ` · 최저가 ${dateKo(lowest[0])}` : ""}`],
+    ["골프장", [...new Set(sheet.rounds.map((r) => r.course))].join(", ")],
+    ["출발", open.length ? `${open.length}일 출발 가능${lowest[0] ? ` · 최저가 ${dateKo(lowest[0])}` : ""}` : "출발일과 요금은 상담으로 안내해 드려요"],
     ["운영", "SGL 골프여행팀"],
   ];
 
@@ -108,7 +116,7 @@ export default function Detail({ pkg, config, initial }: { pkg: PublicPackage; c
               <div><h1 className="sgl-h1">{pkg.title}</h1><p>{pkg.country}, {pkg.region}</p></div>
               <button type="button" className={`sgl-heart ${liked ? "is-on" : ""}`} aria-pressed={liked} aria-label={liked ? "찜 해제" : "찜하기"} onClick={toggleLike}><Icon name="heart" size={26} stroke={1.5} /></button>
             </div>
-            <ul className="sgl-tags">{kinds.map((k) => <li key={k}>{k}</li>)}<li>{pkg.saleTypes.includes("air") ? "항공 포함" : "현지 합류"}</li></ul>
+            <ul className="sgl-facts">{facts.map((f) => <li key={f.emblem}><Emblem name={f.emblem} size={40} /><b>{f.title}</b><span>{f.text}</span></li>)}</ul>
             <dl className="sgl-rows">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           </header>
 
@@ -170,7 +178,7 @@ export default function Detail({ pkg, config, initial }: { pkg: PublicPackage; c
             </section>
             <section className="sgl-part" id="plan">
               <h2 className="sgl-h3">일정 · {sheet.label}</h2>
-              <ol className="sgl-days">{days.map((lines, i) => <li key={i}><b>{i + 1}일차</b><div>{lines.map((l) => <p key={l}>{l}</p>)}</div></li>)}</ol>
+              <ol className="sgl-days">{days.map((lines, i) => <li key={i}><b>{i + 1}일차</b><div>{lines.map((l) => <p key={l.text}><Icon name={l.icon} size={20} stroke={1.4} />{l.text}</p>)}</div></li>)}</ol>
               <p className="sgl-small">항공 스케줄과 골프장 배정은 현지 사정에 따라 바뀔 수 있으며, 변경 시 미리 안내해 드립니다.</p>
             </section>
             <section className="sgl-part" id="include">

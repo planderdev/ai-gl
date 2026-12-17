@@ -5,9 +5,13 @@ import { guardSite, inquiryFormAccess } from "@/lib/sgl/access";
 import { loadCatalog } from "@/lib/sgl/catalog";
 import { HERO_SLIDES, PAY_METHOD_LABEL, todayKstIso, won } from "@/lib/sgl/config";
 import { listPosters, posterHref } from "@/lib/sgl/posters";
+import { Emblem } from "./_ui/emblems";
+import HoleMap from "./_ui/HoleMap";
 import { Icon } from "./_ui/icons";
 import Landing from "./_ui/Landing";
 import Rail from "./_ui/Rail";
+import { monthlyLows } from "./_ui/themes";
+import Ticket from "./_ui/Ticket";
 
 /** 관리자에서 고친 상품·요금·설정이 곧바로 보이도록 요청마다 그린다(카탈로그는 30초 메모리 보관) */
 export const dynamic = "force-dynamic";
@@ -29,12 +33,20 @@ export default async function SglHome() {
   // 마지막 히어로 장의 설명에는 지금 판매 중인 지역을 적는다
   const regions = [...new Set(packages.map((p) => p.region))];
   const slides = HERO_SLIDES.map((s, i) => (i === 2 && regions.length ? { ...s, desc: `${regions.join(" · ")}의 골프 코스` } : s));
+  const tickets = monthlyLows(packages);
   const pay = config.methods.map((m) => PAY_METHOD_LABEL[m]).join(" · ");
 
   // .sgl-home: 맨 위에 있을 때 머리줄의 아래 선을 감춘다(sgl.css)
   return (
     <div className="sgl-home">
       <Landing packages={packages} slides={slides} today={todayKstIso()} minPax={config.minPax} maxPax={config.maxPax} />
+
+      {tickets.length > 0 && (
+        <section className="sgl-sec" id="tickets">
+          <div className="sgl-sec__head"><div><h2 className="sgl-h2">달마다 가장 낮은 요금으로 떠나는 날</h2><p className="sgl-sub">지금 예약할 수 있는 출발일 가운데 상품별로 1인 요금이 가장 낮은 날이에요</p></div></div>
+          <Rail label="달마다 가장 낮은 요금의 출발일">{tickets.map((t) => <Ticket key={`${t.pkg.id}|${t.dep.d}`} pick={t} />)}</Rail>
+        </section>
+      )}
 
       {posters.length > 0 && (
         <section className="sgl-sec" id="posters">
@@ -54,14 +66,15 @@ export default async function SglHome() {
       <section className="sgl-sec" id="how">
         <div className="sgl-sec__head"><div><h2 className="sgl-h2">상담부터 결제까지, 한 곳에서</h2><p className="sgl-sub">원하시는 방법으로 시작하세요. 일정이 정해졌다면 바로 예약하셔도 됩니다.</p></div></div>
         <ul className="sgl-steps">
-          <li><h3>상담</h3><p>일정·인원·예산을 알려 주시면 담당자가 맞는 상품과 출발일을 안내해 드립니다. {config.hours}</p></li>
-          <li><h3>예약</h3><p>상품 화면에서 출발일별 요금을 확인하고 인원을 골라 예약합니다. {config.notice.booking}</p></li>
-          <li><h3>결제</h3><p>{pay ? `${pay}로 결제할 수 있습니다. ` : "결제 방법은 담당자가 안내해 드립니다. "}{config.notice.payment}</p></li>
+          <li><Emblem name="talk" size={52} /><div><h3>상담</h3><p>일정·인원·예산을 알려 주시면 담당자가 맞는 상품과 출발일을 안내해 드립니다. {config.hours}</p></div></li>
+          <li><Emblem name="booking" size={52} /><div><h3>예약</h3><p>상품 화면에서 출발일별 요금을 확인하고 인원을 골라 예약합니다. {config.notice.booking}</p></div></li>
+          <li><Emblem name="pay" size={52} /><div><h3>결제</h3><p>{pay ? `${pay}로 결제할 수 있습니다. ` : "결제 방법은 담당자가 안내해 드립니다. "}{config.notice.payment}</p></div></li>
         </ul>
       </section>
 
       <section className="sgl-sec" id="consult">
         <div className="sgl-cta">
+          <HoleMap />
           <div><h2 className="sgl-h2">원하는 일정이 따로 있으신가요?</h2><p>단체, 다른 출발일, 골프장 지정처럼 화면에 없는 조건도 상담으로 맞춰 드립니다.</p></div>
           <div className="sgl-cta__acts">
             <Link href="/sgl/consult" className="sgl-btn sgl-btn--full">상담 신청하기</Link>
