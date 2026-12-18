@@ -38,7 +38,7 @@ export default function Ticket({ pick: { pkg, sheet, dep } }: { pick: TicketPick
         <span className="sgl-ticket__name"><Emblem name={regionEmblem(pkg.region)} size={26} />{pkg.title}</span>
       </span>
       <span className="sgl-ticket__stub">
-        <span><small>1인</small> <b>{won(dep.p)}</b></span>
+        <span><small>1인</small> <b>{won(dep.p)}</b>{sheet.careFee && <small className="sgl-ticket__fee">케어비 별도</small>}</span>
         <span className="sgl-ticket__go">일정 보기<Icon name="next" size={16} stroke={2} /></span>
       </span>
     </Link>

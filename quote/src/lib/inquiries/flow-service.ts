@@ -8,7 +8,8 @@ import { computeRow } from "@/lib/pricing/engine";
 import { addDays } from "@/lib/pricing/date";
 import { buildContext, productGroups, products } from "@/lib/products/service";
 import { publicOutline, publicTitleOf } from "@/lib/sgl/catalog";
-import { airportName } from "@/lib/sgl/config";
+import { airportName, careFeeText } from "@/lib/sgl/config";
+import { publicCourseName } from "@/lib/products/describe";
 import { collection, newId, nowIso, recordCollection } from "@/lib/store/collection";
 import { type FlowBody, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, PAY_KIND_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, QUOTE_KIND_LABEL, altsOf, arrangeGateMessage, confirmTextOf, defaultItinerary, isIsoDay, localMoney, overRequestMessage, payGateMessage, paySummary, quoteTotal, rowId, stageGate, won } from "./flow";
 import { syncBooking } from "./flow-booking";
@@ -303,9 +304,10 @@ export async function productDraft(productId: string, date: string, people: numb
     stays.push({ id: rowId("st"), hotel: nights[i].hotelName, roomType: "", checkIn: nights[i].date, nights: j - i + 1, rooms: people > 0 ? Math.ceil(people / 2) : 0, reservationNo: "", tel: "", address: "" });
     i = j + 1;
   }
-  const rounds = row.breakdown.golfRounds.filter((r) => r.holes > 0).map((r) => ({ id: rowId("rd"), course: r.courseId.startsWith("golf-pkg-") || r.courseName === "-" ? `${p.region} 지역 골프장` : r.courseName, date: r.date, teeOff: "", holes: r.holes, memo: "" }));
+  const rounds = row.breakdown.golfRounds.filter((r) => r.holes > 0).map((r) => ({ id: rowId("rd"), course: publicCourseName(p, r), date: r.date, teeOff: "", holes: r.holes, memo: "" }));
   const price = row.salePriceKrw ?? 0;
   if (!price) notes.push("이 출발일은 원가표에 판매가가 없습니다. 판매요금의 금액을 직접 넣으세요.");
+  if (o.careFee) notes.push(`${careFeeText(o.careFee)}. 판매요금에는 넣지 않았습니다.`);
   return {
     productId: p.id, title: group ? `${publicTitleOf(group)} · ${o.label}` : p.name, saleType: o.saleType, departDate: date, returnDate: back, people,
     flights: air ? [leg("out", date, p.outbound), leg("in", back, p.inbound)] : [], stays, rounds,

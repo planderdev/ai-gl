@@ -41,8 +41,8 @@ export async function quoteProduct(id: string) {
 /** 비운 선택 항목(빈 문자열·null·빈 배열)은 저장하지 않는다 → 화면에서 값을 지우면 기본 동작으로 돌아간다 */
 function tidy(p: Product): Product {
   const o = { ...p } as Record<string, unknown>;
-  for (const k of ["groupId", "hotelLabel", "golfLabel", "note", "legend", "paxBasis", "saleType"]) if (o[k] === "" || o[k] == null) delete o[k];
-  for (const k of ["stays", "golfStyles", "extras"]) if (Array.isArray(o[k]) && !(o[k] as unknown[]).length) delete o[k];
+  for (const k of ["groupId", "hotelLabel", "golfLabel", "note", "legend", "paxBasis", "saleType", "publicCourse", "careFee"]) if (o[k] === "" || o[k] == null) delete o[k];
+  for (const k of ["stays", "golfStyles", "extras", "publicIncludes", "publicNotes"]) if (Array.isArray(o[k]) && !(o[k] as unknown[]).length) delete o[k];
   return o as unknown as Product;
 }
 

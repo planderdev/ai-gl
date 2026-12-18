@@ -202,6 +202,7 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-card__meta { margin: 0; font-size: 14px; color: var(--ink-3); }
 .sgl-card__price { margin: 4px 0 0; font-size: 17px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .sgl-card__price small { font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.sgl-card__price .sgl-card__fee { display: block; }
 /* 홈의 큰 카드 */
 .sgl-rail .sgl-card__photo { aspect-ratio: 3 / 2; }
 .sgl-rail .sgl-card__name { font-size: 17px; }
@@ -233,6 +234,7 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-ticket__stub::after { right: -9px; }
 .sgl-ticket:hover .sgl-ticket__stub { background: var(--key-hover); }
 .sgl-ticket__stub small { font-size: 14px; }
+.sgl-ticket__stub .sgl-ticket__fee { display: block; font-size: 13px; }
 .sgl-ticket__stub b { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .sgl-ticket__go { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; white-space: nowrap; }
 .sgl .sgl-ticket:focus-visible { border-radius: var(--r-3); outline-offset: -4px; }
@@ -348,6 +350,8 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .sgl-list li { display: flex; gap: 12px; }
 .sgl-list svg { margin-top: 2px; color: var(--ink-3); }
+.sgl-dots { display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; list-style: disc; }
+.sgl-dots li::marker { color: var(--ink-3); }
 .sgl-list--two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
 .sgl-days { margin: 0; padding: 0; list-style: none; }
 .sgl-days li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); }
@@ -358,6 +362,7 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-days p:last-child { margin: 0; }
 /* 예약 칸 */
 .sgl-book__price { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.4; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
+.sgl-book__fee { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); }
 .sgl-book__price small { display: block; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--ink-3); }
 .sgl-seg { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
 .sgl .sgl-seg button { flex: 1 1 140px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: var(--r-2); font-size: 15px; font-weight: 500; line-height: 1.4; text-align: left; transition: border-color 0.2s; }

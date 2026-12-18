@@ -154,6 +154,8 @@ export type SaleType = "air" | "land";
 export interface StaySpec { hotelId: string; nights: number }
 /** 기타 원가 항목(석식·가이드비 등, 1인). krw 와 jpy 를 함께 주면 합산 */
 export interface ExtraCost { label: string; krw?: number; jpy?: number }
+/** 현지 케어비(1인 · 원) — 판매가에 들어 있지 않고 고객이 따로 내는 금액. prepaid = 출발 전, onsite = 현지에서 낸다 */
+export interface CareFee { krw: number; pay: "prepaid" | "onsite" }
 
 export interface Product {
   id: string;
@@ -176,6 +178,11 @@ export interface Product {
   vehicleRuleId: string;
   extras?: ExtraCost[]; // 기타 원가(1인)
   note?: string; // 헤더 비고(추천 조합 등)
+  /** 고객 사이트에 보이는 문구(원가 계산 · 엑셀에는 쓰지 않는다). 비우면 원가표 구성에서 만든 문구만 보인다 */
+  publicCourse?: string; // 골프장을 정해 두지 않은 일정의 골프장 문구. 예: 사카이데 · 고토히라 중 한 곳
+  publicIncludes?: string[]; // 자동으로 만든 포함 사항 뒤에 더 적을 줄(조식 · 공항 송영 등)
+  publicNotes?: string[]; // 알아 두실 점
+  careFee?: CareFee; // 판매가와 따로 내는 현지 케어비
   exchangeRate: number;
   margins: number[];
   dateFrom: string;

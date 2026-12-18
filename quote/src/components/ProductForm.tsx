@@ -19,6 +19,8 @@ type Stay = { hotelId: string; nights: number };
 type Round = { courseId: string; style: string };
 type Extra = { label: string; krw: string; jpy: string };
 
+const textLines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+const wonOf = (s: string) => Number(s.replace(/[^\d]/g, ""));
 const parsePlan = (s: string) => s.split(",").map((x) => parseInt(x.trim()) || 0);
 /** 골프장이 가진 플레이 스타일(요금 구간에 적힌 것) */
 const stylesOf = (c?: GolfCourse) => [...new Set((c?.periods ?? []).map((p) => p.style).filter((s): s is string => !!s))];
@@ -36,6 +38,8 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
     hotelLabel: product?.hotelLabel ?? "", golfLabel: product?.golfLabel ?? "", note: product?.note ?? "", vehicleRuleId: product?.vehicleRuleId ?? vehicles[0]?.id ?? "",
     exchangeRate: product?.exchangeRate ?? defaults.exchangeRate, margins: (product?.margins ?? defaults.margins).map((m) => Math.round(m * 100)).join(","),
     dateFrom: product?.dateFrom ?? "", dateTo: product?.dateTo ?? "", legend: product?.legend ?? (product ? "" : "**노란색날짜 : 스팟특가**"),
+    publicCourse: product?.publicCourse ?? "", publicIncludes: (product?.publicIncludes ?? []).join("\n"), publicNotes: (product?.publicNotes ?? []).join("\n"),
+    careFee: product?.careFee ? String(product.careFee.krw) : "", careFeePay: product?.careFee?.pay ?? "prepaid",
     groupTax: Object.entries(product?.groupTaxByMonth ?? {}).map(([k, v]) => `${k}=${v}`).join("\n"),
   }));
   const [stays, setStays] = useState<Stay[]>(() => (product?.stays?.length ? product.stays : [{ hotelId: product?.hotelId ?? hotels[0]?.id ?? "", nights: product?.nights ?? 3 }]));
@@ -75,6 +79,7 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
       nights, golfPlan: plan, hotelId: cleanStays[0]?.hotelId ?? "", stays: cleanStays.length > 1 ? cleanStays : [], hotelLabel: f.hotelLabel,
       golfCourseIds: shownRounds.map((r) => r.courseId).filter(Boolean), golfStyles: shownRounds.some((r) => r.style) ? shownRounds.map((r) => r.style) : [], golfLabel: f.golfLabel,
       vehicleRuleId: f.vehicleRuleId, extras: extras.filter((x) => x.label.trim() && (x.krw || x.jpy)).map((x) => ({ label: x.label.trim(), krw: x.krw ? Number(x.krw.replace(/[^\d.-]/g, "")) : undefined, jpy: x.jpy ? Number(x.jpy.replace(/[^\d.-]/g, "")) : undefined })), note: f.note,
+      publicCourse: f.publicCourse.trim(), publicIncludes: textLines(f.publicIncludes), publicNotes: textLines(f.publicNotes), careFee: wonOf(f.careFee) > 0 ? { krw: wonOf(f.careFee), pay: f.careFeePay } : null,
       exchangeRate: Number(f.exchangeRate), margins: f.margins.split(",").map((m) => Number(m) / 100).filter((m) => m > 0),
       dateFrom: f.dateFrom, dateTo: f.dateTo, legend: f.legend, groupTaxByMonth,
     };
@@ -160,7 +165,7 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
 
       <Section icon="ri-taxi-line" title="차량 · 기타 원가" hint="1인 기준 금액">
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="차량+지원비 규칙"><select value={f.vehicleRuleId} onChange={set("vehicleRuleId")} className="w-full">{vehicles.filter((v) => v.region === f.region || v.id === f.vehicleRuleId).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
+          <Field label="차량+지원비 규칙"><select value={f.vehicleRuleId} onChange={set("vehicleRuleId")} className="w-full"><option value="">없음</option>{vehicles.filter((v) => v.region === f.region || v.id === f.vehicleRuleId).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
           <div className="space-y-1.5">
             <span className="admin-label block text-sm">기타 원가(석식·가이드비 등)</span>
             {extras.map((x, i) => (
@@ -182,6 +187,18 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
           <Field label="마진 % (콤마 구분)" hint="판매가 = 원가 ÷ (1 − 마진)"><input value={f.margins} onChange={set("margins")} className="w-full" /></Field>
           <Field label="범례 문구"><input value={f.legend} onChange={set("legend")} className="w-full" /></Field>
           <Field label="비고(추천 조합 등)"><input value={f.note} onChange={set("note")} className="w-full" /></Field>
+        </div>
+      </Section>
+
+      <Section icon="ri-window-line" title="고객 사이트 문구" hint="고객 화면에만 쓰고 원가 계산 · 엑셀에는 들어가지 않습니다">
+        <div className="grid gap-3 md:grid-cols-4">
+          <div className="md:col-span-2"><Field label="골프장 문구" hint="골프장을 정해 두지 않은 일정에만 보입니다"><input value={f.publicCourse} onChange={set("publicCourse")} maxLength={120} className="w-full" placeholder="사카이데 · 고토히라 중 한 곳" /></Field></div>
+          <Field label="현지 케어비(1인 · 원)" hint="판매가와 따로 받는 금액"><input value={f.careFee} onChange={set("careFee")} inputMode="numeric" className="w-full text-right" placeholder="없으면 비움" /></Field>
+          <Field label="케어비 내는 때"><select value={f.careFeePay} onChange={set("careFeePay")} className="w-full"><option value="prepaid">출발 전</option><option value="onsite">현지에서</option></select></Field>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="더 적을 포함 사항" hint="한 줄에 하나. 숙박 · 그린피 · 차량 · 기타 원가는 저절로 들어갑니다"><textarea rows={3} value={f.publicIncludes} onChange={set("publicIncludes")} className="w-full" /></Field>
+          <Field label="알아 두실 점" hint="한 줄에 하나"><textarea rows={3} value={f.publicNotes} onChange={set("publicNotes")} className="w-full" /></Field>
         </div>
       </Section>
       {err && <p className="text-sm text-red-600">{err}</p>}

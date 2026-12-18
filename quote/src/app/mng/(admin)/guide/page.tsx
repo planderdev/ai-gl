@@ -219,6 +219,7 @@ export default async function GuidePage() {
               <tr><td className="whitespace-nowrap font-bold">숙박</td><td>호텔과 박수. <b>호텔 나눠 묵기</b>를 누르면 “쥬라쿠 1박 + 넘버원 2박”처럼 순서대로 나눌 수 있습니다. 박수 합이 전체 박수와 같아야 저장됩니다.</td></tr>
               <tr><td className="whitespace-nowrap font-bold">골프</td><td>일자별 홀수(예: <code className="rounded bg-[var(--admin-surface-muted)] px-1">0,18,18,0</code>)를 넣으면 라운드 칸이 생기고, 라운드마다 골프장과 스타일(셀프플레이/캐디포함)을 고릅니다. 도착일에 치는 조조 항공편은 <code className="rounded bg-[var(--admin-surface-muted)] px-1">18,18,18,0</code> 처럼 첫날부터 넣습니다.</td></tr>
               <tr><td className="whitespace-nowrap font-bold">차량 · 기타 원가</td><td>차량 규칙을 고르고, 석식·가이드비 같은 1인 고정 비용을 원 또는 엔으로 추가합니다.</td></tr>
+              <tr><td className="whitespace-nowrap font-bold">고객 사이트 문구</td><td>골프장을 정해 두지 않은 일정의 골프장 문구, 더 적을 포함 사항, 알아 두실 점, 판매가와 따로 받는 현지 케어비를 적습니다. 원가 계산에는 들어가지 않습니다.</td></tr>
               <tr><td className="whitespace-nowrap font-bold">환율 · 마진</td><td>이 원가표에만 적용되는 환율과 마진(콤마로 여러 개)입니다.</td></tr>
             </tbody>
           </table>

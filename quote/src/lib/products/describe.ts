@@ -19,6 +19,12 @@ export function roundsOf(p: Pick<Product, "golfPlan" | "golfCourseIds" | "golfSt
   });
   return out;
 }
+/**
+ * 고객에게 보일 골프장 이름. 골프장을 정해 두지 않은 라운드(골프장 없음 “-” · 원가 계산용 가상 골프장 golf-pkg-…)는
+ * 원가표에 적은 고객용 문구(`publicCourse`), 없으면 ‘○○ 지역 골프장’으로 안내한다. 고객 사이트 · 예약 문서 · 견적 불러오기가 함께 쓴다.
+ */
+export const publicCourseName = (p: Pick<Product, "region" | "publicCourse">, r: { courseId: string; courseName: string }) =>
+  r.courseId.startsWith("golf-pkg-") || r.courseName === "-" ? p.publicCourse?.trim() || `${p.region} 지역 골프장` : r.courseName;
 export const stayText = (p: Pick<Product, "stays" | "hotelId" | "nights">, hotelsById: Map<string, Hotel>) => staysOf(p).map((s) => `${short(hotelsById.get(s.hotelId)?.name ?? "호텔")} ${s.nights}박`).join(" + ");
 export function golfText(p: Pick<Product, "golfPlan" | "golfCourseIds" | "golfStyles">, coursesById: Map<string, GolfCourse>) {
   const rounds = roundsOf(p, coursesById);

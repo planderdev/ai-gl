@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef } from "react";
-import { CARD_PHOTO_W, dateShort, sized, won, type PublicPackage } from "@/lib/sgl/config";
+import { CARD_PHOTO_W, dateShort, playText, sized, won, type PublicPackage } from "@/lib/sgl/config";
 import { useFlight } from "./Chrome";
 import { Emblem, regionEmblem } from "./emblems";
 import { Icon } from "./icons";
@@ -23,8 +23,11 @@ export default function PackageCard({ pkg, pick }: { pkg: PublicPackage; pick?: 
   const href = `/sgl/p/${encodeURIComponent(pkg.id)}${q.size ? `?${q}` : ""}`;
   const sheet = pkg.sheets.find((s) => s.id === pick?.sheetId);
   const price = pick?.date ? pick.price ?? null : (sheet ?? pkg).minPrice;
+  // 요금과 따로 내는 케어비가 있으면 요금 옆에 적는다(일정마다 다르면 금액 없이)
+  const fees = [...new Set((sheet ? [sheet] : pkg.sheets).map((s) => s.careFee?.krw ?? 0))];
+  const fee = fees.some(Boolean) ? `케어비${fees.length === 1 ? ` ${won(fees[0])}` : ""} 별도` : "";
   const air = sheet ? sheet.saleType === "air" : pkg.saleTypes.includes("air");
-  const tags = sheet ? [sheet.label] : [...new Set(pkg.sheets.map((s) => `${s.nights}박 ${s.holes}홀`))].slice(0, 2);
+  const tags = sheet ? [sheet.label] : [...new Set(pkg.sheets.map((s) => `${s.nights}박 ${playText(s.holes)}`))].slice(0, 2);
 
   return (
     <article className="sgl-card">
@@ -40,7 +43,7 @@ export default function PackageCard({ pkg, pick }: { pkg: PublicPackage; pick?: 
       <div className="sgl-card__body">
         <h3 className="sgl-card__name">{pkg.title}</h3>
         <p className="sgl-card__meta">{pkg.country}, {pkg.region}{pkg.airline ? ` · ${pkg.airline}` : ""}</p>
-        <p className="sgl-card__price">{price != null ? <>{won(price)}{pick?.date ? "" : "~"} <small>1인</small></> : "가격 문의"}</p>
+        <p className="sgl-card__price">{price != null ? <>{won(price)}{pick?.date ? "" : "~"} <small>1인</small>{fee && <small className="sgl-card__fee">{fee}</small>}</> : "가격 문의"}</p>
       </div>
     </article>
   );

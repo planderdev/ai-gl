@@ -7,6 +7,7 @@ import { golfCourses, hotels } from "@/lib/masters/service";
 import { addDays } from "@/lib/pricing/date";
 import { productGroups, products } from "@/lib/products/service";
 import { publicOutline, publicTitleOf, toConfig } from "@/lib/sgl/catalog";
+import { publicCourseName } from "@/lib/products/describe";
 import { airportName, cancelPolicy, type PublicSheet } from "@/lib/sgl/config";
 import { arrangementsOf, listRoundNotes } from "./rounds";
 import { listTrips, type Trip } from "./service";
@@ -97,8 +98,7 @@ export async function tripDocument(key: string, opt: { today: string; memo?: boo
         const note = noteOf.get(r.id);
         const memo = opt.memo === false ? "" : (note?.memo ?? "");
         if (note?.memo) hasMemo = true;
-        // 패키지 그린피(golf-pkg-…)는 원가 계산용 가상 골프장이라 고객에게는 지역 골프장으로만 안내한다(고객 사이트와 같은 규칙)
-        return { kind: "golf", time: note?.teeOff ?? "", title: r.courseId.startsWith("golf-pkg-") || r.courseName === "-" ? `${product.region} 지역 골프장` : r.courseName, detail: `${r.holes}홀${r.style ? ` · ${r.style}` : ""}`, memo };
+        return { kind: "golf", time: note?.teeOff ?? "", title: publicCourseName(product, r), detail: `${r.holes}홀${r.style ? ` · ${r.style}` : ""}`, memo };
       });
       events.push(...golf.sort((a, b) => (a.time || "99").localeCompare(b.time || "99")));
       for (const f of flights) if (f.label === "오는 편" && f.date === d) events.push({ kind: "flight", time: f.dep, title: `${f.from} → ${f.to}`, detail: `${f.airline} ${f.flightNo} · ${f.dep} 출발 · ${f.arr} 도착`, memo: "" });

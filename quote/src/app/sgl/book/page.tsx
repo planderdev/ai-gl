@@ -46,7 +46,7 @@ export default async function BookPage({ searchParams }: Props) {
     v = {
       back, backLabel: pkg.title, title: pkg.title, photo: sized(pkg.image, 700), poster: false, sheetId: sheet.id, posterId: "", date: dep.d, people, unit: dep.p, scope: arrangeScope(sheet.saleType),
       note: sheet.paxBasis && people !== sheet.paxBasis ? `${sheet.paxBasis}인 기준 요금입니다. 인원이 다르면 요금이 달라질 수 있으며, 담당자가 확정 금액을 안내해 드립니다.` : "",
-      rows: [["일정", sheet.label], ["가는 날", dateKo(dep.d)], ["오는 날", dateKo(addDaysIso(dep.d, sheet.nights))], ["숙박", sheet.stay]],
+      rows: [["일정", sheet.label], ["가는 날", dateKo(dep.d)], ["오는 날", dateKo(addDaysIso(dep.d, sheet.nights))], ["숙박", sheet.stay], ...(sheet.careFee ? [["현지 케어비", `1인 ${won(sheet.careFee.krw)} 별도 (${sheet.careFee.pay === "prepaid" ? "출발 전" : "현지에서"} 지불)`] as [string, string]] : [])],
     };
   }
   const total = v.unit * v.people;

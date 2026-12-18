@@ -43,7 +43,7 @@ export default async function SglHome() {
 
       {tickets.length > 0 && (
         <section className="sgl-sec" id="tickets">
-          <div className="sgl-sec__head"><div><h2 className="sgl-h2">달마다 가장 낮은 요금으로 떠나는 날</h2><p className="sgl-sub">지금 예약할 수 있는 출발일 가운데 상품별로 1인 요금이 가장 낮은 날이에요</p></div></div>
+          <div className="sgl-sec__head"><div><h2 className="sgl-h2">달마다 가장 낮은 요금으로 떠나는 날</h2><p className="sgl-sub">달마다 1인 요금이 낮은 상품과, 그 상품이 그달에 가장 저렴한 출발일이에요</p></div></div>
           <Rail label="달마다 가장 낮은 요금의 출발일">{tickets.map((t) => <Ticket key={`${t.pkg.id}|${t.dep.d}`} pick={t} />)}</Rail>
         </section>
       )}

@@ -6,11 +6,11 @@ import type { Product, ProductGroup, QuoteRow, SaleType } from "@/types";
 import { getSiteSettings } from "@/lib/cms/service";
 import { airlineName } from "@/lib/format";
 import { golfCourses, hotels } from "@/lib/masters/service";
-import { roundsOf, saleTypeOf, stayText } from "@/lib/products/describe";
+import { publicCourseName, roundsOf, saleTypeOf, stayText } from "@/lib/products/describe";
 import { productGroups, products, quoteProduct, sortSheets } from "@/lib/products/service";
 import { staysOf } from "@/lib/pricing/engine";
 import { parseCancelTable } from "./cancel";
-import { addDaysIso, CARD_PHOTOS, GALLERY_PHOTOS, regionInfo, retentionText, SGL_DEFAULTS, todayKstIso, type PayMethod, type PublicDeparture, type PublicPackage, type PublicSheet, type SglConfig } from "./config";
+import { addDaysIso, CARD_PHOTOS, GALLERY_PHOTOS, playText, regionInfo, retentionText, SGL_DEFAULTS, todayKstIso, type PayMethod, type PublicDeparture, type PublicPackage, type PublicSheet, type SglConfig } from "./config";
 
 type Raw = Record<string, unknown>;
 const str = (v: unknown, fallback = "") => (typeof v === "string" && v.trim() ? v.trim() : fallback);
@@ -84,22 +84,23 @@ type OutlineCtx = { hotelsById: Map<string, { name: string }>; coursesById: Para
  */
 export function publicOutline(p: Product, ctx: OutlineCtx): Omit<PublicSheet, "id" | "minPrice" | "departures"> {
   const type = saleTypeOf(p);
-  // 패키지 그린피(golf-pkg-…)는 원가 계산용 가상 골프장이라 고객에게는 지역 골프장으로만 안내한다
-  const rounds = roundsOf(p, ctx.coursesById).map((r) => ({ day: r.day, holes: r.holes, course: r.courseId.startsWith("golf-pkg-") || r.courseName === "-" ? `${p.region} 지역 골프장` : r.courseName, ...(r.style ? { style: r.style } : {}) }));
+  const rounds = roundsOf(p, ctx.coursesById).map((r) => ({ day: r.day, holes: r.holes, course: publicCourseName(p, r), ...(r.style ? { style: r.style } : {}) }));
   const hotelNames = staysOf(p).map((s) => short(ctx.hotelsById.get(s.hotelId)?.name ?? "호텔"));
   const includes = [
     ...(type === "air" ? [`왕복 항공권 (${airlineName(p.airline)} ${p.outbound.flightNo} / ${p.inbound.flightNo})`] : []),
     `숙박 ${p.nights}박 (${[...new Set(hotelNames)].join(" · ")})`,
-    `그린피 ${rounds.length}회 · ${totalHoles(p)}홀`,
+    ...(rounds.length ? [`그린피 ${rounds.length}회 · ${totalHoles(p)}홀`] : []),
     ...(p.vehicleRuleId ? ["현지 차량 · 지원"] : []),
     ...(p.extras ?? []).map((e) => e.label),
+    ...(p.publicIncludes ?? []),
   ];
   return {
-    label: `${p.nights}박 ${p.nights + 1}일 · ${totalHoles(p)}홀`, nights: p.nights, holes: totalHoles(p), saleType: type, paxBasis: p.paxBasis ?? null,
+    label: `${p.nights}박 ${p.nights + 1}일 · ${playText(totalHoles(p))}`, nights: p.nights, holes: totalHoles(p), saleType: type, paxBasis: p.paxBasis ?? null,
     outbound: p.outbound, inbound: p.inbound,
     stay: stayText(p, ctx.hotelsById as never), stays: staysOf(p).map((s, k) => ({ hotel: hotelNames[k], nights: s.nights })), rounds, includes,
     excludes: [...(type === "land" ? ["항공권 (현지 합류 상품)"] : []), "여행자 보험 · 개인 경비", "포함 사항에 없는 식사"],
-    note: type === "land" ? `${airlineName(p.airline)} ${p.outbound.flightNo} / ${p.inbound.flightNo} 편에 맞춘 일정입니다. 항공권은 직접 준비하시거나 상담 시 함께 요청하실 수 있습니다.` : "",
+    note: type === "land" ? `${p.outbound.flightNo && p.inbound.flightNo ? `${airlineName(p.airline)} ${p.outbound.flightNo} / ${p.inbound.flightNo} 편에 맞춘 일정입니다. ` : ""}항공권은 직접 준비하시거나 상담 시 함께 요청하실 수 있습니다.` : "",
+    notes: p.publicNotes ?? [], careFee: p.careFee ?? null,
   };
 }
 

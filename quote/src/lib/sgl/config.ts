@@ -2,7 +2,7 @@
  * SGL 고객 사이트(/sgl) 공용 상수·타입·순수 함수. 클라이언트에서도 import 하므로 서버 전용 모듈을 넣지 않는다.
  * 고객에게 내려가는 데이터 타입(Public*)에는 원가·마진을 담지 않는다.
  */
-import type { SaleType } from "@/types";
+import type { CareFee, SaleType } from "@/types";
 import { cancelFeeLines, type CancelRule } from "./cancel";
 
 /** 관리자 설정이 비어 있을 때 쓰는 SGL 기본 정보(VIP 랜딩 푸터와 같은 값) */
@@ -39,8 +39,12 @@ const unsplash = (id: string) => `https://images.unsplash.com/photo-${id}`;
 export const CARD_PHOTOS = [PHOTO.golfMist, PHOTO.golfAerial, PHOTO.golfLinks, PHOTO.golfBunker, PHOTO.golfFriends, PHOTO.golfBall, PHOTO.golfCourseMap, PHOTO.golfSwing].map(unsplash);
 export const GALLERY_PHOTOS = [PHOTO.roomModern, PHOTO.golfBall, PHOTO.ryokan, PHOTO.golfSwing, PHOTO.roomClassic].map(unsplash);
 
-/** 사진 주소에 너비를 붙인다. Unsplash 는 주소로 크기를 바꾸고, 그 밖의 주소는 그대로 쓴다 */
+/**
+ * 사진 주소에 너비를 붙인다. Unsplash 는 주소로 크기를 바꾸고, 직접 둔 상품 사진(`public/sgl-photos/이름.webp`)은
+ * 카드용 작은 파일(`이름-s.webp`, 너비 900)이 함께 있다. 그 밖의 주소는 그대로 쓴다
+ */
 export function sized(url: string, w: number): string {
+  if (url.startsWith("/sgl-photos/")) return w <= CARD_PHOTO_W ? url.replace(/\.webp$/, "-s.webp") : url;
   if (url.startsWith("https://images.unsplash.com/")) return `${url.split("?")[0]}?auto=format&fit=crop&w=${w}&q=80`;
   return url;
 }
@@ -76,7 +80,7 @@ export interface PublicLeg { flightNo: string; origin: string; destination: stri
 export interface PublicRound { day: number; holes: number; course: string; style?: string }
 export interface PublicSheet {
   id: string;
-  label: string; // 3박 4일 · 54홀
+  label: string; // 3박 4일 · 54홀(골프가 없으면 자유여행)
   nights: number;
   holes: number;
   saleType: SaleType;
@@ -89,6 +93,10 @@ export interface PublicSheet {
   includes: string[];
   excludes: string[];
   note: string;
+  /** 알아 두실 점(원가표에 적은 줄) */
+  notes: string[];
+  /** 1인 요금과 따로 내는 현지 케어비. 요금을 보여 주는 곳에는 함께 적는다 */
+  careFee: CareFee | null;
   minPrice: number | null;
   departures: PublicDeparture[];
 }
@@ -160,6 +168,10 @@ export const PAY_METHOD_LABEL: Record<PayMethod, string> = { card: "카드 결�
 
 /* ---------- 표기 ---------- */
 export const won = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}원`;
+/** 54 → "54홀", 0 → "자유여행"(라운드가 없는 일정) */
+export const playText = (holes: number) => (holes > 0 ? `${holes}홀` : "자유여행");
+/** "현지 케어비 1인 40,000원은 출발 전에 따로 냅니다" */
+export const careFeeText = (f: CareFee) => `현지 케어비 1인 ${won(f.krw)}은 ${f.pay === "prepaid" ? "출발 전에" : "현지에서"} 따로 냅니다`;
 /** 849000 → "84.9만" */
 export const manwon = (v: number) => `${(Math.round(v / 1000) / 10).toLocaleString("ko-KR")}만`;
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
@@ -224,5 +236,5 @@ export function inquiryChannelOf(ch: string | undefined): "instagram" | "kakao" 
   return "web";
 }
 
-const AIRPORTS: Record<string, string> = { ICN: "인천", GMP: "김포", PUS: "부산", TAK: "다카마쓰", MYJ: "마쓰야마", KKJ: "기타큐슈", OIT: "오이타", FUK: "후쿠오카", KMI: "미야자키", CTS: "삿포로", NRT: "도쿄 나리타", HND: "도쿄 하네다", KIX: "오사카 간사이", TPE: "타이베이", CEB: "세부" };
+const AIRPORTS: Record<string, string> = { ICN: "인천", GMP: "김포", PUS: "부산", TAK: "다카마쓰", MYJ: "마쓰야마", KKJ: "기타큐슈", OIT: "오이타", FUK: "후쿠오카", KMI: "미야자키", CTS: "삿포로", FSZ: "시즈오카", NRT: "도쿄 나리타", HND: "도쿄 하네다", KIX: "오사카 간사이", TPE: "타이베이", CEB: "세부" };
 export const airportName = (code: string) => (AIRPORTS[code] ? `${AIRPORTS[code]}(${code})` : code);
