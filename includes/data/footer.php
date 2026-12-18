@@ -29,7 +29,7 @@ $footerData = [
     'company' => [
         'address' => '제주특별자치도 제주시 전농로 119, 909호',
         'ceo' => '방윤식',
-        'business_number' => '659-86-02339',
+        'business_number' => '695-86-02339',
         'travel_license' => '2020-제주광역-2331',
         'contact' => '1544-7567',
     ],
