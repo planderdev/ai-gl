@@ -14,6 +14,9 @@ const FADE_MS = 800; // sgl.css 의 .sgl-hero__photo.is-cur 전환 시간과 같
 const AUTO_MS = 6000;
 const two = (n: number) => String(n).padStart(2, "0");
 
+/** 히어로 사진을 받아 오는 폭. 화면 가로를 꽉 채우므로 넓은 모니터(2560px)에서도 흐려지지 않게 넉넉히 받는다 */
+const HERO_PHOTO_W = 2400;
+
 /* ---------- 히어로: 사진 3장이 겹쳐 떠오르며 바뀐다 ---------- */
 function Hero({ slides }: { slides: HeroSlide[] }) {
   const [cur, setCur] = useState(0);
@@ -59,7 +62,7 @@ function Hero({ slides }: { slides: HeroSlide[] }) {
         onPointerEnter={(e) => { if (e.pointerType === "mouse") hold.current = true; }} onPointerLeave={() => { hold.current = false; }} onFocus={() => { hold.current = true; }} onBlur={() => { hold.current = false; }}>
         {slides.map((s, i) => (
           // eslint-disable-next-line @next/next/no-img-element -- 크기를 주소로 정하는 외부 사진이라 이미지 최적화를 거치지 않는다
-          <img key={s.photo} className={`sgl-hero__photo ${i === cur ? "is-cur" : i === prev ? "is-prev" : ""}`} src={sized(s.photo, 2000)} alt="" style={{ objectPosition: s.position }} fetchPriority={i === 0 ? "high" : "low"} />
+          <img key={s.photo} className={`sgl-hero__photo ${i === cur ? "is-cur" : i === prev ? "is-prev" : ""}`} src={sized(s.photo, HERO_PHOTO_W)} alt="" style={{ objectPosition: s.position }} fetchPriority={i === 0 ? "high" : "low"} />
         ))}
         <div className="sgl-hero__shade" />
         {/* 제목은 사진과 다른 층이다 — 나가는 제목이 사라진 뒤에 새 제목이 나온다(sgl.css 의 .sgl-hero__text) */}

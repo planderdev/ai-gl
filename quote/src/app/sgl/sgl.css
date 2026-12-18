@@ -57,8 +57,9 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 
 /* ---------- 홈 히어로 ---------- */
 .sgl-home { padding-bottom: 96px; }
-.sgl-hero { padding: 0 var(--pad); }
-.sgl-hero__frame { position: relative; height: 500px; border-radius: var(--r-4); overflow: hidden; isolation: isolate; background: var(--bg-2); color: #fff; touch-action: pan-y; }
+/* 사진은 화면 가로를 꽉 채운다(모서리 없음). 높이는 화면 높이를 따라 커지되 검색 칸이 첫 화면에 남는 만큼만. 제목 · 화살표 · 진행 줄은 내용 폭(1280px) 안쪽에 둔다 */
+.sgl-hero { padding: 0; }
+.sgl-hero__frame { position: relative; height: clamp(480px, 62vh, 720px); overflow: hidden; isolation: isolate; background: var(--bg-2); color: #fff; touch-action: pan-y; }
 /*
  * 전환: 새 사진이 앞 사진 위로 겹쳐 떠오른다(앞 사진은 불투명한 채로 밑에 남아 있어 밝기가 꺼지지 않는다).
  * 제목은 사진과 다른 층이고, 나가는 제목이 다 사라진 뒤에 새 제목이 나온다 — 두 제목이 겹쳐 보이는 순간이 없다.
@@ -74,8 +75,8 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-hero__text p:not(.sgl-hero__title) { margin: 0; font-size: clamp(16px, 1.55vw, 21px); font-weight: 500; line-height: 1.45; }
 .sgl .sgl-hero__arrow { position: absolute; top: 50%; z-index: 5; display: grid; place-items: center; width: 56px; height: 56px; margin-top: -28px; opacity: 0.85; transition: opacity 0.2s; }
 .sgl-hero__arrow:hover { opacity: 1; }
-.sgl-hero__arrow.is-prev { left: 16px; }
-.sgl-hero__arrow.is-next { right: 16px; }
+.sgl-hero__arrow.is-prev { left: max(16px, calc(var(--pad) - 20px)); }
+.sgl-hero__arrow.is-next { right: max(16px, calc(var(--pad) - 20px)); }
 .sgl-hero__bar { position: absolute; left: 50%; bottom: 24px; z-index: 5; display: flex; align-items: center; gap: 16px; width: min(600px, calc(100% - 64px)); transform: translateX(-50%); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .sgl-hero__track { position: relative; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.36); }
 .sgl-hero__track i { position: absolute; left: 0; top: -0.5px; width: 100%; height: 2px; background: #fff; transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 0.8s var(--out); }
@@ -525,8 +526,7 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 }
 @media (max-width: 700px) {
   .sgl { font-size: 15px; }
-  .sgl-hero { padding: 0; }
-  .sgl-hero__frame { height: min(118vw, 500px); border-radius: 0; }
+  .sgl-hero__frame { height: min(118vw, 500px); }
   .sgl-hero__shade { background: linear-gradient(180deg, rgba(5, 10, 51, 0.2), rgba(5, 10, 51, 0.16) 40%, rgba(5, 10, 51, 0.74)); }
   .sgl-hero__text { inset: auto var(--gut) 76px; align-items: flex-start; gap: 8px; text-align: left; }
   .sgl-hero__title { font-size: 32px; }
