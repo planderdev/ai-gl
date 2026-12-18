@@ -116,6 +116,13 @@ const SHAPES = {
   },
 } as const;
 export type EmblemName = keyof typeof SHAPES;
+/** 관리자 화면의 선택지에 쓰는 이름(사이트관리 › 홈 주제 구역의 ‘그림’). 그림을 더하면 여기에도 이름을 적는다(빠지면 타입 오류) */
+export const EMBLEM_LABEL: Record<EmblemName, string> = {
+  hole: "깃대", udon: "우동(다카마쓰)", castle: "성(마쓰야마)", onsen: "온천(벳부)", fuji: "후지산", palm: "야자수", snow: "눈", place: "지도 핀",
+  won: "원화 동전", coins: "동전 두 닢", plane: "비행기", bag: "캐리어", camera: "카메라", sunrise: "떠오르는 공", sunset: "지는 공", courses: "코스를 잇는 길",
+  score: "스코어카드", inn: "기와지붕 숙소", night: "달과 침대", talk: "말풍선", booking: "달력", pay: "카드",
+};
+export const isEmblem = (v: string): v is EmblemName => Object.hasOwn(SHAPES, v);
 
 const REGION_EMBLEM: Record<string, EmblemName> = { 다카마쓰: "udon", 마쓰야마: "castle", 벳부: "onsen", "후지(시즈오카)": "fuji", 미야자키: "palm", 세부: "palm", 삿포로: "snow" };
 export const regionEmblem = (region: string): EmblemName => REGION_EMBLEM[region] ?? "place";

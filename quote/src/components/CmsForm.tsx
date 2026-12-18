@@ -66,6 +66,38 @@ function ImageField({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
+/**
+ * 여러 개를 골라 순서대로 두는 칸(picks): 고른 것은 위에서부터 순서대로 놓이고, 위 · 아래 단추로 순서를 바꾼다.
+ * 선택지에 없는 값(지워진 항목)이 들어 있으면 지우지 않고 ‘목록에 없는 항목’으로 보여 준다 — 담당자가 보고 뺀다.
+ */
+function PicksField({ f, value, onChange }: { f: FieldDef; value: string[]; onChange: (v: string[]) => void }) {
+  const options = f.options ?? [];
+  const label = (id: string) => options.find(([k]) => k === id)?.[1] ?? `${id} (목록에 없는 항목)`;
+  const rest = options.filter(([k]) => !value.includes(k));
+  const move = (i: number, d: 1 | -1) => { const next = [...value]; [next[i], next[i + d]] = [next[i + d], next[i]]; onChange(next); };
+  return (
+    <div className="space-y-2">
+      {value.length > 0 && (
+        <ol className="divide-y divide-[var(--admin-border)] rounded-xl border border-[var(--admin-border)]">
+          {value.map((id, i) => (
+            <li key={id} className="flex items-center gap-2 px-3 py-2">
+              <span className="num w-6 text-[var(--admin-text-soft)]">{i + 1}</span>
+              <span className="min-w-0 flex-1 truncate">{label(id)}</span>
+              <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={i === 0} aria-label={`${label(id)} 위로`} onClick={() => move(i, -1)}><i className="ri-arrow-up-line" /></button>
+              <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={i === value.length - 1} aria-label={`${label(id)} 아래로`} onClick={() => move(i, 1)}><i className="ri-arrow-down-line" /></button>
+              <button type="button" className="admin-btn admin-btn--light admin-btn--xs" aria-label={`${label(id)} 빼기`} onClick={() => onChange(value.filter((x) => x !== id))}><i className="ri-close-line" /> 빼기</button>
+            </li>
+          ))}
+        </ol>
+      )}
+      <select value="" aria-label={`${f.label} 더하기`} disabled={!rest.length} onChange={(e) => { if (e.target.value) onChange([...value, e.target.value]); }} className="w-full md:w-96">
+        <option value="">{rest.length ? "더할 항목 고르기" : options.length ? "모두 골랐습니다" : "고를 항목이 없습니다"}</option>
+        {rest.map(([val, lab]) => <option key={val} value={val}>{lab}</option>)}
+      </select>
+    </div>
+  );
+}
+
 /** 섹션·필드 정의로 폼을 그리는 공용 에디터 (컬렉션 문서 / 설정 탭 공용) */
 export function FieldGrid({ sections, value, onChange }: { sections: SectionDef[]; value: Rec; onChange: (k: string, v: unknown) => void }) {
   const [showPw, setShowPw] = useState(false);
@@ -76,8 +108,17 @@ export function FieldGrid({ sections, value, onChange }: { sections: SectionDef[
           <div className="admin-card__head"><h3>{s.title}</h3>{s.fields.some((f) => f.type === "password") && <button type="button" className="admin-btn admin-btn--light admin-btn--xs" onClick={() => setShowPw(!showPw)}>{showPw ? "값 숨기기" : "값 보기"}</button>}</div>
           <div className="admin-card__body grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {s.fields.map((f) => {
+              if (f.showIf && String(value[f.showIf[0]] ?? "") !== f.showIf[1]) return null; // 다른 칸의 값에 따라 보이는 칸(값은 그대로 둔다)
               const v = value[f.name];
               const cls = f.full || ["textarea", "html", "list", "json"].includes(f.type) ? "md:col-span-2 xl:col-span-3" : "";
+              // 고르는 칸도 label 로 감싸지 않는다(줄마다 단추가 있다)
+              if (f.type === "picks") return (
+                <div key={f.name} className={`block text-sm ${cls}`}>
+                  <span className="admin-label mb-1 block">{f.label}</span>
+                  <PicksField f={f} value={Array.isArray(v) ? v.map(String) : []} onChange={(x) => onChange(f.name, x)} />
+                  {f.help && <span className="admin-help mt-1 block">{f.help}</span>}
+                </div>
+              );
               // 이미지 칸은 label 로 감싸지 않는다(미리 보기 그림을 눌렀을 때 파일 고르기가 열리지 않게)
               if (f.type === "image") return (
                 <div key={f.name} className={`block text-sm ${cls}`}>

@@ -209,6 +209,16 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-rail .sgl-card__price { font-size: 18px; }
 .sgl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
 
+/* ---------- 홈의 주제 구역(사이트관리 › 홈 주제 구역): 그림 + 제목 아래에 카드. ‘소개 칸 + 카드’는 남색 칸 옆에서 카드를 2개씩 넘긴다 ---------- */
+.sgl-sec__title { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.sgl-sec__title > .sgl-emblem { flex: none; }
+.sgl-lead { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; }
+.sgl-lead__panel { --tint: var(--key-hover); display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding: 32px 28px 28px; border-radius: var(--r-3); background: var(--navy); color: var(--on-key); }
+.sgl-lead__panel > div { margin-top: auto; }
+.sgl-lead__panel p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; opacity: 0.78; }
+.sgl-lead__count { padding: 0 12px; border: 1px solid currentColor; border-radius: var(--r-full); font-size: 13px; font-weight: 600; line-height: 28px; }
+.sgl-lead .sgl-rail { --card-w: calc((100cqw - var(--gap)) / 2); min-width: 0; }
+
 /* ---------- 출발 티켓: 노선을 티에서 깃대까지 날아가는 공의 궤적으로 그린다 ---------- */
 .sgl-ticket { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r-3); background: var(--tint-2); color: var(--ink); }
 .sgl-ticket__main { display: flex; flex-direction: column; flex: 1; padding: 20px 24px 22px; }
@@ -495,6 +505,12 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 }
 @media (max-width: 900px) {
   .sgl { --nav: 60px; }
+  .sgl-lead { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .sgl-lead__panel { flex-direction: row; align-items: center; gap: 16px; padding: 20px; }
+  .sgl-lead__panel > div { flex: 1; min-width: 0; margin: 0; }
+  .sgl-lead__panel > .sgl-emblem { flex: none; width: 48px; height: 48px; }
+  .sgl-lead__panel p { margin-top: 4px; font-size: 14px; }
+  .sgl-lead__count { display: none; }
   .sgl-logo { height: 26px; }
   .sgl-nav__links { display: none; }
   .sgl-nav__menu { display: block; }
@@ -545,6 +561,9 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
   .sgl .sgl-themes__btn { display: none; }
   .sgl-rail { --gap: 12px; --card-w: min(78vw, 342px); container-type: normal; }
   .sgl-rail:has(.sgl-poster) { --card-w: min(64vw, 302px); }
+  .sgl-lead .sgl-rail { --card-w: min(78vw, 342px); }
+  .sgl-sec__title { gap: 10px; }
+  .sgl-sec__title > .sgl-emblem { width: 36px; height: 36px; }
   .sgl-rail .sgl-card__photo { aspect-ratio: 1; }
   .sgl .sgl-rail__btn { display: none; }
   .sgl-grid { gap: 28px 12px; }

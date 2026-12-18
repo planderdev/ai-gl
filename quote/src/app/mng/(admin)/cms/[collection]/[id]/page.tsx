@@ -8,6 +8,8 @@ import { getItem, isSeedItem, withLinkedOptions } from "@/lib/cms/service";
 import { docHref } from "@/lib/trips/labels";
 import { currentActor } from "@/lib/auth/access";
 import { can, whoCan } from "@/lib/auth/roles";
+import { SECTION_COLLECTION } from "@/lib/sgl/sections";
+import { SectionPreview, sectionForm } from "./section-form";
 
 export const dynamic = "force-dynamic";
 export default async function CmsEditPage({ params, searchParams }: PageProps<"/mng/cms/[collection]/[id]">) {
@@ -22,14 +24,17 @@ export default async function CmsEditPage({ params, searchParams }: PageProps<"/
   // 기본 항목은 지워도 코드 값이 다시 보이므로 삭제 대신 상태로 내린다
   const initial = item && isSeedItem(c, id) ? { ...item, __seed: true } : item;
   const defaults = { ...(c.defaults ?? {}), ...(typeof sp.type === "string" ? { type: sp.type, product_type: sp.type } : {}) };
+  const isSection = c.id === SECTION_COLLECTION; // 홈 주제 구역: 선택지를 지금 자료로 채우고, 지금 놓이는 상품을 함께 보여 준다
   const title = item ? String(item[c.titleField] ?? id) : `새 ${c.singular}${typeof sp.type === "string" ? ` (${sp.type === "golf_course" ? "골프장" : "패키지"})` : ""}`;
   return (
     <>
       <PageHead crumb={c.label} title={title} desc={readOnly ? whoCan(c.writePerm!) : item ? `${c.singular} #${id} 수정` : `${c.singular} 등록`} actions={<>
         {c.id === "bookings" && item && item.status !== "cancelled" && <><Link href={docHref(id)} className="admin-btn admin-btn--light" title="고객에게 보낼 예약 확정서(인쇄 · PDF). 저장한 내용 기준"><i className="ri-file-list-3-line" /> 확정서</Link><Link href={docHref(id, "itinerary")} className="admin-btn admin-btn--light" title="고객에게 보낼 여행 일정표(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link></>}
+        {isSection && <Link href="/" target="_blank" className="admin-btn admin-btn--light" title="고객 사이트 첫 화면을 새 창으로 엽니다"><i className="ri-external-link-line" /> 고객 사이트에서 보기</Link>}
         <Link href={`/mng/cms/${c.id}`} className="admin-btn admin-btn--light"><i className="ri-arrow-left-line" /> 목록</Link>
       </>} />
-      <CmsForm readOnly={readOnly} collection={await withLinkedOptions(c)} item={initial ?? (Object.keys(defaults).length ? { ...defaults, __new: true } : null)} key={id} />
+      {isSection && item && <SectionPreview item={item} />}
+      <CmsForm readOnly={readOnly} collection={isSection ? await sectionForm(c) : await withLinkedOptions(c)} item={initial ?? (Object.keys(defaults).length ? { ...defaults, __new: true } : null)} key={id} />
     </>
   );
 }

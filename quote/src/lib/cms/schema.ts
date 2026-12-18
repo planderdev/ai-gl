@@ -6,10 +6,12 @@ import { VIP_ANNOUNCED_BENEFITS } from "@/lib/sgl-vip/config";
 import type { Permission } from "@/lib/auth/roles";
 import { AIRLINES } from "@/lib/format";
 import { ACCOUNTS, ACCOUNTS_SETTING, ACCOUNT_MAX, SETTLEMENT_ACCOUNT_SETTING } from "@/lib/expenses/labels";
+import { SECTION_LAYOUTS, SECTION_LIMIT_DEFAULT, SECTION_LIMIT_MAX, SECTION_PLACES, SECTION_SEEDS, SECTION_SORTS, SECTION_SOURCES, SECTION_SUB_MAX, SECTION_TITLE_MAX } from "@/lib/sgl/section-rules";
 
-export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password" | "image"; // image = 올린 이미지 한 장의 파일 이름(`/api/cms-files`)
+export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password" | "image" | "picks"; // image = 올린 이미지 한 장의 파일 이름(`/api/cms-files`) · picks = 선택지에서 여러 개를 골라 순서대로 둔 값의 배열
 /** optionsFrom = 다른 컬렉션에 등록된 이름을 선택지로 쓰는 칸(예: 지역의 국가). 수정 화면이 `withLinkedOptions` 로 채운다 */
-export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; optionsFrom?: string; help?: string; full?: boolean; readonly?: boolean }
+/** showIf = [다른 칸 이름, 값]: 그 칸의 값이 같을 때만 이 칸을 보인다(값은 숨겨도 지우지 않는다) */
+export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; optionsFrom?: string; help?: string; full?: boolean; readonly?: boolean; showIf?: [string, string] }
 export interface SectionDef { title: string; fields: FieldDef[] }
 export interface ColumnDef { key: string; label: string; type?: "text" | "status" | "number" | "date" | "boolean" | "money"; width?: string }
 export interface CollectionDef {
@@ -214,6 +216,37 @@ COLLECTIONS.push({
       b("booking_on", "이 포스터로 예약 받기", { full: true, help: "켜고 아래 1인 요금과 출발일을 적으면 포스터 화면에 ‘예약하기’가 생깁니다. 금액은 원가표가 아니라 여기 적은 1인 요금 × 인원으로 계산되니, 포스터 그림의 금액과 같은지 확인한 뒤 켜세요. 인원 범위 · 온라인 예약 마감 일수 · 예약금 · 결제 수단 · 취소 규정은 고객 사이트 예약과 같은 설정을 씁니다." }),
       n("price", "1인 요금(원)", { help: "예: 1290000. 비우거나 0이면 예약을 받지 않습니다" }), n("nights", "숙박 일수(박)", { help: "예: 3. 귀국일(출발일 + 박 수) 계산에 씁니다. 비우면 귀국일을 적지 않습니다" }),
       list("departures", "출발일", "한 줄에 하나씩 2027-02-14 처럼 적습니다(60개까지). 지난 날짜와 온라인 예약 마감(출발 며칠 전 — 설정 › 고객 사이트)에 걸린 날짜는 고객 화면에서 빠집니다. 남은 출발일이 없으면 상담 문의만 받습니다."),
+    ] },
+  ],
+});
+
+/**
+ * 홈 주제 구역: 고객 사이트 첫 화면에 주제(제목 · 설명 · 그림)와 상품 카드를 묶어 놓는 구역. 읽는 곳은 `sgl/sections.ts` · `sgl/section-rules.ts`.
+ * 지역 · 조건 · 그림 · 상품의 선택지는 수정 화면이 지금 자료로 채운다(`cms/[collection]/[id]/section-form.tsx`).
+ */
+const AUTO: [string, string] = ["source", "auto"], MANUAL: [string, string] = ["source", "manual"];
+COLLECTIONS.push({
+  id: "sgl-sections", label: "홈 주제 구역", singular: "주제 구역", titleField: "title", searchFields: ["title", "subtitle"],
+  desc: "고객 사이트 첫 화면에 주제별 상품 구역을 놓습니다. 구역 하나는 주제(제목 · 설명 · 그림)와 그 아래의 상품 카드로 이루어집니다. 상태가 ‘공개’인 구역이 순서대로 보이고, 놓을 상품이 하나도 없는 구역은 고객 화면에서 저절로 빠집니다. 상품은 조건(지역 · 테마)으로 저절로 고르거나 직접 고릅니다 — 조건으로 고른 구역은 상품 · 요금이 바뀌면 함께 바뀝니다. 처음부터 들어 있는 기본 구역은 지울 수 없고 상태를 ‘숨김’으로 내립니다. 고친 내용은 저장하면 바로 고객 화면에 보입니다.",
+  statusField: "status", statusOptions: PUBLISH,
+  columns: [{ key: "title", label: "주제" }, { key: "source", label: "상품 고르기" }, { key: "layout", label: "모양" }, { key: "place", label: "자리" }, { key: "status", label: "상태", type: "status" }, { key: "sort_order", label: "순서", type: "number" }, { key: "updated_at", label: "수정일", type: "date" }],
+  defaults: { status: "draft", sort_order: 40, layout: "rail", place: "below", source: "auto", region: "", condition: "", sort: "default", limit: SECTION_LIMIT_DEFAULT, emblem: "", picks: [] },
+  sortBy: { key: "sort_order", dir: "asc" }, seedItems: SECTION_SEEDS,
+  sections: [
+    { title: "공개 설정", fields: [status(PUBLISH), n("sort_order", "순서", { help: "작은 숫자가 위에 보입니다(같은 자리 안에서)" }), sel("place", "자리", SECTION_PLACES)] },
+    { title: "주제", fields: [
+      t("title", "주제 제목", { full: true, help: `구역의 큰 제목. ${SECTION_TITLE_MAX}자까지. 예: 50만원 이하로 떠나는 여행` }),
+      t("subtitle", "설명", { full: true, help: `제목 아래의 한두 문장. ${SECTION_SUB_MAX}자까지. 비워도 됩니다` }),
+      { ...sel("emblem", "그림", [["", "자동(조건 · 지역에 맞는 그림)"]]), help: "제목 옆의 그림 아이콘" },
+      { ...sel("layout", "모양", SECTION_LAYOUTS), help: "‘소개 칸 + 카드’는 남색 소개 칸 옆에 카드를 놓습니다. ‘격자’는 한 줄에 4개(휴대폰은 2개)씩 놓으니 카드 수를 4 · 8로 맞추면 가지런합니다" },
+    ] },
+    { title: "상품 카드", fields: [
+      { ...sel("source", "상품 고르는 방법", SECTION_SOURCES), help: "‘조건으로 자동’은 상품이 늘거나 요금이 바뀌면 저절로 따라갑니다" },
+      n("limit", "카드 수(최대)", { help: `1~${SECTION_LIMIT_MAX}. 비우면 ${SECTION_LIMIT_DEFAULT}개` }),
+      { ...sel("region", "지역", [["", "전체 지역"]]), showIf: AUTO },
+      { ...sel("condition", "조건", [["", "조건 없음(지역만)"]]), showIf: AUTO, help: "홈의 테마 줄과 같은 기준입니다. 요금 조건은 그 조건에 맞는 출발일이 있는 상품을 고릅니다" },
+      { ...sel("sort", "정렬", SECTION_SORTS), showIf: AUTO, help: "‘상품 순서대로’는 상품군의 정렬 순서를 따릅니다" },
+      { name: "picks", label: "직접 고른 상품", type: "picks", full: true, showIf: MANUAL, help: `고른 순서대로 놓입니다(${SECTION_LIMIT_MAX}개까지). 비공개이거나 남은 출발일이 없는 상품은 고객 화면에서 건너뜁니다` },
     ] },
   ],
 });

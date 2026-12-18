@@ -1,6 +1,7 @@
 import { blobReadJson, blobWriteJson } from "@/lib/store/blob-collection";
 import { collection, isBlobEnabled, nowIso, readDoc, recordCollection, writeDoc } from "@/lib/store/collection";
 import { isFileName } from "@/lib/store/files";
+import { picksOf, sectionProblem } from "@/lib/sgl/section-rules";
 import { allFields, collectionById, type CollectionDef } from "./schema";
 
 export type CmsItem = { id: string; [k: string]: unknown };
@@ -70,6 +71,7 @@ export function normalize(c: CollectionDef, input: Record<string, unknown>): Rec
       case "number": out[f.name] = v === "" || v === null ? null : Number(v); break;
       case "image": if (v == null || v === "") out[f.name] = ""; else if (isFileName(v)) out[f.name] = v; else throw new Error(`${f.label}: 이미지를 다시 올려 주세요`); break; // 서버가 만든 파일 이름만 받는다
       case "boolean": out[f.name] = v === true || v === "true" || v === "1" || v === 1 || v === "on"; break;
+      case "picks": out[f.name] = picksOf(v); break;
       case "list": out[f.name] = Array.isArray(v) ? v : String(v ?? "").split("\n").map((s) => s.trim()).filter(Boolean); break;
       case "json": if (typeof v === "string") { try { out[f.name] = v.trim() ? JSON.parse(v) : null; } catch { throw new Error(`${f.label}: JSON 형식 오류`); } } break;
       default: out[f.name] = v == null ? "" : v;
@@ -78,9 +80,16 @@ export function normalize(c: CollectionDef, input: Record<string, unknown>): Rec
   return out;
 }
 
+/** 컬렉션마다 저장 전에 보는 것(틀리면 그 문장으로 거절 → 422). 홈 주제 구역: 제목 · 선택 값 · 카드 수 · 직접 고른 상품 */
+function checkItem(c: CollectionDef, item: CmsItem) {
+  const bad = c.id === "sgl-sections" ? sectionProblem(item) : null;
+  if (bad) throw new Error(bad);
+}
+
 export async function createItem(cid: string, input: Record<string, unknown>) {
   const c = collectionById(cid); if (!c) return null;
   const item: CmsItem = { ...(c.defaults ?? {}), ...normalize(c, input), id: String(input.id || (await nextId(c))), created_at: nowLocal(), updated_at: nowLocal() };
+  checkItem(c, item);
   if (c.uniqueField) {
     // 이름으로 이어지는 자료(거래처)는 같은 이름을 두 번 등록하지 않는다
     const key = (v: unknown) => String(v ?? "").trim().toLowerCase(), want = key(item[c.uniqueField]);
@@ -101,6 +110,7 @@ export async function updateItem(cid: string, id: string, input: Record<string, 
   const cur = await getItem(c, id); if (!cur) return null;
   const next: CmsItem = { ...cur, ...normalize(c, input), id, updated_at: nowLocal() };
   if (c.id === "bookings") logCancel(cur, next);
+  checkItem(c, next);
   return cmsStore(c).upsert(next);
 }
 export async function removeItem(cid: string, id: string) {

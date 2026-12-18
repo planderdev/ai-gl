@@ -51,7 +51,7 @@ const MENU: Group[] = [
   // 고객이 보는 사이트(SGL)와 캐디스 사이트에 올리는 상품·이벤트·콘텐츠
   { key: "site", label: "사이트관리", icon: "ri-global-line", children: [
     { section: "고객 사이트" },
-    { label: "고객 사이트 열기", href: "/", external: true, newTab: true }, { label: "고객 사이트 설정", href: "/mng/cms/settings/sgl" }, { label: "포스터 상품", href: "/mng/cms/sgl-posters" },
+    { label: "고객 사이트 열기", href: "/", external: true, newTab: true }, { label: "고객 사이트 설정", href: "/mng/cms/settings/sgl" }, { label: "홈 주제 구역", href: "/mng/cms/sgl-sections" }, { label: "포스터 상품", href: "/mng/cms/sgl-posters" },
     { section: "사이트 상품" },
     { label: "전체 상품", href: "/mng/cms/products" }, { label: "골프장 등록", href: "/mng/cms/products/new?type=golf_course" }, { label: "패키지 등록", href: "/mng/cms/products/new?type=travel_package" },
     { label: "호텔 관리", href: "/mng/cms/hotels" }, { label: "테마 관리", href: "/mng/cms/taxonomy-themes" }, { label: "배지 관리", href: "/mng/cms/taxonomy-badges" },

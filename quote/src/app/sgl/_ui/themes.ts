@@ -21,7 +21,8 @@ const BUDGET = 1_000_000, BUDGET_LOW = 500_000;
 /** 골프장이 정해지지 않은 일정은 ‘○○ 지역 골프장’으로 내려온다(lib/sgl/catalog.ts 의 publicOutline) */
 const named = (s: PublicSheet) => s.rounds.map((r) => r.course).filter((c) => !c.endsWith("지역 골프장"));
 
-const CONDITIONS: Theme[] = [
+/** 지역이 아닌 테마(조건). 홈 주제 구역(사이트관리 › 홈 주제 구역)의 ‘조건’도 이 목록의 key 로 고른다 — key 를 바꾸거나 빼면 그 조건을 쓰던 구역이 홈에서 빠진다 */
+export const THEME_CONDITIONS: Theme[] = [
   { key: "air", label: "항공 포함", emblem: "plane", title: "항공까지 포함한 골프여행", sub: "왕복 항공권이 1인 요금에 들어 있어요", test: (s) => s.saleType === "air" },
   { key: "land", label: "현지 합류", emblem: "bag", title: "현지에서 합류하는 여행", sub: "항공권은 직접 준비하고 현지에서 일정을 시작해요", test: (s) => s.saleType === "land" },
   { key: "budget-50", label: "50만원 이하", emblem: "coins", title: "50만원 이하 여행", sub: "1인 요금이 50만원을 넘지 않는 출발일이 있어요. 현지 케어비가 따로 있는 상품은 요금 옆에 적어 두었어요", test: (_, price) => price != null && price <= BUDGET_LOW },
@@ -42,7 +43,7 @@ export function themesOf(packages: PublicPackage[]): Theme[] {
   const regions = [...new Set(packages.map((p) => p.region))];
   return [
     ...(regions.length > 1 ? regions.map((r): Theme => ({ key: `region:${r}`, label: r, emblem: regionEmblem(r), title: `${r} 골프여행`, sub: regionInfo(r).blurb, region: r, test: () => true })) : []),
-    ...CONDITIONS.filter((t) => { const n = packages.filter((p) => fits(t, p)).length; return n > 0 && n < packages.length; }),
+    ...THEME_CONDITIONS.filter((t) => { const n = packages.filter((p) => fits(t, p)).length; return n > 0 && n < packages.length; }),
   ];
 }
 

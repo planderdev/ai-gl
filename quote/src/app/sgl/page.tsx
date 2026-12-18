@@ -5,12 +5,15 @@ import { guardSite, inquiryFormAccess } from "@/lib/sgl/access";
 import { loadCatalog } from "@/lib/sgl/catalog";
 import { HERO_SLIDES, PAY_METHOD_LABEL, todayKstIso, won } from "@/lib/sgl/config";
 import { listPosters, posterHref } from "@/lib/sgl/posters";
+import { buildSections } from "@/lib/sgl/section-rules";
+import { listSectionRules } from "@/lib/sgl/sections";
 import { Emblem } from "./_ui/emblems";
+import HomeSections from "./_ui/HomeSections";
 import HoleMap from "./_ui/HoleMap";
 import { Icon } from "./_ui/icons";
 import Landing from "./_ui/Landing";
 import Rail from "./_ui/Rail";
-import { monthlyLows } from "./_ui/themes";
+import { monthlyLows, THEME_CONDITIONS } from "./_ui/themes";
 import Ticket from "./_ui/Ticket";
 
 /** 관리자에서 고친 상품·요금·설정이 곧바로 보이도록 요청마다 그린다(카탈로그는 30초 메모리 보관) */
@@ -26,8 +29,10 @@ async function loadFaqs() {
 
 export default async function SglHome() {
   if (!(await guardSite()).allowed) return null;
-  // 포스터 상품을 읽지 못해도 첫 화면은 뜬다
-  const [{ config, packages }, faqs, posters, inquiry] = await Promise.all([loadCatalog(), loadFaqs(), listPosters().catch(() => []), inquiryFormAccess().catch(() => null)]);
+  // 포스터 상품 · 주제 구역을 읽지 못해도 첫 화면은 뜬다
+  const [{ config, packages }, faqs, posters, inquiry, rules] = await Promise.all([loadCatalog(), loadFaqs(), listPosters().catch(() => []), inquiryFormAccess().catch(() => null), listSectionRules().catch(() => [])]);
+  // 주제 구역(사이트관리 › 홈 주제 구역): 놓을 상품이 없는 구역은 빠진다. ‘자리’에 따라 출발 티켓의 위 · 아래로 나뉜다
+  const sections = buildSections(rules, packages, THEME_CONDITIONS);
   // 문의폼 버튼은 문의폼이 고객에게 열려 있을 때만 단다(꺼져 있으면 고객에게 404 라 — 관리자 미리보기로만 열리는 동안에도 달지 않는다)
   const inquiryOpen = !!inquiry && inquiry.allowed && !inquiry.preview;
   // 마지막 히어로 장의 설명에는 지금 판매 중인 지역을 적는다
@@ -41,12 +46,16 @@ export default async function SglHome() {
     <div className="sgl-home">
       <Landing packages={packages} slides={slides} today={todayKstIso()} minPax={config.minPax} maxPax={config.maxPax} />
 
+      <HomeSections sections={sections.filter((x) => x.place === "above")} />
+
       {tickets.length > 0 && (
         <section className="sgl-sec" id="tickets">
           <div className="sgl-sec__head"><div><h2 className="sgl-h2">달마다 가장 낮은 요금으로 떠나는 날</h2><p className="sgl-sub">달마다 1인 요금이 낮은 상품과, 그 상품이 그달에 가장 저렴한 출발일이에요</p></div></div>
           <Rail label="달마다 가장 낮은 요금의 출발일">{tickets.map((t) => <Ticket key={`${t.pkg.id}|${t.dep.d}`} pick={t} />)}</Rail>
         </section>
       )}
+
+      <HomeSections sections={sections.filter((x) => x.place !== "above")} />
 
       {posters.length > 0 && (
         <section className="sgl-sec" id="posters">

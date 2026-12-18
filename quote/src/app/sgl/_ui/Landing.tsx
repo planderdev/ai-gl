@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import { addDaysIso, dateShort, diffDays, sized, type HeroSlide, type PublicPackage } from "@/lib/sgl/config";
+import { sheetPick } from "@/lib/sgl/section-rules";
 import Calendar from "./Calendar";
 import { Emblem, regionEmblem, type EmblemName } from "./emblems";
 import { Icon } from "./icons";
@@ -124,10 +125,8 @@ function match(pkg: PublicPackage, f: Filter, theme?: Theme): CardPick | null {
   if (f.region && pkg.region !== f.region) return null;
   const pax = f.pax || undefined;
   if (!f.from) {
-    const sheets = theme ? pkg.sheets.filter((s) => theme.test(s, s.minPrice)) : pkg.sheets;
-    if (!sheets.length) return null;
-    if (sheets.length === pkg.sheets.length) return { pax };
-    return { sheetId: [...sheets].sort((a, b) => (a.minPrice ?? Infinity) - (b.minPrice ?? Infinity))[0].id, pax };
+    const pick = sheetPick(pkg, theme?.test); // 홈 주제 구역과 같은 기준
+    return pick && { ...pick, pax };
   }
   const nights = f.to ? diffDays(f.from, f.to) : 0;
   const hits = pkg.sheets
