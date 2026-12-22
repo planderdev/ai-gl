@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Inquiry, InquiryChannel, InquiryStatus } from "@/types";
+import type { Inquiry, InquiryChannel, InquiryConsult, InquiryStatus } from "@/types";
 import { collection, newId, nowIso, recordCollection } from "@/lib/store/collection";
 import type { CmsItem } from "@/lib/cms/service";
 import { nowLocal } from "@/lib/cms/service";
@@ -114,6 +114,36 @@ export async function updateInquiry(id: string, patch: Partial<Inquiry>): Promis
   if (!w) return null;
   const saved = await web().upsert({ ...w, ...toWebPatch(patch), id, updated_at: nowLocal() });
   return fromWeb(saved);
+}
+export interface StageRow { id: string; from: InquiryStatus; to: InquiryStatus; consult?: InquiryConsult }
+/**
+ * 여러 문의의 단계를 한 번에 적는다 — **한꺼번에 종료 · 그 되돌리기(`agent/cleanup.ts`)만 쓴다.** 단계는 원래 `moveStage` 로만 바꾼다(단계 조건 · 이력).
+ * 진행 기록이 없는 문의 수백 건에 진행 기록을 하나씩 만들지 않으려고 둔 길이고, 누가 언제 바꿨는지는 정리 기록(`inquiry-cleanups`)에 남는다.
+ * 지금 단계가 `from` 과 같은 문의만 바꾼다(그 사이 다른 사람이 바꾼 문의는 건드리지 않는다). 바꾼 문의의 id 를 돌려준다.
+ */
+export async function setInquiryStages(rows: StageRow[]): Promise<string[]> {
+  const want = new Map(rows.map((r) => [r.id, r]));
+  const now = nowIso(), done: string[] = [], next: Inquiry[] = [];
+  const owned = new Set<string>();
+  for (const q of await managed().list()) {
+    const r = want.get(q.id);
+    if (!r) continue;
+    owned.add(q.id);
+    if (q.status !== r.from) continue;
+    const n: Inquiry = { ...q, status: r.to, updatedAt: now };
+    if (r.to === "in_progress" && r.consult) n.consult = r.consult; else delete n.consult;
+    next.push(n); done.push(q.id);
+  }
+  if (next.length) await managed().upsertMany(next);
+  // 공개 폼 접수분은 건별로 저장한다
+  for (const r of rows) {
+    if (owned.has(r.id)) continue;
+    const w = await web().get(r.id).catch(() => null);
+    if (!w || (STATUS_IN[s(w.status)] ?? "new") !== r.from) continue;
+    await web().upsert({ ...w, status: r.to, consult: r.to === "in_progress" ? r.consult ?? "" : "", id: r.id, updated_at: nowLocal() });
+    done.push(r.id);
+  }
+  return done;
 }
 export async function removeInquiry(id: string): Promise<boolean> {
   if (await managed().get(id)) { await managed().remove(id); return true; }

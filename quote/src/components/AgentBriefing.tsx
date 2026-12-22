@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Briefing } from "@/lib/agent/briefing";
+import type { CleanupState } from "@/lib/agent/cleanup";
 import { ACTIVE_URGENCIES, AGENT_DAYS, AREA_ICON, AREA_LABEL, URGENCIES, URGENCY_CHIP, URGENCY_LABEL, type AgentArea, type Urgency } from "@/lib/agent/guide";
 
 /**
@@ -12,7 +14,71 @@ import { ACTIVE_URGENCIES, AGENT_DAYS, AREA_ICON, AREA_LABEL, URGENCIES, URGENCY
 const AREAS: AgentArea[] = ["consult", "quote", "pay", "arrange", "confirm", "depart", "settle"];
 const PAGE = 30;
 const HINT: Partial<Record<Urgency, string>> = { stale: `출발일이 지났거나 ${AGENT_DAYS.staleAfter}일 넘게 멈춘 문의입니다. 종료로 정리하거나 다시 진행하면 여기서 빠집니다.` };
-export default function AgentBriefing({ briefing, texts, compact = false }: { briefing: Briefing; texts?: { plain: string; named: string }; compact?: boolean }) {
+/**
+ * 출발일이 지난 문의를 한꺼번에 종료하고(정리할 문의), 정리 기록으로 되돌린다. 대상은 서버가 다시 고른다 — 여기서는 본 건수만 보낸다.
+ * 누르면 바로 바뀌지 않고 한 번 더 묻는다(수백 건이 한 번에 바뀐다).
+ */
+function CleanupPanel({ cleanup }: { cleanup: CleanupState }) {
+  const router = useRouter();
+  const [ask, setAsk] = useState(""); // "close" | 되돌릴 기록 id
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [closedAt, setClosedAt] = useState<number | null>(null); // 방금 종료했을 때의 건수 — 새로 읽은 건수가 아직 그대로면(다른 서버가 몇 초 전 자료를 줄 때) 단추를 다시 내놓지 않는다
+  const { held } = cleanup.passed;
+  const count = cleanup.passed.count === closedAt ? 0 : cleanup.passed.count;
+  const send = async (payload: Record<string, unknown>, done: (j: Record<string, number>) => string) => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await fetch("/api/agent/cleanup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!r.ok) setMsg({ ok: false, text: typeof j.error === "string" ? j.error : "처리하지 못했습니다. 잠시 뒤 다시 눌러 주세요." });
+      else setMsg({ ok: true, text: done(j as Record<string, number>) });
+    } catch { setMsg({ ok: false, text: "서버에 닿지 못했습니다. 잠시 뒤 다시 눌러 주세요." }); }
+    setBusy(false); setAsk(""); router.refresh();
+  };
+  if (!count && !held && !cleanup.records.length && !msg) return null;
+  return (
+    <section className="rounded-xl border border-[var(--admin-border)] px-3 py-2.5 text-sm" aria-label="정리할 문의 한꺼번에 종료">
+      {count > 0 && ask !== "close" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span><i className="ri-archive-line" aria-hidden /> 출발일이 지난 문의 <b>{count}건</b>을 한꺼번에 ‘종료’로 바꿀 수 있습니다.</span>
+          <button type="button" className="admin-btn admin-btn--light admin-btn--xs ml-auto" disabled={busy} onClick={() => { setMsg(null); setAsk("close"); }}>한꺼번에 종료</button>
+        </div>
+      )}
+      {count > 0 && ask === "close" && (
+        <div role="alertdialog" aria-label="한꺼번에 종료 확인" className="space-y-2">
+          <p><b>문의 {count}건의 단계를 ‘종료’로 바꿉니다.</b> 출발일이 지났는데 출발 확정이 아닌 문의입니다. 문의 내용은 그대로 남고, 아래 정리 기록에서 되돌릴 수 있습니다.</p>
+          <div className="flex gap-1.5">
+            <button type="button" className="admin-btn admin-btn--primary admin-btn--xs" disabled={busy} onClick={() => send({ action: "close-passed", expect: count }, (j) => { setClosedAt(count); return `${j.closed}건을 종료했습니다.${j.failed ? ` ${j.failed}건은 바꾸지 못했습니다(그 사이 단계가 바뀐 문의).` : ""}`; })}>{busy ? "바꾸는 중…" : `${count}건 종료`}</button>
+            <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => setAsk("")}>취소</button>
+          </div>
+        </div>
+      )}
+      {held > 0 && <p className="mt-1 text-xs text-[var(--admin-text-muted)]">결제 요청 · 입금 기록이 있는 {held}건은 한꺼번에 바꾸지 않습니다. 한 건씩 확인해 주세요.</p>}
+      {msg && <p role="status" className={`mt-1.5 ${msg.ok ? "text-[var(--admin-success)]" : "text-[var(--admin-danger)]"}`}><i className={msg.ok ? "ri-checkbox-circle-line" : "ri-error-warning-line"} aria-hidden /> {msg.text}</p>}
+      {cleanup.records.length > 0 && (
+        <ul className="mt-2 space-y-1 border-t border-[var(--admin-border)] pt-2 text-[13px]">
+          <li className="text-xs font-bold text-[var(--admin-text-muted)]">정리 기록</li>
+          {cleanup.records.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{r.when} · {r.by || "담당자"} · 출발일 지난 문의 <b>{r.count}건</b> 종료{r.undone && <span className="text-[var(--admin-text-muted)]"> · {r.undoneWhen} {r.undoneBy} 되돌림({r.restored}건)</span>}</span>
+              {!r.undone && ask !== r.id && <button type="button" className="admin-btn admin-btn--light admin-btn--xs ml-auto" disabled={busy} onClick={() => { setMsg(null); setAsk(r.id); }}>되돌리기</button>}
+              {!r.undone && ask === r.id && (
+                <span className="ml-auto flex flex-wrap items-center gap-1.5" role="alertdialog" aria-label="되돌리기 확인">
+                  <span className="text-xs text-[var(--admin-text-muted)]">지금도 ‘종료’인 문의만 원래 단계로 돌립니다.</span>
+                  <button type="button" className="admin-btn admin-btn--primary admin-btn--xs" disabled={busy} onClick={() => send({ action: "undo", id: r.id }, (j) => `${j.restored}건을 원래 단계로 되돌렸습니다.${j.skipped ? ` ${j.skipped}건은 그 사이 단계가 바뀌어 그대로 두었습니다.` : ""}`)}>{busy ? "되돌리는 중…" : "되돌리기"}</button>
+                  <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy} onClick={() => setAsk("")}>취소</button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export default function AgentBriefing({ briefing, texts, compact = false, cleanup }: { briefing: Briefing; texts?: { plain: string; named: string }; compact?: boolean; cleanup?: CleanupState }) {
   const [area, setArea] = useState<AgentArea | "all">("all");
   const [opened, setOpened] = useState<Partial<Record<Urgency, number>>>({}); // 접어 둔 묶음을 몇 건까지 펼쳤나
   const [copied, setCopied] = useState("");
@@ -59,6 +125,7 @@ export default function AgentBriefing({ briefing, texts, compact = false }: { br
           </section>
         );
       })}
+      {!compact && cleanup && <CleanupPanel cleanup={cleanup} />}
       {!items.length && <p className="text-sm text-[var(--admin-text-muted)]"><i className="ri-checkbox-circle-line" /> {area === "all" ? "지금 챙길 문의가 없습니다." : "이 영역에는 챙길 일이 없습니다."}</p>}
       {compact && !!items.length && !items.some((i) => ACTIVE_URGENCIES.includes(i.urgency)) && <p className="text-sm text-[var(--admin-text-muted)]"><i className="ri-checkbox-circle-line" /> 긴급하거나 오늘 할 일이 없습니다.</p>}
       {!compact && briefing.accounting.length > 0 && (
