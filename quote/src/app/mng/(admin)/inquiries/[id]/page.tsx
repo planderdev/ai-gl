@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import InquiryFlowEditor from "@/components/InquiryFlowEditor";
+import { isFlowTab } from "@/lib/agent/guide";
+import type { MessageTpl } from "@/lib/agent/messages";
 import PageHead from "@/components/PageHead";
 import { decodeId } from "@/lib/api";
 import { currentActor } from "@/lib/auth/access";
@@ -22,15 +24,18 @@ export const metadata: Metadata = { title: "문의 진행" };
  * 상담/예약 › 문의관리 › 문의 진행: 문의 한 건을 견적서(확인용 → 결제용) → 결제 → 수배서 → 확정서 · 일정표 순서로 진행한다.
  * 입금이 확인되면 예약 · 정산이 자동으로 만들어진다(`flow-booking.ts`). 현지 현금 수취 기록은 `localfee.view` 가 있는 사람에게만 내려보낸다(화면에서 숨기는 것이 아니라 서버에서 뺀다 — 관리자 지정 전에는 아무에게도 내려보내지 않는다).
  */
-export default async function InquiryFlowPage({ params }: PageProps<"/mng/inquiries/[id]">) {
+export default async function InquiryFlowPage({ params, searchParams }: PageProps<"/mng/inquiries/[id]">) {
+  const tab = (await searchParams).tab; // 업무 에이전트의 ‘그 화면으로’가 탭을 주소에 실어 보낸다
   const id = decodeId((await params).id);
   const q = await getInquiry(id);
   if (!q) notFound();
   const today = todayKst();
-  const staffDef = collectionById("staff");
-  const [actor, { flow, saved }, products, templates, passports, staff] = await Promise.all([
+  const staffDef = collectionById("staff"), msgDef = collectionById("message-templates");
+  const [actor, { flow, saved }, products, templates, passports, staff, messages] = await Promise.all([
     currentActor(), loadFlow(q, today), productOptions().catch(() => []), listTemplates().catch(() => []), passportState(id).catch(() => EMPTY_PASSPORTS),
     staffDef ? listItems(staffDef).then((xs) => xs.filter((x) => x.status !== "retired").map((x) => String(x.name ?? "")).filter(Boolean)).catch(() => [] as string[]) : ([] as string[]),
+    // 안내 문구 템플릿(사용 중인 것만) — 다음 할 일 카드에서 이 문의의 값으로 채워 복사한다
+    msgDef ? listItems(msgDef).then((xs) => xs.filter((x) => x.status !== "inactive").map((x): MessageTpl => ({ id: x.id, title: String(x.title ?? ""), category: String(x.category ?? ""), body: String(x.body ?? "") })).filter((x) => x.body)).catch(() => [] as MessageTpl[]) : ([] as MessageTpl[]),
   ]);
   const v = viewOf(q, today);
   return (
@@ -51,7 +56,7 @@ export default async function InquiryFlowPage({ params }: PageProps<"/mng/inquir
           {q.memo && <div><span className="admin-label mb-1 block">비고 (상담 경과)</span><p className="whitespace-pre-line text-[var(--admin-text-muted)]">{q.memo}</p></div>}
         </div></section>
       )}
-      <InquiryFlowEditor inquiry={q} flow={forRole(flow, actor)} saved={saved} products={products} templates={templates} staff={[...new Set(staff)]} today={today} canLocal={canActor(actor, "localfee.view")} passports={passports} />
+      <InquiryFlowEditor inquiry={q} flow={forRole(flow, actor)} saved={saved} products={products} templates={templates} staff={[...new Set(staff)]} today={today} canLocal={canActor(actor, "localfee.view")} passports={passports} messages={messages} initialTab={isFlowTab(tab) ? tab : undefined} />
     </>
   );
 }

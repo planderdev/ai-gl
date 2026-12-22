@@ -12,6 +12,7 @@ import { CHANNEL_LABEL, PHASE_CHIP, isOpenInquiry, isWon, phaseText, viewOf } fr
 import { listSettlements, syncPaidBookings } from "@/lib/settlements/service";
 import { sumOf } from "@/lib/settlements/calc";
 import { listTrips, TRIP_STATUS_CHIP, TRIP_STATUS_LABEL } from "@/lib/trips/service";
+import AgentBriefCard from "@/components/AgentBriefCard";
 import { bookedBetween, monthlyDepartures, todayMoves, todoList } from "@/lib/trips/dashboard";
 import { listVouchers } from "@/lib/expenses/service";
 import { listDeposits } from "@/lib/deposits/service";
@@ -94,6 +95,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/mng">) {
         actions={<><Link href="/mng/cms/bookings/new" className="admin-btn admin-btn--primary"><i className="ri-add-line" /> 예약 등록</Link><Link href="/mng/inquiries" className="admin-btn admin-btn--light"><i className="ri-customer-service-2-line" /> 문의관리</Link><Link href="/mng/products/new" className="admin-btn admin-btn--light"><i className="ri-golf-ball-line" /> 새 원가표</Link></>}
       />
       {failed.length > 0 && <p role="status" className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-4 py-3 text-sm text-[var(--admin-text-muted)]"><i className="ri-error-warning-line mr-1 text-[var(--admin-warning)]" aria-hidden />지금 읽지 못한 자료가 있습니다: <b className="text-[var(--admin-text-strong)]">{failed.join(" · ")}</b>. 그 자료에서 나오는 숫자와 표는 비어 있습니다. 잠시 뒤 새로 고쳐 보세요.</p>}
+      {/* 업무 에이전트의 브리핑: 화면이 뜬 뒤에 따로 읽는다(문의 진행 기록을 모두 읽는 일이라 첫 화면을 늦추지 않게) */}
+      <AgentBriefCard />
       <div className="grid gap-4 xl:grid-cols-3">
         <section className="admin-card xl:col-span-2">
           <div className="admin-card__head">

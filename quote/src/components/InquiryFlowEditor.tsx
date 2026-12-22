@@ -10,6 +10,9 @@ import {
 } from "@/lib/inquiries/flow";
 import { LOG_TYPE_LABEL, confirmHistoryOf, confirmStale, confirmVersionOf } from "@/lib/inquiries/flow-changes";
 import type { PassportState } from "@/lib/inquiries/passport-labels";
+import { guideOf, type FlowTab } from "@/lib/agent/guide";
+import { fillMessage, type MessageTpl } from "@/lib/agent/messages";
+import FlowGuide from "./FlowGuide";
 import PassportCard from "./PassportCard";
 import { CONSULTS, CONSULT_LABEL, PHASES, PHASE_CHIP, PHASE_LABEL, STATUSES, STATUS_LABEL, phaseText, viewOf } from "@/lib/inquiries/parse";
 
@@ -18,11 +21,11 @@ import { CONSULTS, CONSULT_LABEL, PHASES, PHASE_CHIP, PHASE_LABEL, STATUSES, STA
  * 결제 요청은 결제용 견적서를 발행한 뒤에, 수배는 입금이 확인된 뒤에 시작한다(서버가 같은 함수로 막는다).
  * 금액 합계 · 단계 조건은 `flow.ts` 의 함수로만 계산하고(서버와 같은 함수), 단계 · 결제 · 발행은 서버 동작으로만 바꾼다. 화면은 미리 알리고 잠그기만 한다.
  */
-type Tab = "quote" | "trip" | "pay" | "arrange" | "confirm" | "log";
+type Tab = FlowTab;
 const TABS: [Tab, string, string][] = [["quote", "견적서", "ri-file-text-line"], ["trip", "일정", "ri-route-line"], ["pay", "결제", "ri-bank-card-line"], ["arrange", "수배서", "ri-send-plane-line"], ["confirm", "확정서", "ri-file-list-3-line"], ["log", "이력", "ri-history-line"]];
 interface ProductOption { id: string; name: string; group: string; region: string; saleType: string; from: string; to: string; nights: number }
 interface CustomerHit { id: string; name: string; nameEn: string; phone: string; gender: "" | "M" | "F" }
-interface Props { inquiry: Inquiry; flow: InquiryFlow; saved: boolean; products: ProductOption[]; templates: ItineraryTemplate[]; staff: string[]; today: string; canLocal: boolean; passports: PassportState }
+interface Props { inquiry: Inquiry; flow: InquiryFlow; saved: boolean; products: ProductOption[]; templates: ItineraryTemplate[]; staff: string[]; today: string; canLocal: boolean; passports: PassportState; messages?: MessageTpl[]; initialTab?: FlowTab }
 
 const num = (v: string) => { const n = Math.floor(Number(v.replace(/[^\d.-]/g, ""))); return Number.isFinite(n) && n > 0 ? n : 0; };
 const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -52,7 +55,7 @@ export default function InquiryFlowEditor(props: Props) {
   const [saved, setSaved] = useState(props.saved);
   const [d, setD] = useState<FlowBody>(() => bodyOf(props.flow));
   const [dirty, setDirty] = useState(false);
-  const [tab, setTab] = useState<Tab>("quote");
+  const [tab, setTab] = useState<Tab>(props.initialTab ?? "quote");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [gate, setGate] = useState<{ to: InquiryStatus; consult?: InquiryConsult | ""; reasons: string[]; note: string } | null>(null);
@@ -79,6 +82,9 @@ export default function InquiryFlowEditor(props: Props) {
   /** 확정서 · 일정표: 판 · 판별 발행 기록 · 발행한 뒤 문서에 나가는 내용이 바뀌었는가(저장하지 않은 수정 포함) */
   const confirmVersion = confirmVersionOf(flow), confirmHistory = confirmHistoryOf(flow), confirmChanged = confirmStale(inquiry, cur);
   const editsAfterIssue = issued && flow.confirm.issuedAt ? flow.logs.filter((l) => l.type === "edit" && l.at > flow.confirm.issuedAt!) : [];
+  /** 업무 에이전트의 안내(저장된 기록 기준 — 브리핑과 같은 계산). 탭을 고르면 그 탭으로 내려간다 */
+  const guide = useMemo(() => guideOf(view, saved ? flow : null, today), [view, flow, saved, today]);
+  const openTab = (t: FlowTab) => { setTab(t); requestAnimationFrame(() => document.getElementById("flow-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); };
   const shownLogs = flow.logs.filter((l) => logFilter === "all" || (logFilter === "edit") === (l.type === "edit"));
 
   const edit = (patch: Partial<FlowBody>) => { setD((p) => ({ ...p, ...patch })); setDirty(true); setMsg(null); };
@@ -231,6 +237,8 @@ export default function InquiryFlowEditor(props: Props) {
         </div>
       </section>
 
+      <FlowGuide guide={guide} messages={props.messages ?? []} fill={(body) => fillMessage(body, inquiry, saved ? flow : null)} onTab={openTab} dirty={dirty} />
+
       {/* ── 기본 정보 ── */}
       <Card title="예약 정보" desc="문서 4종에 함께 쓰이는 값입니다">
         <div className="flex flex-wrap items-end gap-2 rounded-xl bg-[var(--admin-surface-muted)] p-3">
@@ -252,7 +260,7 @@ export default function InquiryFlowEditor(props: Props) {
         </div>
       </Card>
 
-      <nav className="flex flex-wrap gap-1.5" aria-label="진행 단계별 화면">
+      <nav id="flow-tabs" className="flex scroll-mt-20 flex-wrap gap-1.5" aria-label="진행 단계별 화면">
         {TABS.map(([k, label, icon]) => <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className={`admin-btn ${tab === k ? "admin-btn--primary" : "admin-btn--light"}`}><i className={icon} /> {label}{k === "pay" && sum.waiting > 0 ? <span className="admin-chip admin-chip--warning !min-h-5 !px-1.5 !text-[11px]">결제 대기</span> : null}</button>)}
       </nav>
 

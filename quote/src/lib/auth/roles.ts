@@ -9,7 +9,7 @@ export const ROLE_LABEL: Record<Role, string> = { staff: "담당자", admin: "�
 const RANK: Record<Role, number> = { staff: 0, admin: 1 };
 
 /** 역할로 막는 일. 새로 막을 일이 생기면 여기에 더하고, 서버(서비스·API·페이지)에서 `assertCan` 으로 검사한다 */
-export type Permission = "voucher.approve" | "voucher.pay" | "line.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write" | "localfee.view" | "notify.manage";
+export type Permission = "voucher.approve" | "voucher.pay" | "line.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write" | "localfee.view" | "notify.manage" | "agent.manage";
 /**
  * named: 관리자를 **지정한 뒤에만** 열리는 일. ‘관리자 지정 전’에는 모든 계정이 관리자로 동작하지만, 이 표시가 있는 일은 그때 아무에게도 열리지 않는다
  * (숨겨야 하는 기록을 모든 계정이 보게 되는 일을 막는다 — 2026-12-08 사용자 결정, 현지 현금 수취).
@@ -24,6 +24,7 @@ const RULES: Record<Permission, { min: Role; what: string; named?: boolean }> = 
   "masters.write": { min: "admin", what: "부서·직원의 등록·수정·삭제와 거래처의 수정·삭제는" }, // 거래처 등록(새로 만들기)은 담당자도 한다
   "localfee.view": { min: "admin", what: "현지 현금 수취 기록을 보고 고치는 일은", named: true }, // 문의 진행 화면의 숨은 칸과 현지 현금 수취 현황(히든 메뉴). 매출에 넣지 않는 금액이라 관리자에게만 보낸다. 관리자 지정 전에는 아무에게도 보이지 않는다
   "notify.manage": { min: "admin", what: "알림 설정을 바꾸고 알림톡을 시험 발송하는 일은" }, // 설정 › 알림 설정의 저장과 시험 발송(2026-12-08 사용자 결정). 보는 일은 누구나
+  "agent.manage": { min: "admin", what: "에이전트 설정(AI 채팅 켜기 · AI 로 보내는 범위 · 하루 한도)을 바꾸는 일은" }, // 설정 › 에이전트 설정의 저장. 고객 정보가 AI 사업자에게 나가는 범위를 정하는 스위치라 관리자만 바꾼다(관리자 지정 전에는 모든 계정). 보는 일 · 채팅을 쓰는 일은 누구나
 };
 
 /**

@@ -15,6 +15,8 @@ type Group = { key: string; label: string; icon: string; href?: string; children
 const isSection = (c: Child | Section): c is Section => "section" in c;
 const MENU: Group[] = [
   { key: "dashboard", label: "대시보드", icon: "ri-dashboard-line", href: "/mng" },
+  // 업무 에이전트: 문의마다 지금 할 일(브리핑)과 AI 채팅. 묶음에 넣지 않고 대시보드 바로 아래에 둔다(하루를 여기서 시작한다)
+  { key: "agent", label: "업무 에이전트", icon: "ri-compass-3-line", href: "/mng/agent" },
   // 상품 = 원가표 기준 구조(국가 › 지역 › 상품군 › 원가표)와 그 단가·운임
   { key: "product", label: "상품/행사", icon: "ri-golf-ball-line", children: [
     { section: "상품" },
@@ -60,7 +62,7 @@ const MENU: Group[] = [
     { section: "콘텐츠" },
     { label: "공지사항", href: "/mng/cms/notices" }, { label: "FAQ", href: "/mng/cms/faqs" }, { label: "배너관리", href: "/mng/cms/banners" },
   ] },
-  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/mng/cms/settings/general" }, { label: "결제 설정", href: "/mng/cms/settings/payment" }, { label: "취소/환불 설정", href: "/mng/cms/settings/cancellation" }, { label: "회계 설정", href: "/mng/cms/settings/accounting" }, { label: "상품 코드 설정", href: "/mng/cms/settings/product-code" }, { label: "알림 설정", href: "/mng/cms/settings/notify" }, { label: "API 설정", href: "/mng/cms/settings/api" }] },
+  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/mng/cms/settings/general" }, { label: "결제 설정", href: "/mng/cms/settings/payment" }, { label: "취소/환불 설정", href: "/mng/cms/settings/cancellation" }, { label: "회계 설정", href: "/mng/cms/settings/accounting" }, { label: "상품 코드 설정", href: "/mng/cms/settings/product-code" }, { label: "알림 설정", href: "/mng/cms/settings/notify" }, { label: "에이전트 설정", href: "/mng/cms/settings/agent" }, { label: "API 설정", href: "/mng/cms/settings/api" }] },
   { key: "help", label: "도움말", icon: "ri-book-open-line", children: [{ label: "사용 가이드", href: "/mng/guide" }, { label: "기능소개서", href: "/mng/features" }] }, // 기능소개서 = 지금 제공하는 기능을 업무 영역별로 정리한 문서
 ];
 

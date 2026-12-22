@@ -394,6 +394,14 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "예약 조건", fields: [n("sgl_min_people", "최소 인원", { help: "비우면 2명" }), n("sgl_max_people", "온라인 예약 최대 인원", { help: "비우면 8명 · 넘으면 상담으로 안내" }), n("sgl_booking_lead_days", "온라인 예약 마감(출발 며칠 전)", { help: "비우면 7일 · 그보다 임박한 출발일은 상담으로 안내" })] },
     { title: "사업자 정보(화면 아래)", fields: [t("sgl_company", "상호", { help: "비우면 주식회사 에스지엘" }), t("sgl_ceo", "대표자"), t("sgl_biz_no", "사업자등록번호"), t("sgl_tour_license", "관광사업 등록번호"), t("sgl_address", "주소", { full: true })] },
   ] },
+  // 업무 에이전트의 AI 채팅. 읽는 곳은 `agent/labels.ts` 의 `agentSettings`. AI 열쇠는 여기 두지 않는다(환경 변수 `ANTHROPIC_API_KEY`). 이 칸(`agent_*`)을 바꾸는 저장은 관리자만(`agent.manage`)
+  { id: "agent", label: "에이전트 설정", sections: [
+    { title: "AI 채팅", fields: [
+      b("agent_chat_on", "AI 채팅 켜기", { full: true, help: "켜면 업무 에이전트 화면에서 AI 에게 말로 물어보고 시킬 수 있습니다. 담당자가 채팅에 적은 글(이름을 적으면 그 이름도)과 문의의 지역 · 날짜 · 금액 · 진행 상태가 AI 사업자(Anthropic)에게 전달됩니다 — 저장된 고객 이름 · 연락처 · 일행 이름 · 여권 정보는 시스템이 보내지 않습니다. 회사 개인정보처리방침(처리 위탁 · 국외 이전)에 맞는지 확인한 뒤 켜세요. 꺼 두어도 브리핑 · 다음 할 일 · 검수는 그대로 씁니다." }),
+      b("agent_send_text", "문의 내용 · 비고도 AI 에 보내기", { full: true, help: "켜면 고객이 문의폼에 적은 글과 비고(상담 경과)도 AI 에 보냅니다(전화번호 · 이메일 모양은 가립니다). 답장 초안이 그 문의에 맞게 나오지만, 글 안에 적힌 이름 · 사정이 함께 나갈 수 있습니다. 꺼 두면 AI 는 지역 · 날짜 · 인원 · 금액만 봅니다." }),
+      n("agent_daily_max", "하루 한도(번)", { help: "비우면 300번. 1~5000 사이로 적습니다. 모든 계정이 AI 에게 말한 횟수를 합쳐 이 수를 넘으면 그날은 닫힙니다(요금이 쌓이는 것을 막습니다)." }),
+    ] },
+  ] },
   // 문의 접수 알림톡. 읽는 곳은 `notify/labels.ts` 의 `alimtalkSettings`. 솔라피 키는 여기 두지 않는다(환경 변수 `SOLAPI_API_KEY` · `SOLAPI_API_SECRET`)
   { id: "notify", label: "알림 설정", sections: [
     { title: "담당자 알림 — 새 문의가 접수되면 담당자에게", fields: [

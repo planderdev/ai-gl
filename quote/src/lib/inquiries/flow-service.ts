@@ -84,6 +84,8 @@ function normalizeFlow(f: InquiryFlow): InquiryFlow {
   return { ...rest, localCash: c.collected > 0 ? [{ id: "lc_legacy", date: at.slice(0, 10), item: "현지 케어비", currency: "KRW", amount: c.collected, memo: c.memo, at, by: c.updatedBy ?? "" }] : [] };
 }
 export const getFlow = async (id: string) => { const f = await flows().get(id); return f ? normalizeFlow(f) : null; };
+/** 모든 문의의 진행 기록(업무 에이전트의 브리핑이 읽는다). 현지 현금 수취가 함께 들어 있으니 밖으로 내보낼 때는 `forRole` 을 거치거나 필요한 칸만 꺼낸다 */
+export const listFlows = async () => (await flows().list()).map(normalizeFlow);
 /** 화면 · 문서용: 저장된 기록, 없으면 빈 기록(saved 로 구분) */
 export async function loadFlow(q: Inquiry, today: string): Promise<{ flow: InquiryFlow; saved: boolean }> {
   const cur = await getFlow(q.id);
