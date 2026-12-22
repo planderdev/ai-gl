@@ -365,7 +365,12 @@ export interface FlowPayment { id: string; kind: FlowPayKind; method: FlowPayMet
 /** 일정표의 하루. 줄에는 `{출발편}` · `{귀국편}` · `{호텔}` · `{골프}` 같은 자리표를 쓸 수 있다(문서를 만들 때 그날의 값으로 바뀐다) */
 export interface FlowDay { lines: string[]; breakfast: string; lunch: string; dinner: string }
 export interface FlowItinerary { head: string; days: FlowDay[]; notes: { label: string; text: string }[] }
-export interface FlowLog { at: string; by: string; type: "stage" | "quote" | "arrange" | "payment" | "confirm" | "local" | "booking" | "passport"; text: string; forced?: boolean }
+/**
+ * 진행 이력 한 줄. type "edit" = 내용 수정(저장할 때 무엇이 바뀌었는지 — `flow-changes.ts` 가 문구를 만든다. 고객 이름 · 연락처 · 긴 글의 내용은 싣지 않는다).
+ */
+export interface FlowLog { at: string; by: string; type: "stage" | "quote" | "arrange" | "payment" | "confirm" | "local" | "booking" | "passport" | "edit"; text: string; forced?: boolean }
+/** 확정서 · 일정표 발행 기록 한 줄(판마다 하나). note = 다시 발행한 이유 · 강제로 넘긴 이유, revokedAt = 출발 확정을 되돌린 때 */
+export interface FlowConfirmIssue { version: number; at: string; by: string; note?: string; forced?: boolean; revokedAt?: string }
 /**
  * 현지 현금 수취 한 건(골프장 점심비처럼 현지에서 현금으로 받은 금액 — 공식 결제금액에 더해지는 ‘알파’).
  * 매출 · 결제 요청에 넣지 않고 어느 문의에서 생긴 금액인지만 적어 둔다. `localfee.view` 가 있는 역할에만 보낸다.
@@ -406,8 +411,12 @@ export interface InquiryFlow {
   arrange: { air: FlowArrange; hotel: FlowArrange; golf: FlowArrange; memo: string };
   booking: { meal: string; insurance: string; golfPack: string; option: string; remark: string };
   payments: FlowPayment[];
-  /** 확정서 · 일정표 발행 기록(‘확정서로 변환하기’). forced 는 조건이 채워지지 않은 채 넘긴 경우 */
-  confirm: { issuedAt?: string; issuedBy?: string; forced?: boolean };
+  /**
+   * 확정서 · 일정표 발행 기록(‘확정서로 변환하기’ · ‘다시 발행’). forced 는 조건이 채워지지 않은 채 발행한 경우.
+   * version = 판(다시 발행하면 오른다 — 없는 예전 기록은 1판으로 읽는다), sig = 발행할 때 문서에 나가던 내용의 지문(그 뒤 내용이 바뀌었는지 가린다 — `confirmSig`),
+   * history = 판별 발행 기록. 출발 확정을 되돌리면 issuedAt · issuedBy · forced · sig 는 지우고 version · history 는 남긴다(다음 발행이 다음 판이 된다).
+   */
+  confirm: { issuedAt?: string; issuedBy?: string; forced?: boolean; version?: number; sig?: string; history?: FlowConfirmIssue[] };
   itinerary: FlowItinerary;
   /** 단계별 담당자: 견적서 · 수배서 · 확정서 */
   assignees: { quote: string; arrange: string; confirm: string };

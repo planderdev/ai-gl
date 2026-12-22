@@ -402,6 +402,8 @@ export const passportActionSchema = z.discriminatedUnion("action", [
 ]);
 export const flowActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("issue-quote"), kind: z.enum(["check", "pay"]) }),
+  // 확정서 · 일정표 다시 발행(출발 확정 뒤) — note = 다시 발행하는 이유
+  z.object({ action: z.literal("issue-confirm"), note: txt(200).optional() }),
   z.object({ action: z.literal("stage"), to: z.enum(["new", "in_progress", "quoted", "confirmed", "closed"]), consult: z.enum(["hold", "quoting", ""]).nullable().optional(), force: z.boolean().optional(), note: txt(200).optional() }),
   z.object({ action: z.literal("pay-add"), kind: z.enum(["deposit", "balance", "full"]), method: z.enum(["card", "bank"]), amount: z.number().int().min(1, "요청 금액을 넣으세요").max(1_000_000_000), dueDate: dayOrEmpty, link: payLink, memo: txt(300) }),
   z.object({ action: z.literal("pay-set"), paymentId: rowKey, status: z.enum(["requested", "paid", "cancelled"]).optional(), paidDate: dayOrEmpty.optional(), dueDate: dayOrEmpty.optional(), link: payLink.optional(), memo: txt(300).optional() }),

@@ -104,11 +104,13 @@ function noteBlock(ws: ExcelJS.Worksheet, r: number, d: FlowDocData, t: { head: 
   }
   return r;
 }
-function headBlock(ws: ExcelJS.Worksheet, title: string, d: FlowDocData, t: { head: string; soft: string }, extra: Cell[][] = []) {
+/** 확정서 · 일정표의 판 표기(정식 문서의 2판부터 — 견적서와 같은 자리) */
+const confirmTag = (d: FlowDocData) => (d.issued && d.confirmVersion > 1 ? ` · ${d.confirmVersion}판` : "");
+function headBlock(ws: ExcelJS.Worksheet, title: string, d: FlowDocData, t: { head: string; soft: string }, extra: Cell[][] = [], tag = "") {
   const f = d.flow;
   put(ws, 1, 1, N, title, { bold: true, size: 20, fill: t.head, color: "FFFFFFFF", border: false });
   ws.getRow(1).height = 40;
-  put(ws, 2, 1, N, `${d.issuer.brand}${d.issuer.company ? ` · ${d.issuer.company}` : ""}   발행일 ${dayText(d.today)}`, { align: "right", size: 9, color: "FF6B7280", border: false });
+  put(ws, 2, 1, N, `${d.issuer.brand}${d.issuer.company ? ` · ${d.issuer.company}` : ""}   발행일 ${dayText(d.today)}${tag}`, { align: "right", size: 9, color: "FF6B7280", border: false });
   let r = line(ws, 4, [["■ 예약정보", N, { bold: true, align: "left", fill: t.soft }]]);
   const L: Opt = { bold: true, fill: t.soft }, V: Opt = { align: "left" };
   r = line(ws, r, [["행사명", 6, L], [f.code || f.title, 14, V], ["예약자명", 6, L], [f.bookerName, 14, V]]);
@@ -122,7 +124,7 @@ function headBlock(ws: ExcelJS.Worksheet, title: string, d: FlowDocData, t: { he
 function confirmSheet(wb: ExcelJS.Workbook, d: FlowDocData) {
   const t = TONE.customer, f = d.flow;
   const ws = sheet(wb, "예약확정서", Array(N).fill(2.6));
-  let r = headBlock(ws, d.issued ? "확 정 서" : "확 정 서 (미리 보기 · 미확정)", d, t);
+  let r = headBlock(ws, d.issued ? "확 정 서" : "확 정 서 (미리 보기 · 미확정)", d, t, [], confirmTag(d));
   r = priceBlock(ws, r, d, t);
   r = tripBlocks(ws, r, d, t, { reservationNo: true });
   const H: Opt = { bold: true, fill: t.soft };
@@ -190,7 +192,7 @@ function itinerarySheet(wb: ExcelJS.Workbook, d: FlowDocData) {
   const ws = sheet(wb, "일정표", [2, 7, 11, 13, 13, 13, 13, 13, 24]);
   put(ws, 1, 2, 9, d.issued ? "일 정 표" : "일 정 표 (미리 보기 · 미확정)", { bold: true, size: 20, fill: t.head, color: "FFFFFFFF", border: false });
   ws.getRow(1).height = 40;
-  put(ws, 2, 2, 9, `${d.issuer.brand}${d.issuer.company ? ` · ${d.issuer.company}` : ""}   발행일 ${dayText(d.today)}`, { align: "right", size: 9, color: "FF6B7280", border: false });
+  put(ws, 2, 2, 9, `${d.issuer.brand}${d.issuer.company ? ` · ${d.issuer.company}` : ""}   발행일 ${dayText(d.today)}${confirmTag(d)}`, { align: "right", size: 9, color: "FF6B7280", border: false });
   const L: Opt = { bold: true, fill: t.soft }, V: Opt = { align: "left" };
   let r = line(ws, 4, [["행사명", 2, L], [f.code || f.title, 3, V], ["예약자명", 1, L], [`${f.bookerName}${f.people ? ` 외 ${Math.max(0, f.people - 1)}명 (총 ${f.people}명)` : ""}`, 2, V]], 2);
   r = line(ws, r, [["여행기간", 2, L], [[dayText(f.departDate), dayText(f.returnDate)].filter(Boolean).join(" ~ "), 3, V], ["행사기간", 1, L], [periodText(f), 2, V]], 2);

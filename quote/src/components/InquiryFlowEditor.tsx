@@ -8,6 +8,7 @@ import {
   altsOf, arrangeDone, bodyOf, checkOutOf, confirmIssued, dayShort, defaultItinerary, fitDays, flowDocHref, flowExcelHref, hasPaid, isDefaultItinerary, isIsoDay, lineTotal, localCashSum, localMoney, nightsOf, overRequestMessage, payGateMessage, paySummary, periodText, quoteAltTotals, quoteKindOf, quoteTotal, rowId, stageGate, won,
   type FlowBody, type FlowDocKind,
 } from "@/lib/inquiries/flow";
+import { LOG_TYPE_LABEL, confirmHistoryOf, confirmStale, confirmVersionOf } from "@/lib/inquiries/flow-changes";
 import type { PassportState } from "@/lib/inquiries/passport-labels";
 import PassportCard from "./PassportCard";
 import { CONSULTS, CONSULT_LABEL, PHASES, PHASE_CHIP, PHASE_LABEL, STATUSES, STATUS_LABEL, phaseText, viewOf } from "@/lib/inquiries/parse";
@@ -38,6 +39,9 @@ const DocLinks = ({ id, kinds }: { id: string; kinds: FlowDocKind[] }) => (
   <>{kinds.map((k) => <span key={k} className="inline-flex"><Link href={flowDocHref(id, k)} prefetch={false} className="admin-btn admin-btn--light admin-btn--xs !rounded-r-none"><i className={FLOW_DOC_ICON[k]} /> {FLOW_DOC_LABEL[k]} 인쇄 · PDF</Link><a href={flowExcelHref(id, k)} download className="admin-btn admin-btn--light admin-btn--xs !rounded-l-none !border-l-0" title={`${FLOW_DOC_LABEL[k]} 엑셀 내려받기`}><i className="ri-file-excel-2-line" /> 엑셀</a></span>)}</>
 );
 const xs = "admin-btn admin-btn--light admin-btn--xs";
+const stamp = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+type LogFilter = "all" | "edit" | "etc";
+const LOG_FILTERS: [LogFilter, string][] = [["all", "전체"], ["edit", "내용 수정"], ["etc", "발행 · 결제 · 단계"]];
 const cell = "w-full !h-8 !px-2 text-[13px]";
 
 export default function InquiryFlowEditor(props: Props) {
@@ -58,6 +62,8 @@ export default function InquiryFlowEditor(props: Props) {
   const [payPick, setPayPick] = useState<string[]>([]);
   const [cash, setCash] = useState<{ date: string; item: string; currency: FlowLocalCash["currency"]; amount: string; memo: string }>({ date: props.today, item: "", currency: "JPY", amount: "", memo: "" });
   const [cq, setCq] = useState("");
+  const [reissueNote, setReissueNote] = useState("");
+  const [logFilter, setLogFilter] = useState<LogFilter>("all");
   const [hits, setHits] = useState<CustomerHit[] | null>(null);
 
   const id = inquiry.id, api = `/api/inquiries/${encodeURIComponent(id)}/flow`;
@@ -70,6 +76,10 @@ export default function InquiryFlowEditor(props: Props) {
   const issued = confirmIssued(inquiry, flow);
   const confirmLeft = stageGate("confirmed", cur);
   const quoteStale = !!flow.quote.issuedAt && flow.quote.total !== total;
+  /** 확정서 · 일정표: 판 · 판별 발행 기록 · 발행한 뒤 문서에 나가는 내용이 바뀌었는가(저장하지 않은 수정 포함) */
+  const confirmVersion = confirmVersionOf(flow), confirmHistory = confirmHistoryOf(flow), confirmChanged = confirmStale(inquiry, cur);
+  const editsAfterIssue = issued && flow.confirm.issuedAt ? flow.logs.filter((l) => l.type === "edit" && l.at > flow.confirm.issuedAt!) : [];
+  const shownLogs = flow.logs.filter((l) => logFilter === "all" || (logFilter === "edit") === (l.type === "edit"));
 
   const edit = (patch: Partial<FlowBody>) => { setD((p) => ({ ...p, ...patch })); setDirty(true); setMsg(null); };
   const editRow = <K extends "flights" | "stays" | "rounds" | "travelers" | "priceLines">(key: K, rid: string, patch: Partial<FlowBody[K][number]>) => edit({ [key]: d[key].map((r) => (r.id === rid ? { ...r, ...patch } : r)) } as Partial<FlowBody>);
@@ -172,6 +182,9 @@ export default function InquiryFlowEditor(props: Props) {
     const amount = num(cash.amount);
     if (!cash.item.trim() || !amount || !isIsoDay(cash.date)) { setMsg({ ok: false, text: "수취일 · 내역 · 금액을 넣으세요." }); return; }
     if (await act({ action: "local-add", date: cash.date, item: cash.item.trim(), currency: cash.currency, amount, memo: cash.memo.trim() }, "현지 현금 수취를 기록했습니다.")) setCash((c) => ({ ...c, item: "", amount: "", memo: "" }));
+  }
+  async function reissueConfirm() {
+    if (await act({ action: "issue-confirm", note: reissueNote.trim() }, "확정서 · 일정표를 다시 발행했습니다. 발행 기록과 이력에 남았습니다.")) setReissueNote("");
   }
   const setPayStatus = (p: FlowPayment, status: FlowPayment["status"]) => act({ action: "pay-set", paymentId: p.id, status, ...(status === "paid" ? { paidDate: today } : {}) });
 
@@ -542,7 +555,21 @@ export default function InquiryFlowEditor(props: Props) {
         <>
           <Card title="확정서 · 일정표" desc="두 문서는 함께 만들어집니다 · 고객에게 보내는 문서 · 잔금은 확정서를 보낼 때 요청합니다" actions={<DocLinks id={id} kinds={["pack", "confirm", "itinerary"]} />}>
             {issued ? (
-              <p className="rounded-xl bg-[var(--admin-success-soft)] px-3 py-2 text-sm text-[var(--admin-success)]"><i className="ri-checkbox-circle-line" /> {flow.confirm.issuedAt?.slice(0, 10)} {flow.confirm.issuedBy} — 확정서 · 일정표를 발행했습니다{flow.confirm.forced ? " (조건이 남은 채 강제로 넘김)" : ""}. 위의 ‘확정서 + 일정표 인쇄 · PDF’로 한 번에 받을 수 있습니다.</p>
+              <>
+                <p className="rounded-xl bg-[var(--admin-success-soft)] px-3 py-2 text-sm text-[var(--admin-success)]"><i className="ri-checkbox-circle-line" /> <b>{confirmVersion}판</b> · {flow.confirm.issuedAt?.slice(0, 10)} {flow.confirm.issuedBy} — 확정서 · 일정표를 발행했습니다{flow.confirm.forced ? " (조건이 남은 채 발행)" : ""}. 위의 ‘확정서 + 일정표 인쇄 · PDF’로 한 번에 받을 수 있습니다.</p>
+                {confirmChanged && (
+                  <div className="rounded-xl bg-[var(--admin-warning-soft)] px-3 py-2 text-sm">
+                    <p className="font-bold text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 발행({confirmVersion}판) 뒤 확정서 · 일정표에 나가는 내용이 바뀌었습니다{dirty ? " (저장하지 않은 수정 포함)" : ""}</p>
+                    <p className="mt-0.5 text-[var(--admin-text)]">문서에는 고친 내용이 바로 나갑니다. 고친 문서를 고객에게 다시 보낼 때 아래 ‘다시 발행’을 눌러 기록을 남기세요.</p>
+                    {editsAfterIssue.length > 0 && <ul className="mt-1 list-disc pl-5 text-[13px] text-[var(--admin-text-muted)]">{editsAfterIssue.slice(-5).reverse().map((l, i) => <li key={i}><span className="tabular-nums">{stamp(l.at)}</span> {l.by} — {l.text}</li>)}{editsAfterIssue.length > 5 && <li>외 {editsAfterIssue.length - 5}건 — ‘이력’ 탭에서 모두 볼 수 있습니다.</li>}</ul>}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-end gap-2">
+                  <F label="다시 발행하는 이유"><input value={reissueNote} onChange={(e) => setReissueNote(e.target.value)} maxLength={200} className="w-80 max-w-full" placeholder="예: 티업 시간 변경 · 일행 1명 추가" /></F>
+                  <button type="button" className={`admin-btn ${confirmChanged ? "admin-btn--primary" : "admin-btn--light"}`} disabled={busy} onClick={reissueConfirm}><i className="ri-file-copy-2-line" /> 확정서 · 일정표 다시 발행 ({confirmVersion + 1}판)</button>
+                  <span className="text-xs text-[var(--admin-text-muted)]">누르면 판이 오르고 발행 기록 · 이력에 남습니다(2판부터 문서 머리에 판이 찍힙니다). 문서를 보내 주지는 않습니다 — 인쇄 · PDF 나 엑셀로 받아 직접 보내세요.</span>
+                </div>
+              </>
             ) : (
               <div className="rounded-xl bg-[var(--admin-surface-muted)] p-3 text-sm">
                 <p className="font-bold">{confirmLeft.length ? "확정서로 변환하기 전에 남은 일" : "수배 체크와 예약금 입금이 확인됐습니다. 확정서로 변환할 수 있습니다."}</p>
@@ -553,17 +580,36 @@ export default function InquiryFlowEditor(props: Props) {
                 </div>
               </div>
             )}
+            {confirmHistory.length > 0 && (
+              <div className="overflow-auto border-t border-[var(--admin-border)] pt-3">
+                <p className="admin-label mb-1.5">발행 기록</p>
+                <table className="admin-table min-w-[560px]">
+                  <thead><tr><th>판</th><th>발행 일시</th><th>발행자</th><th>비고</th></tr></thead>
+                  <tbody>
+                    {[...confirmHistory].reverse().map((h) => (
+                      <tr key={`${h.version}-${h.at}`} className={h.revokedAt ? "opacity-60" : ""}>
+                        <td className="whitespace-nowrap font-bold tabular-nums">{h.version}판{issued && h.version === confirmVersion && <span className="admin-chip admin-chip--success ml-1.5 !min-h-5 !px-1.5 !text-[11px]">지금</span>}</td>
+                        <td className="whitespace-nowrap tabular-nums">{stamp(h.at)}</td>
+                        <td className="whitespace-nowrap">{h.by}</td>
+                        <td className="text-[13px]">{[h.note, h.forced && "조건이 남은 채 발행", h.revokedAt && `${stamp(h.revokedAt)} 출발 확정을 되돌림`].filter(Boolean).join(" · ")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
         </>
       )}
 
       {/* ── 이력 ── */}
       {tab === "log" && (
-        <Card title="진행 이력" desc="단계 변경 · 견적서 발행 · 수배 체크 · 결제 기록이 이 문의 한 곳에 쌓입니다">
+        <Card title="진행 이력" desc="단계 변경 · 견적서 · 확정서 발행 · 수배 체크 · 결제 기록과 저장할 때 고친 내용이 이 문의 한 곳에 쌓입니다" actions={LOG_FILTERS.map(([k, label]) => <button key={k} type="button" onClick={() => setLogFilter(k)} aria-pressed={logFilter === k} className={`admin-btn admin-btn--xs ${logFilter === k ? "admin-btn--primary" : "admin-btn--light"}`}>{label}</button>)}>
           <ul className="divide-y divide-[var(--admin-border)] text-sm">
-            {[...flow.logs].reverse().map((l, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2"><span className="w-36 shrink-0 tabular-nums text-[var(--admin-text-muted)]">{new Date(l.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}</span><span className="w-20 shrink-0 font-bold">{l.by}</span><span className="min-w-0 flex-1">{l.forced && <span className="admin-chip admin-chip--danger mr-1.5 !min-h-5 !px-1.5 !text-[11px]">강제</span>}{l.text}</span></li>)}
-            {!flow.logs.length && <li className="py-6 text-center text-[var(--admin-text-muted)]">아직 이력이 없습니다.</li>}
+            {[...shownLogs].reverse().map((l, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2"><span className="w-36 shrink-0 tabular-nums text-[var(--admin-text-muted)]">{stamp(l.at)}</span><span className="w-20 shrink-0 font-bold">{l.by}</span><span className="min-w-0 flex-1"><span className={`admin-chip ${l.type === "edit" ? "admin-chip--gray" : ""} mr-1.5 !min-h-5 !px-1.5 !text-[11px]`}>{LOG_TYPE_LABEL[l.type] ?? "기록"}</span>{l.forced && <span className="admin-chip admin-chip--danger mr-1.5 !min-h-5 !px-1.5 !text-[11px]">강제</span>}{l.text}</span></li>)}
+            {!shownLogs.length && <li className="py-6 text-center text-[var(--admin-text-muted)]">{flow.logs.length ? "이 조건에 맞는 이력이 없습니다." : "아직 이력이 없습니다."}</li>}
           </ul>
+          <p className="text-xs text-[var(--admin-text-muted)]"><i className="ri-information-line" /> ‘수정’은 저장할 때 무엇이 바뀌었는지 남긴 기록입니다. 금액 · 날짜 · 항공편 · 호텔 · 골프장은 앞뒤 값을 적고, 고객 이름 · 연락처와 일정 문구 · 메모는 바뀐 사실만 적습니다. 내용 수정은 최근 200건, 그 밖의 기록은 최근 300건까지 보관합니다.</p>
         </Card>
       )}
 

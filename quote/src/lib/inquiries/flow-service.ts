@@ -1,4 +1,4 @@
-import type { FlowArrange, FlowLocalCash, FlowLog, FlowPayment, FlowQuoteKind, Inquiry, InquiryConsult, InquiryFlow, InquiryStatus, ItineraryTemplate } from "@/types";
+import type { FlowArrange, FlowConfirmIssue, FlowLocalCash, FlowLog, FlowPayment, FlowQuoteKind, Inquiry, InquiryConsult, InquiryFlow, InquiryStatus, ItineraryTemplate } from "@/types";
 import { assertCan, canActor, type Actor } from "@/lib/auth/roles";
 import { collectionById } from "@/lib/cms/schema";
 import { listItems } from "@/lib/cms/service";
@@ -11,7 +11,8 @@ import { publicOutline, publicTitleOf } from "@/lib/sgl/catalog";
 import { airportName, careFeeText } from "@/lib/sgl/config";
 import { publicCourseName } from "@/lib/products/describe";
 import { collection, newId, nowIso, recordCollection } from "@/lib/store/collection";
-import { type FlowBody, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, PAY_KIND_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, QUOTE_KIND_LABEL, altsOf, arrangeGateMessage, confirmTextOf, defaultItinerary, isIsoDay, localMoney, overRequestMessage, payGateMessage, paySummary, quoteTotal, rowId, stageGate, won } from "./flow";
+import { type FlowBody, ARRANGE_ITEM_LABEL, ARRANGE_KEYS, FLOW_ARRANGE_LABEL, PAY_KIND_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, QUOTE_KIND_LABEL, altsOf, arrangeGateMessage, confirmIssued, confirmTextOf, defaultItinerary, isIsoDay, localMoney, overRequestMessage, payGateMessage, paySummary, quoteTotal, rowId, stageGate, won } from "./flow";
+import { changeText, confirmHistoryOf, confirmSig, confirmVersionOf, flowChanges } from "./flow-changes";
 import { syncBooking } from "./flow-booking";
 import { clearPassports, prunePassports } from "./passport-store";
 import { CONSULT_LABEL, STATUS_LABEL, viewOf } from "./parse";
@@ -26,15 +27,42 @@ import { getInquiry, updateInquiry } from "./service";
  * - 입금이 확인되면 예약 · 정산을 만들고 맞춘다(`flow-booking.ts` 의 `syncBooking`). 실패해도 문의 쪽 동작은 성공시키고 이력에 적는다.
  * - 현지 현금 수취(`localCash`)는 `localfee.view` 가 있는 사람에게만 내보낸다(`forRole` — 관리자 지정 전에는 아무에게도).
  * - 여권 정보는 이 기록에 넣지 않는다(`passport-store.ts` 에 잠가서 따로). 여기서는 정리만 한다: 일행에서 빠진 사람의 여권 정보는 저장할 때, 문의를 지우면 그 문의의 여권 정보를 모두 지운다.
+ * - 저장(`saveFlow`)으로 내용이 바뀌면 무엇이 바뀌었는지를 이력에 ‘수정’으로 남긴다(2026-12-19 사용자 지시 — 문구는 `flow-changes.ts` 의 `flowChanges`, 고객 이름 · 연락처 · 긴 글의 내용은 싣지 않는다).
+ * - 확정서 · 일정표는 판을 센다(2026-12-19 사용자 지시): 출발 확정으로 넘기면 발행(`moveStage`), 확정 뒤에는 `reissueConfirm` 으로 다시 발행하고 판별 기록(`confirm.history`)을 남긴다.
+ *   다시 발행은 **기록**이다 — 문서의 내용은 저장할 때 바로 바뀌고, 확정 뒤의 수정을 막지 않는다(잠그려면 사용자 확인).
  */
 export class FlowError extends Error {
   constructor(message: string, public status = 409, public extra: Record<string, unknown> = {}) { super(message); }
 }
 const flows = () => recordCollection<InquiryFlow>("inquiry-flows");
 const templates = () => collection<ItineraryTemplate>("itinerary-templates");
-const MAX_LOGS = 300;
+/** 이력 보관: 내용 수정(‘edit’)은 최근 200줄, 그 밖의 기록(단계 · 발행 · 결제 …)은 최근 300줄. 따로 세어, 잦은 수정이 발행 · 결제 기록을 밀어내지 않게 한다 */
+const MAX_LOGS = 300, MAX_EDIT_LOGS = 200, MAX_CONFIRM_HISTORY = 50;
+function trimLogs(logs: FlowLog[]): FlowLog[] {
+  const edits = logs.filter((l) => l.type === "edit").length;
+  let dropEdit = Math.max(0, edits - MAX_EDIT_LOGS), dropOther = Math.max(0, logs.length - edits - MAX_LOGS);
+  if (!dropEdit && !dropOther) return logs;
+  return logs.filter((l) => {
+    if (l.type === "edit") { if (dropEdit > 0) { dropEdit--; return false; } return true; }
+    if (dropOther > 0) { dropOther--; return false; }
+    return true;
+  });
+}
 const who = (a: Actor | null | undefined) => a?.name || "외부 연동";
-const log = (f: InquiryFlow, a: Actor | null | undefined, type: FlowLog["type"], text: string, forced = false) => { f.logs = [...f.logs, { at: nowIso(), by: who(a), type, text, ...(forced ? { forced: true } : {}) }].slice(-MAX_LOGS); };
+const log = (f: InquiryFlow, a: Actor | null | undefined, type: FlowLog["type"], text: string, forced = false) => { f.logs = trimLogs([...f.logs, { at: nowIso(), by: who(a), type, text, ...(forced ? { forced: true } : {}) }]); };
+/** 확정서 · 일정표 발행 기록 한 판을 더한다(처음 발행 · 다시 발행 공용). 그때 문서에 나가던 내용의 지문을 함께 적는다 */
+function issuedConfirm(f: InquiryFlow, a: Actor | null | undefined, o: { forced: boolean; note?: string }): InquiryFlow["confirm"] {
+  const at = nowIso(), by = who(a), version = confirmVersionOf(f) + 1, note = o.note?.trim();
+  const entry: FlowConfirmIssue = { version, at, by, ...(note ? { note } : {}), ...(o.forced ? { forced: true } : {}) };
+  return { issuedAt: at, issuedBy: by, ...(o.forced ? { forced: true } : {}), version, sig: confirmSig(f), history: [...confirmHistoryOf(f), entry].slice(-MAX_CONFIRM_HISTORY) };
+}
+/** 출발 확정을 되돌릴 때: 발행 상태(발행일 · 발행자 · 지문)는 지우고 판 · 판별 기록은 남긴다(마지막 판에 되돌린 때를 적는다) */
+function revokedConfirm(f: InquiryFlow): InquiryFlow["confirm"] {
+  const version = confirmVersionOf(f), history = confirmHistoryOf(f);
+  if (!version) return {};
+  const at = nowIso();
+  return { version, history: history.map((h, i) => (i === history.length - 1 && !h.revokedAt ? { ...h, revokedAt: at } : h)) };
+}
 
 /** 아직 기록이 없는 문의의 첫 화면 값. 문의에 적힌 이름 · 연락처 · 출발일 · 인원을 옮겨 둔다(저장은 처음 저장할 때) */
 export function blankFlow(q: Inquiry, today: string): InquiryFlow {
@@ -120,6 +148,15 @@ export async function saveFlow(id: string, body: FlowBody, opts: { expect?: stri
   if (arrangeBlock) throw new FlowError(arrangeBlock);
   const moved = ARRANGE_KEYS.filter((k) => cur.arrange[k] !== next.arrange[k]);
   if (moved.length) log(next, opts.actor, "arrange", `수배 체크 — ${moved.map((k) => `${ARRANGE_ITEM_LABEL[k]}: ${FLOW_ARRANGE_LABEL[cur.arrange[k]]} → ${FLOW_ARRANGE_LABEL[next.arrange[k]]}`).join(" · ")}`);
+  // 내용 수정 이력: 무엇이 바뀌었는지(수배 체크의 상태는 위에서 따로 남긴다). 처음 저장은 빈 기록과 견준다
+  const changes = flowChanges(cur, next);
+  if (changes.length) {
+    const issued = confirmIssued(q, cur);
+    // 지문 없이 발행된 예전 확정서: 이 저장 직전의 내용을 기준으로 적어 둔다(그 뒤로 ‘발행 뒤 바뀜’을 가릴 수 있게)
+    if (issued && !next.confirm.sig) next.confirm = { ...next.confirm, sig: confirmSig(cur) };
+    const touched = issued && confirmSig(cur) !== confirmSig(next);
+    log(next, opts.actor, "edit", `${stored ? "" : "처음 저장 — "}${changeText(changes)}${touched ? ` · 확정서 · 일정표 발행(${confirmVersionOf(cur)}판) 뒤 수정` : ""}`);
+  }
   let saved = await flows().upsert(next);
   // 일행에서 빠진 사람의 여권 정보는 닿을 화면이 없어지므로 함께 지운다(실패해도 저장은 성공 — 보관 현황 화면에서 다시 지울 수 있다)
   const keep = new Set(next.travelers.map((t) => t.id));
@@ -190,16 +227,19 @@ export async function setPayment(id: string, payId: string, patch: PaymentPatch,
   const f = await getFlow(id);
   const p = f?.payments.find((x) => x.id === payId);
   if (!f || !p) throw new FlowError("결제 요청을 찾지 못했습니다", 404);
+  const edits: string[] = [];
   if (patch.status && patch.status !== p.status) {
     if (p.status === "cancelled") { const over = overRequestMessage(f, p.amount); if (over) throw new FlowError(over); }
     const from = p.status;
     p.status = patch.status;
     if (patch.status === "paid") { p.paidDate = isIsoDay(patch.paidDate) ? patch.paidDate : today; p.paidBy = who(actor); } else { delete p.paidDate; delete p.paidBy; }
     log(f, actor, "payment", `${PAY_KIND_LABEL[p.kind]} ${won(p.amount)} — ${PAY_STATUS_LABEL[from]} → ${PAY_STATUS_LABEL[p.status]}${p.paidDate ? ` (입금일 ${p.paidDate})` : ""}`);
-  } else if (patch.paidDate && p.status === "paid" && isIsoDay(patch.paidDate)) p.paidDate = patch.paidDate;
-  if (patch.dueDate !== undefined) p.dueDate = patch.dueDate;
-  if (patch.link !== undefined) p.link = patch.link;
-  if (patch.memo !== undefined) p.memo = patch.memo;
+  } else if (patch.paidDate && p.status === "paid" && isIsoDay(patch.paidDate) && patch.paidDate !== p.paidDate) { edits.push(`입금일 ${p.paidDate || "없음"} → ${patch.paidDate}`); p.paidDate = patch.paidDate; }
+  if (patch.dueDate !== undefined && patch.dueDate !== p.dueDate) { edits.push(`기한 ${p.dueDate || "없음"} → ${patch.dueDate || "없음"}`); p.dueDate = patch.dueDate; }
+  if (patch.link !== undefined && patch.link !== p.link) { edits.push("결제 링크 수정"); p.link = patch.link; }
+  if (patch.memo !== undefined && patch.memo !== p.memo) { edits.push("메모 수정"); p.memo = patch.memo; }
+  // 결제 요청의 기한 · 링크 · 메모 · 입금일을 고친 것도 이력에 남긴다(링크 주소 · 메모의 내용은 적지 않는다)
+  if (edits.length) log(f, actor, "edit", `결제 요청 수정(${PAY_KIND_LABEL[p.kind]} ${won(p.amount)}) — ${edits.join(" · ")}`);
   f.updatedAt = nowIso();
   // 입금 확인 · 되돌리기는 예약 · 정산의 입금 내역으로 이어진다
   return withBooking(q, await flows().upsert(f), actor, today);
@@ -208,7 +248,7 @@ export async function setPayment(id: string, payId: string, patch: PaymentPatch,
 export interface StageMove { to: InquiryStatus; consult?: InquiryConsult | "" | null; force?: boolean; note?: string }
 /**
  * 단계를 넘긴다. 조건(`stageGate`)이 남아 있으면 409 + reasons 로 거절하고, `force` 면 넘긴 뒤 이력에 ‘강제로 넘김’과 남은 조건을 적는다(구두로 확인한 건).
- * 출발 확정으로 넘기면 확정서 · 일정표 발행 기록을 남기고, 출발 확정에서 다른 단계로 되돌리면 그 기록을 지운다.
+ * 출발 확정으로 넘기면 확정서 · 일정표 발행 기록(판)을 남기고, 출발 확정에서 다른 단계로 되돌리면 발행 상태를 지운다(판 · 판별 기록은 남아 다음 발행이 다음 판이 된다).
  */
 export async function moveStage(id: string, move: StageMove, actor: Actor | null, today: string): Promise<{ inquiry: Inquiry; flow: InquiryFlow | null }> {
   const q = await need(id);
@@ -220,11 +260,12 @@ export async function moveStage(id: string, move: StageMove, actor: Actor | null
   if (reasons.length && !move.force) throw new FlowError(`‘${STATUS_LABEL[move.to]}’ 단계로 넘기기 전에 남은 일이 있습니다.`, 409, { reasons, canForce: true });
   const f = stored ?? blankFlow(q, today);
   if (!same) {
-    if (move.to === "confirmed") f.confirm = { issuedAt: nowIso(), issuedBy: who(actor), ...(reasons.length ? { forced: true } : {}) };
-    else if (q.status === "confirmed") f.confirm = {};
+    if (move.to === "confirmed") f.confirm = issuedConfirm(f, actor, { forced: reasons.length > 0, note: move.note });
+    else if (q.status === "confirmed") f.confirm = revokedConfirm(f);
   }
+  const issuedText = (f.confirm.version ?? 1) > 1 ? ` · 확정서 · 일정표 다시 발행(${f.confirm.version}판)` : " · 확정서 · 일정표 발행";
   const label = (s: InquiryStatus, c?: InquiryConsult) => `${STATUS_LABEL[s]}${s === "in_progress" && c ? ` · ${CONSULT_LABEL[c]}` : ""}`;
-  log(f, actor, move.to === "confirmed" && !same ? "confirm" : "stage", `${label(q.status, q.consult)} → ${label(move.to, consult)}${move.to === "confirmed" && !same ? " · 확정서 · 일정표 발행" : ""}${reasons.length ? ` · 강제로 넘김(${reasons.join(" / ")})` : ""}${move.note?.trim() ? ` · ${move.note.trim()}` : ""}`, reasons.length > 0);
+  log(f, actor, move.to === "confirmed" && !same ? "confirm" : "stage", `${label(q.status, q.consult)} → ${label(move.to, consult)}${move.to === "confirmed" && !same ? issuedText : ""}${reasons.length ? ` · 강제로 넘김(${reasons.join(" / ")})` : ""}${move.note?.trim() ? ` · ${move.note.trim()}` : ""}`, reasons.length > 0);
   f.updatedAt = nowIso();
   const flow = await flows().upsert(f);
   const patch: Partial<Inquiry> = { status: move.to, consult: (consult ?? "") as InquiryConsult };
@@ -235,6 +276,22 @@ export async function moveStage(id: string, move: StageMove, actor: Actor | null
   if (!inquiry) throw new FlowError("문의를 찾지 못했습니다", 404);
   // 출발 확정 ↔ 그 밖의 단계는 예약 상태(예약확정 ↔ 결제완료)로 이어진다
   return { inquiry, flow: same ? flow : await withBooking(inquiry, flow, actor, today) };
+}
+
+/**
+ * 확정서 · 일정표 다시 발행: 출발 확정된 뒤 내용을 고쳐 고객에게 다시 보낼 때의 **기록**이다(판이 오르고 판별 기록 · 이력에 남는다).
+ * 문서의 내용은 저장할 때 이미 바뀌어 있다 — 이 동작이 문서를 만들거나 보내지는 않는다. 출발 확정 전에는 ‘확정서로 변환하기’(`moveStage`)로만 발행한다.
+ * 단계 조건(`stageGate`)이 남은 채 발행하면 그 조건을 이력에 함께 적는다(이미 강제로 넘긴 건이라 다시 묻지 않는다).
+ */
+export async function reissueConfirm(id: string, note: string, actor: Actor | null, today: string): Promise<InquiryFlow> {
+  const q = await need(id);
+  const f = await getFlow(id);
+  if (!f || !confirmIssued(q, f)) throw new FlowError("확정서 · 일정표는 ‘확정서로 변환하기’로 출발 확정한 뒤에 다시 발행할 수 있습니다.");
+  const reasons = stageGate("confirmed", f), why = note.trim();
+  f.confirm = issuedConfirm(f, actor, { forced: reasons.length > 0, note: why });
+  log(f, actor, "confirm", `확정서 · 일정표 다시 발행(${f.confirm.version}판)${why ? ` · ${why}` : ""}${reasons.length ? ` · 남은 조건(${reasons.join(" / ")})` : ""}`, reasons.length > 0);
+  f.updatedAt = nowIso();
+  return withBooking(q, await flows().upsert(f), actor, today);
 }
 
 export type LocalCashInput = Pick<FlowLocalCash, "date" | "item" | "currency" | "amount" | "memo">;

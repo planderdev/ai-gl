@@ -57,6 +57,7 @@ export default async function InquiryDocPage({ params, searchParams }: PageProps
           </>}
         />
         {needsConfirm(kind) && !d.issued && <p className={warn}><i className="ri-error-warning-line" /> 아직 출발 확정 전이라 ‘미리 보기 · 미확정’ 표시가 함께 인쇄됩니다. 진행 화면에서 ‘확정서로 변환하기’를 누르면 정식 문서가 됩니다.</p>}
+        {needsConfirm(kind) && d.confirmStale && <p className={warn}><i className="ri-error-warning-line" /> 확정서 · 일정표를 발행({d.confirmVersion}판)한 뒤 문서에 나가는 내용이 바뀌었습니다. 아래 문서는 고친 내용입니다 — 고객에게 다시 보낼 때는 진행 화면의 확정서 탭에서 ‘다시 발행’을 눌러 기록을 남기세요.</p>}
         {kind === "quote" && !d.flow.quote.issuedAt && <p className={warn}><i className="ri-error-warning-line" /> 아직 발행하지 않은 견적서입니다. 진행 화면에서 ‘확인용 견적서 발행’(고객이 보고 고르는 견적) 또는 ‘결제용 견적서 발행’(최종 금액)을 누르면 발행 기록이 남습니다.</p>}
         {kind === "quote" && quoteKind === "check" && <p className={note}><i className="ri-information-line" /> 확인용 견적서입니다. 고객이 확인한 뒤 진행 화면에서 ‘결제용 견적서(최종)’를 발행해야 결제를 요청할 수 있습니다.{d.alts.length > 1 ? ` 선택안 ${d.alts.length}개의 총합계가 따로 나옵니다.` : ""}</p>}
         {kind === "quote" && !d.cancelLines.length && <p className={note}><i className="ri-information-line" /> 취소 · 환불 안내는 설정 › 취소/환불 설정에 취소 수수료 표를 넣으면 견적서에 함께 나옵니다. <Link href="/mng/cms/settings/cancellation" className="font-bold underline">취소/환불 설정 열기</Link></p>}
@@ -75,7 +76,7 @@ export default async function InquiryDocPage({ params, searchParams }: PageProps
           {isInternalDoc(k) && <p className="doc-internal"><i className="ri-lock-2-line" /> 내부용 · 현지 수배(컨펌 요청) 문서 — 고객에게 보내지 않습니다</p>}
           <header className="doc-head">
             <div><p className="doc-brand">{d.issuer.brand}</p><p className="doc-company">{d.issuer.company}</p></div>
-            <div className="doc-head__title"><h1>{TITLE[k]}</h1><p>{needsConfirm(k) && !d.issued ? <b className="doc-draft">미리 보기 · 미확정</b> : null}{k === "booking" && !d.paidOk ? <b className="doc-draft">결제 확인 전</b> : null}{k === "quote" && quoteKind ? <b className="doc-kind">{QUOTE_KIND_LABEL[quoteKind]}{quoteKind === "pay" ? " · 최종" : ""}</b> : null} 발행일 {dayText(d.today)}{k === "quote" && d.flow.quote.version > 1 ? ` · ${d.flow.quote.version}판` : ""}</p></div>
+            <div className="doc-head__title"><h1>{TITLE[k]}</h1><p>{needsConfirm(k) && !d.issued ? <b className="doc-draft">미리 보기 · 미확정</b> : null}{k === "booking" && !d.paidOk ? <b className="doc-draft">결제 확인 전</b> : null}{k === "quote" && quoteKind ? <b className="doc-kind">{QUOTE_KIND_LABEL[quoteKind]}{quoteKind === "pay" ? " · 최종" : ""}</b> : null} 발행일 {dayText(d.today)}{k === "quote" && d.flow.quote.version > 1 ? ` · ${d.flow.quote.version}판` : ""}{needsConfirm(k) && d.issued && d.confirmVersion > 1 ? ` · ${d.confirmVersion}판` : ""}</p></div>
           </header>
           {k === "quote" && <QuoteDoc d={d} final={quoteKind === "pay"} />}
           {k === "booking" && <BookingDoc d={d} />}
