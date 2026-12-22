@@ -9,10 +9,13 @@ import type { InquiryView } from "@/lib/inquiries/parse";
  * 할 일 문구에는 **고객 이름 · 연락처 · 문의 내용을 싣지 않는다** — 날짜 · 금액 · 항목 이름만 적는다(브리핑 · AI 채팅으로 그대로 나간다).
  * 날짜 기준(며칠 지나면 긴급인가)은 `AGENT_DAYS` 한 곳에 둔다 — 회사 기준을 받으면 여기만 고친다.
  */
-export type Urgency = "urgent" | "today" | "wait";
-export const URGENCIES: Urgency[] = ["urgent", "today", "wait"];
-export const URGENCY_LABEL: Record<Urgency, string> = { urgent: "긴급", today: "오늘 할 일", wait: "대기 · 예정" };
-export const URGENCY_CHIP: Record<Urgency, string> = { urgent: "admin-chip admin-chip--danger", today: "admin-chip admin-chip--strong", wait: "admin-chip admin-chip--gray" };
+/** 긴급 · 오늘 · 대기는 챙길 일이고, `stale`(정리할 문의)은 출발일이 지났거나 오래 멈춘 문의다 — 오늘 할 일에 섞이지 않게 따로 묶는다 */
+export type Urgency = "urgent" | "today" | "wait" | "stale";
+export const URGENCIES: Urgency[] = ["urgent", "today", "wait", "stale"];
+/** 브리핑이 펼쳐 보이는 묶음(나머지는 접어 둔다) */
+export const ACTIVE_URGENCIES: Urgency[] = ["urgent", "today"];
+export const URGENCY_LABEL: Record<Urgency, string> = { urgent: "긴급", today: "오늘 할 일", wait: "대기 · 예정", stale: "정리할 문의" };
+export const URGENCY_CHIP: Record<Urgency, string> = { urgent: "admin-chip admin-chip--danger", today: "admin-chip admin-chip--strong", wait: "admin-chip admin-chip--gray", stale: "admin-chip admin-chip--warning" };
 export type AgentArea = "consult" | "quote" | "pay" | "arrange" | "confirm" | "depart" | "settle";
 export const AREA_LABEL: Record<AgentArea, string> = { consult: "상담", quote: "견적", pay: "결제", arrange: "수배", confirm: "확정서", depart: "출발", settle: "정산" };
 export const AREA_ICON: Record<AgentArea, string> = { consult: "ri-customer-service-2-line", quote: "ri-file-text-line", pay: "ri-bank-card-line", arrange: "ri-send-plane-line", confirm: "ri-file-list-3-line", depart: "ri-flight-takeoff-line", settle: "ri-calculator-line" };
@@ -24,6 +27,8 @@ export const isFlowTab = (v: unknown): v is FlowTab => FLOW_TABS.includes(v as F
 /** 날짜 기준(일). 구현하면서 정한 값이다 — 회사 기준이 정해지면 여기만 고친다 */
 export const AGENT_DAYS = {
   newStale: 2,        // 신규 문의가 이만큼 지나도록 상담 전이면 긴급
+  quoteStartBy: 14,   // 접수한 지 이만큼 지나도록 견적을 시작하지 않은 문의는 오늘 할 일에서 대기로 내린다
+  staleAfter: 30,     // 이만큼 변동이 없는(진행 기록이 없으면 접수한 지 이만큼 지난) 문의는 ‘정리할 문의’로 묶는다
   quoteWait: 3,       // 견적서를 보낸 지 이만큼 지나면 회신 확인
   holdRecheck: 7,     // 보류한 문의를 다시 연락할 때
   payDueSoon: 2,      // 결제 기한이 이만큼 남으면 오늘 할 일
@@ -136,15 +141,28 @@ export function guideOf(v: InquiryView, f: InquiryFlow | null, today: string): G
   };
 
   const open = v.status === "new" || v.status === "in_progress" || v.status === "quoted";
+  // 마지막 변동: 진행 기록이 있으면 그 기록을 저장한 날, 없으면 문의를 고친 날(만든 날과 같으면 — 엑셀에서 옮긴 그대로면 — 접수일)
+  const made = kstDay(v.createdAt), edited = kstDay(v.updatedAt);
+  const touchDay = f ? kstDay(f.updatedAt) : edited && made && edited > made ? edited : v.receivedDate || made;
+  const idle = touchDay ? daysBetween(touchDay, today) : null;
+  const sinceReceived = v.receivedDate ? daysBetween(v.receivedDate, today) : null;
   if (open && depart && depart < today) {
-    add("depart-passed", "today", "consult", "출발일이 지난 문의입니다 — 종료하거나 출발일을 고치기", `출발일 ${dayShort(depart)}`, "quote");
+    add("depart-passed", "stale", "consult", "출발일이 지난 문의 — 종료하거나 출발일을 고치기", `출발일 ${dayShort(depart)}`, "quote");
+  } else if (open && !paid && idle != null && idle > AGENT_DAYS.staleAfter) {
+    add("idle", "stale", "consult", "오래 멈춘 문의 — 다시 연락하거나 종료로 정리하기", f ? `마지막 저장 ${idle}일 전` : `접수 ${idle}일째 · 견적 · 결제 기록 없음`, "quote");
   } else if (v.status === "new") {
-    const age = v.receivedDate ? daysBetween(v.receivedDate, today) : null;
+    const age = sinceReceived;
     add("first-contact", age != null && age >= AGENT_DAYS.newStale ? "urgent" : "today", "consult", "첫 상담하기", age == null ? "접수일 없음" : age === 0 ? "오늘 접수" : `접수 ${age}일째`, "quote");
   } else if (v.status === "in_progress") {
-    const idle = daysBetween(kstDay(v.updatedAt), today) ?? 0;
-    if (v.consult === "hold") add("hold", idle >= AGENT_DAYS.holdRecheck ? "today" : "wait", "consult", idle >= AGENT_DAYS.holdRecheck ? "보류한 문의 다시 연락하기" : "보류 중", `마지막 수정 ${idle}일 전`, "quote");
-    else if (!kind) add("quote-make", "today", "quote", "견적서(확인용) 만들어 보내기", checks.filter((c) => c.doc === "quote" && !c.ok).length ? `견적서에 빠진 곳 ${checks.filter((c) => c.doc === "quote" && !c.ok).length}개` : f ? "내용은 채워졌습니다 — 발행하면 됩니다" : "원가표를 불러와 시작하세요", "quote");
+    const held = daysBetween(kstDay(v.updatedAt), today) ?? 0;
+    // 견적을 시작했거나(‘견적 중’ · 견적 내용을 적기 시작함) 접수한 지 얼마 안 된 문의만 오늘 할 일로 올린다. 그 밖(예전 문의를 옮겨 온 경우 등)은 대기로 둔다.
+    // 진행 기록이 있다는 것만으로는 시작으로 치지 않는다(목록에서 단계만 바꿔도 기록이 생긴다)
+    const started = v.consult === "quoting" || (!!f && (f.priceLines.length > 0 || !!f.title.trim()));
+    const fresh = sinceReceived != null && sinceReceived <= AGENT_DAYS.quoteStartBy;
+    const gaps = checks.filter((c) => c.doc === "quote" && !c.ok).length;
+    if (v.consult === "hold") add("hold", held >= AGENT_DAYS.holdRecheck ? "today" : "wait", "consult", held >= AGENT_DAYS.holdRecheck ? "보류한 문의 다시 연락하기" : "보류 중", `마지막 수정 ${held}일 전`, "quote");
+    else if (!kind && (started || fresh)) add("quote-make", "today", "quote", "견적서(확인용) 만들어 보내기", gaps ? `견적서에 빠진 곳 ${gaps}개` : f ? "내용은 채워졌습니다 — 발행하면 됩니다" : "원가표를 불러와 시작하세요", "quote");
+    else if (!kind) add("quote-pending", "wait", "quote", "견적 시작 전 — 견적서를 만들거나 보류 · 종료로 정리하기", sinceReceived != null ? `접수 ${sinceReceived}일째 · 견적 기록 없음` : "견적 기록 없음", "quote");
     else add("quote-sent", "today", "quote", "견적서를 보냈으면 ‘견적서 송부’ 단계로 넘기기", `견적서(${kind === "pay" ? "결제용" : "확인용"}) 발행됨`, "quote");
   } else if (v.status === "quoted") {
     if (!f || !kind) add("quote-missing", "today", "quote", "견적서 발행 기록이 없습니다 — 견적서 발행하기", "단계만 ‘견적서 송부’입니다", "quote");
@@ -193,6 +211,6 @@ export function guideOf(v: InquiryView, f: InquiryFlow | null, today: string): G
   // 아직 안 된 첫 단계가 ‘지금’이다. 수배 · 잔금은 뒤 단계(확정 · 출발)가 먼저 끝나도 남을 수 있다 — 그때도 ‘지금’으로 보인다
   const firstOpen = v.status === "closed" ? -1 : order.findIndex(([k]) => !done[k]);
   const steps: GuideStep[] = order.map(([k, label, tab], i) => ({ key: k, label, tab, state: done[k] ? "done" : i === firstOpen ? "now" : "todo" }));
-  const rank: Record<Urgency, number> = { urgent: 0, today: 1, wait: 2 };
+  const rank: Record<Urgency, number> = { urgent: 0, today: 1, wait: 2, stale: 3 };
   return { steps, tasks: tasks.sort((a, b) => rank[a.urgency] - rank[b.urgency]), checks, depart, dday };
 }

@@ -91,11 +91,11 @@ async function propose(ctx: ChatCtx, kind: ActionKind, raw: Record<string, unkno
 
 export const TOOLS: ToolDef[] = [
   {
-    name: "get_briefing", label: "오늘의 할 일을 읽는 중", description: "오늘 챙길 일 목록. 문의마다 지금 할 일을 긴급 · 오늘 · 대기로 나눠 돌려주고, 정산 · 회계의 할 일 건수도 함께 준다. 무엇부터 할지 물으면 이 도구로 시작한다.",
-    props: { urgency: pick(["all", ...URGENCIES], "all = 전부, urgent = 긴급, today = 오늘 할 일, wait = 대기 · 예정"), area: pick(["all", ...Object.keys(AREA_LABEL)], "업무 영역: consult 상담, quote 견적, pay 결제, arrange 수배, confirm 확정서, depart 출발, settle 정산") },
+    name: "get_briefing", label: "오늘의 할 일을 읽는 중", description: "오늘 챙길 일 목록. 문의마다 지금 할 일을 긴급 · 오늘 · 대기로 나눠 돌려주고, 정산 · 회계의 할 일 건수도 함께 준다. 무엇부터 할지 물으면 이 도구로 시작한다. 출발일이 지났거나 오래 멈춘 ‘정리할 문의’는 건수(counts.stale)만 주고, urgency 를 stale 로 불렀을 때만 줄을 준다.",
+    props: { urgency: pick(["all", ...URGENCIES], "all = 긴급 · 오늘 · 대기, urgent = 긴급, today = 오늘 할 일, wait = 대기 · 예정, stale = 정리할 문의"), area: pick(["all", ...Object.keys(AREA_LABEL)], "업무 영역: consult 상담, quote 견적, pay 결제, arrange 수배, confirm 확정서, depart 출발, settle 정산") },
     run: async (i, ctx) => {
       const b = await buildBriefing(ctx.today), cases = await allCases(ctx), byId = new Map(cases.map((c) => [c.view.id, c]));
-      const items = b.items.filter((x) => (i.urgency === "all" || x.urgency === i.urgency) && (i.area === "all" || x.area === i.area));
+      const items = b.items.filter((x) => (i.urgency === "all" ? x.urgency !== "stale" : x.urgency === i.urgency) && (i.area === "all" || x.area === i.area));
       return {
         today: b.today, counts: b.counts, shown: Math.min(items.length, 40), matched: items.length,
         items: items.slice(0, 40).map((x) => { const c = byId.get(x.inquiryId); return { ref: c ? note(ctx, c) : refOf(x.inquiryId), about: x.summary, stage: x.stage, urgency: URGENCY_LABEL[x.urgency as Urgency], area: AREA_LABEL[x.area as AgentArea], todo: x.title, why: x.why }; }),

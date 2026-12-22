@@ -22,7 +22,7 @@ export default async function AgentPage() {
         crumb="업무 에이전트"
         title="업무 에이전트"
         desc={<>문의 → 견적 → 결제 → 수배 → 확정서 → 출발 → 정산까지, 지금 챙길 일을 급한 것부터 알려 줍니다. 줄을 누르면 문의 진행의 그 화면이 열립니다. 바꾸는 일은 에이전트가 <b>제안</b>하고 담당자가 <b>승인</b>해야 실행됩니다. <Link href="/mng/guide#agent" className="font-bold text-[var(--admin-primary)]">쓰는 법</Link></>}
-        stats={[{ label: "긴급", value: briefing.counts.urgent }, { label: "오늘 할 일", value: briefing.counts.today }, { label: "대기 · 예정", value: briefing.counts.wait }]}
+        stats={[{ label: "긴급", value: briefing.counts.urgent }, { label: "오늘 할 일", value: briefing.counts.today }, { label: "대기 · 예정", value: briefing.counts.wait }, { label: "정리할 문의", value: briefing.counts.stale }]}
       />
       <div className="grid gap-4 xl:grid-cols-5">
         <section className="admin-card xl:col-span-3">

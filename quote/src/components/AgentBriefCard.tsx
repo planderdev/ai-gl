@@ -10,7 +10,7 @@ export default function AgentBriefCard() {
   const [state, setState] = useState<"loading" | "ok" | "fail">("loading");
   useEffect(() => {
     let live = true;
-    fetch("/api/agent/briefing", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j: Briefing) => { if (live) { setB(j); setState("ok"); } }).catch(() => { if (live) setState("fail"); });
+    fetch("/api/agent/briefing?scope=active", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j: Briefing) => { if (live) { setB(j); setState("ok"); } }).catch(() => { if (live) setState("fail"); });
     return () => { live = false; };
   }, []);
   return (
