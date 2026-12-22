@@ -22,7 +22,7 @@ export default function StickyCta({ dday, fee }: { dday: string; fee: string }) 
   return (
     <div className={`vip-sticky${show ? " is-visible" : ""}`} inert={!show}>
       <p className="vip-sticky__text"><strong>SGL VIP · <DdayText initial={dday} /></strong><span>12월 26일 오픈 · 연회비 {fee}</span></p>
-      <a className="vip-btn vip-btn--small" href="#apply">사전신청 <Icon name="arrow" /></a>
+      <a className="vip-btn vip-btn--small" href="#apply">사전신청 <Icon name="chevron" /></a>
     </div>
   );
 }

@@ -11,6 +11,7 @@ export function SglLogo({ className }: { className?: string }) {
 
 const ICONS = {
   arrow: "M5 12h13M13 6l6 6-6 6",
+  chevron: "M9 5l7 7-7 7",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z",
   check: "M5 12.5l4.5 4.5L19 7.5",
   share: "M12 15V4M8 8l4-4 4 4M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6",
