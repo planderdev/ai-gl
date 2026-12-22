@@ -143,6 +143,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "고객 목록 · 등록", desc: "고객의 연락처·등급·수신 동의·선호 목적지·운영 메모를 관리합니다.", href: "/mng/cms/customers" },
       { name: "예약 확정 시 고객 자동 등록", desc: "예약을 예약확정으로 저장하면 예약자가 고객 목록에 자동으로 들어가고 예약 수·최근 예약이 맞춰집니다(연락처 기준, 손으로 고친 이름·등급·메모는 그대로).", href: "/mng/cms/customers", tags: ["auto"] },
       { name: "예약에서 고객 불러오기", desc: "버튼 한 번으로 모든 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약을 맞춥니다.", href: "/mng/customers/analysis", tags: ["auto"] },
+      { name: "플러그 문의 고객 가져오기", desc: "플러그로 들어온 문의 고객을 연락처 기준 한 사람 한 줄로 고객 목록에 넣습니다(상태 리드 · 수신 동의 미동의). 미리 보기로 건수를 본 뒤 가져오고, 다시 눌러 새 문의를 이어 받습니다. 플러그 API 열쇠가 있어야 열립니다.", href: "/mng/customers/analysis", tags: ["auto"] },
       { name: "고객 분석", desc: "여행 횟수별·지역 상품별·연령대별 고객 수와 판매금액, 고객별 여행 기록을 봅니다.", href: "/mng/customers/analysis" },
     ],
   },

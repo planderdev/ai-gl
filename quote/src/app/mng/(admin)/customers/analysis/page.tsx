@@ -1,6 +1,8 @@
 import Link from "next/link";
 import CustomerSyncButton from "@/components/CustomerSyncButton";
 import PageHead from "@/components/PageHead";
+import PluuugImportPanel from "@/components/PluuugImportPanel";
+import { pluuugState } from "@/lib/customers/pluuug";
 import { AGE_BANDS, COUNT_BUCKETS, GENDER_LABEL, ageBand, countBucket, customerStats, type CustomerStat } from "@/lib/customers/analysis";
 import { TRIP_STATUS_CHIP, TRIP_STATUS_LABEL } from "@/lib/trips/service";
 import { todayKst } from "@/lib/crawler/airseoul";
@@ -63,7 +65,7 @@ export default async function CustomerAnalysisPage({ searchParams }: PageProps<"
   const pick = str(sp.pick), q = str(sp.q).toLowerCase();
   const from = isDay(sp.from) ? sp.from : "", to = isDay(sp.to) ? sp.to : "";
   const today = todayKst();
-  const { stats, customers } = await customerStats(today);
+  const [{ stats, customers }, pluuug] = await Promise.all([customerStats(today), pluuugState().catch(() => null)]);
   const active = stats.filter((c) => c.trips > 0);
   const total = agg("합계", active);
   const link = (k: string) => hrefOf("/mng/customers/analysis", { tab, pick: pick === k ? "" : k });
@@ -95,6 +97,7 @@ export default async function CustomerAnalysisPage({ searchParams }: PageProps<"
         ]}
         actions={<div className="flex flex-wrap justify-end gap-2">{TABS.map(([id, label, icon]) => <Link key={id} href={hrefOf("/mng/customers/analysis", { tab: id === "count" ? "" : id })} aria-current={id === tab ? "page" : undefined} className={`admin-btn admin-btn--xs ${id === tab ? "admin-btn--primary" : "admin-btn--light"}`}><i className={icon} /> {label}</Link>)}</div>}
       />
+      {tab === "count" && pluuug && <PluuugImportPanel state={pluuug} />}
       {tab === "count" && <section className="admin-card"><div className="admin-card__head"><div><h2>여행 횟수별</h2><p className="admin-card__desc">횟수를 누르면 아래에 그 고객들이 나옵니다.</p></div><CustomerSyncButton /></div><div className="admin-card__body admin-card__body--flush"><AggTable first="여행 횟수" rows={byCount} total={total} hrefFor={link} current={pick} /></div></section>}
       {tab === "age" && (
         <section className="admin-card"><div className="admin-card__head"><div><h2>연령대별</h2><p className="admin-card__desc">성별: {genders.map((g) => `${g.label} ${g.n}명`).join(" · ")}</p></div></div><div className="admin-card__body admin-card__body--flush"><AggTable first="연령대" rows={byAge} total={total} hrefFor={link} current={pick} /></div></section>

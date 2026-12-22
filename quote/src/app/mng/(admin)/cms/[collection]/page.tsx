@@ -24,12 +24,18 @@ function Cell({ col, v, options }: { col: ColumnDef; v: unknown; options?: [stri
   }
 }
 
+/** 한 쪽에 보이는 줄 수. 넘으면 아래에 이전 · 다음이 생긴다 */
+const PAGE_SIZE = 100;
+
 export default async function CmsListPage({ params, searchParams }: PageProps<"/mng/cms/[collection]">) {
   const c = collectionById(decodeId((await params).collection));
   if (!c) notFound();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : ""; const status = typeof sp.status === "string" ? sp.status : "";
   const items = await listItems(c, { search: q, status });
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE)), page = Math.min(pages, Math.max(1, Math.floor(Number(sp.page)) || 1));
+  const rows = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageHref = (p: number) => { const u = new URLSearchParams(); if (q) u.set("q", q); if (status) u.set("status", status); if (p > 1) u.set("page", String(p)); const t = u.toString(); return `/mng/cms/${c.id}${t ? `?${t}` : ""}`; };
   const readOnly = !!c.writePerm && !can((await currentActor())?.role, c.writePerm); // 기준정보는 관리자만 고친다(조회는 누구나)
   const canCreate = !readOnly || !!c.createOpen; // 거래처 등록은 담당자도 한다
   const all = status || q ? await listItems(c) : items;
@@ -47,13 +53,13 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
             <button className="admin-btn admin-btn--light admin-btn--xs">조회</button>
             {(q || status) && <Link href={`/mng/cms/${c.id}`} className="text-xs text-[var(--admin-text-muted)] underline">초기화</Link>}
           </form>
-          <span className="text-xs text-[var(--admin-text-muted)]">{items.length}건</span>
+          <span className="text-xs text-[var(--admin-text-muted)] tabular-nums">{pages > 1 ? `${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + rows.length} / ` : ""}{items.length.toLocaleString("ko-KR")}건</span>
         </div>
         <div className="admin-card__body admin-card__body--flush overflow-x-auto">
           <table className="admin-table">
             <thead><tr>{c.columns.map((col) => <th key={col.key} className={col.type === "number" || col.type === "money" ? "num" : ""} style={col.width ? { width: col.width } : undefined}>{col.label}</th>)}<th className="num">관리</th></tr></thead>
             <tbody>
-              {items.map((it) => (
+              {rows.map((it) => (
                 <tr key={it.id}>
                   {c.columns.map((col, i) => (
                     <td key={col.key} className={col.type === "number" || col.type === "money" ? "num" : ""}>
@@ -67,6 +73,13 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
             </tbody>
           </table>
         </div>
+        {pages > 1 && (
+          <nav aria-label="쪽 넘기기" className="flex items-center justify-center gap-3 border-t border-[var(--admin-border)] px-4 py-3 text-sm">
+            {page > 1 ? <Link href={pageHref(page - 1)} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-arrow-left-s-line" /> 이전</Link> : <span className="admin-btn admin-btn--light admin-btn--xs opacity-40" aria-disabled="true"><i className="ri-arrow-left-s-line" /> 이전</span>}
+            <span className="tabular-nums text-[var(--admin-text-muted)]">{page} / {pages}쪽</span>
+            {page < pages ? <Link href={pageHref(page + 1)} className="admin-btn admin-btn--light admin-btn--xs">다음 <i className="ri-arrow-right-s-line" /></Link> : <span className="admin-btn admin-btn--light admin-btn--xs opacity-40" aria-disabled="true">다음 <i className="ri-arrow-right-s-line" /></span>}
+          </nav>
+        )}
       </section>
     </>
   );

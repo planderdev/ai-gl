@@ -119,13 +119,14 @@ export const COLLECTIONS: CollectionDef[] = [
   },
   {
     id: "customers", label: "고객 목록", singular: "고객", titleField: "name", searchFields: ["name", "phone", "email", "region"], statusField: "status", statusOptions: [["active", "활성"], ["inactive", "휴면"], ["lead", "리드"]],
-    desc: "고객의 연락처·등급·수신 동의·메모를 관리합니다. 예약을 '예약확정'으로 저장하면 그 예약자가 자동으로 들어오고(연락처 기준), 이미 있는 고객은 예약 수·누적 결제·최근 예약만 맞춥니다. 지난 예약을 한꺼번에 넣으려면 고객 분석의 '예약에서 고객 불러오기'를 누르세요.",
-    columns: [{ key: "name", label: "고객" }, { key: "grade", label: "등급" }, { key: "segment", label: "세그먼트" }, { key: "region", label: "지역" }, { key: "booking_count", label: "예약 수", type: "number" }, { key: "total_amount", label: "누적 결제", type: "money" }, { key: "last_booking_date", label: "최근 예약", type: "date" }, { key: "marketing", label: "마케팅", type: "boolean" }, { key: "status", label: "상태", type: "status" }],
+    desc: "고객의 연락처·등급·수신 동의·메모를 관리합니다. 예약을 '예약확정'으로 저장하면 그 예약자가 자동으로 들어오고(연락처 기준), 이미 있는 고객은 예약 수·누적 결제·최근 예약만 맞춥니다. 지난 예약을 한꺼번에 넣으려면 고객 분석의 '예약에서 고객 불러오기'를 누르세요. 플러그로 들어온 문의 고객은 고객 분석의 '플러그 문의 고객 가져오기'로 넣습니다(상태 '리드', 수신 동의는 미동의).",
+    columns: [{ key: "name", label: "고객" }, { key: "grade", label: "등급" }, { key: "segment", label: "세그먼트" }, { key: "region", label: "지역" }, { key: "inquiry_count", label: "문의 수", type: "number" }, { key: "last_inquiry_date", label: "최근 문의", type: "date" }, { key: "booking_count", label: "예약 수", type: "number" }, { key: "total_amount", label: "누적 결제", type: "money" }, { key: "last_booking_date", label: "최근 예약", type: "date" }, { key: "marketing", label: "마케팅", type: "boolean" }, { key: "status", label: "상태", type: "status" }],
     defaults: { status: "active", grade: "normal", segment: "new", marketing: false, booking_count: 0, cancel_count: 0, total_amount: 0, avg_amount: 0, tags: [], preferred_destinations: [], recent_bookings: [] }, sortBy: { key: "last_booking_date", dir: "desc" }, source: "admin/data/customers.json",
     sections: [
       { title: "기본 정보", fields: [t("name", "고객명"), t("name_en", "영문명", { help: "여권과 같은 철자" }), t("phone", "연락처"), t("email", "이메일"), { name: "birth_date", label: "생년월일", type: "date" }, sel("gender", "성별", [["M", "남"], ["F", "여"]]), t("region", "지역"), t("company", "소속(회사·모임)"), { name: "joined_at", label: "가입일", type: "date" }] },
       { title: "CRM 정보", fields: [sel("grade", "등급", [["vip", "VIP"], ["gold", "골드"], ["silver", "실버"], ["normal", "일반"]]), sel("status", "고객 상태", [["active", "활성"], ["inactive", "휴면"], ["lead", "리드"]]), sel("segment", "세그먼트", [["high_value", "고가치"], ["loyal", "충성 고객"], ["new", "신규"], ["risk", "이탈 위험"]]), b("marketing", "마케팅 수신 동의"), b("sms_consent", "문자 수신 동의"), list("tags", "태그"), list("preferred_destinations", "선호 목적지")] },
       { title: "실적", fields: [n("booking_count", "예약 수"), n("cancel_count", "취소 수"), n("total_amount", "누적 결제액"), n("avg_amount", "평균 결제액"), { name: "last_booking_date", label: "최근 예약일", type: "date" }, t("last_product", "최근 예약 상품"), js("recent_bookings", "최근 예약 내역")] },
+      { title: "문의 이력", fields: [n("inquiry_count", "문의 수", { help: "플러그 문의 고객 가져오기가 맞춥니다" }), { name: "first_inquiry_date", label: "첫 문의일", type: "date" }, { name: "last_inquiry_date", label: "최근 문의일", type: "date" }, t("last_inquiry", "최근 문의 내용"), t("lead_source", "유입 경로")] },
       { title: "메모", fields: [ta("memo", "운영 메모")] },
     ],
   },
