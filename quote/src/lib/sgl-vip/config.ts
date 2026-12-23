@@ -19,7 +19,7 @@ export const VIP_REGIONS = ["벳부", "다카마쓰", "마쓰야마", "후지", 
 export const VIP_CONSENT_VERSION = "2026-11-01.3";
 
 /**
- * 인스타그램 릴스로 공개된 혜택(1탄 11/1, 2탄 11/8, 3탄 11/14, 4탄 11/22, 5탄 11/29, 6탄 12/6). CMS(vip-benefits)의 기본 항목이라
+ * 인스타그램 릴스로 공개된 혜택(1탄 11/1, 2탄 11/8, 3탄 11/14, 4탄 11/22, 5탄 11/29, 6탄 12/6, 7탄 12/13). CMS(vip-benefits)의 기본 항목이라
  * 스토어에 없어도 랜딩·관리자에 보이고, 관리자에서 저장하면 스토어 값이 우선한다. reveal_at 은 릴스 게시 시각.
  */
 export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
@@ -118,6 +118,26 @@ export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
     note: "첫 항공 포함 패키지 10만원 할인(세 번째 혜택)과 함께 받으면 1인 최대 15만원까지 할인돼요. 삿포로 시내 골프 상품은 1월 말에 오픈해요.",
     image: "/sgl-vip/sapporo-course.jpg",
     image_alt: "벙커와 그린이 펼쳐진 삿포로 골프장",
+  },
+  {
+    id: "benefit-7",
+    sort_order: 7,
+    status: "publish",
+    reveal_at: "2026-12-13T07:27",
+    title: "벳부 온천 골프 7박 항공 포함 패키지",
+    highlight: "10만원 할인에 2인 추가금 면제",
+    items: [
+      "인천–기타큐슈 왕복 항공 · 전 일정 송영",
+      "벳부골프클럽 내 호텔 5박 · 조식 포함",
+      "126홀 또는 135홀, 카트 페어웨이 진입",
+      "숙박객 전용 노천온천 무제한 이용",
+      "벳부 시내 카메노이 호텔 2박 · 조식 포함",
+    ],
+    before_text: "2인 단독 라운딩 시 10만원 추가",
+    after_text: "둘이서도 119.9만원부터",
+    note: "10만원 할인은 세 번째 혜택이에요. 첫 항공 포함 패키지를 이용할 때 연회비만큼 할인돼요.",
+    image: "/sgl-vip/beppu-course.jpg",
+    image_alt: "울창한 숲으로 둘러싸인 벳부골프클럽의 그린과 벙커",
   },
 ];
 

@@ -264,6 +264,9 @@ html[data-vip-applied] .vip-sticky { display: none; }
   .vip-benefits .vip-head { margin-bottom: 56px; }
   .vip-benefits__list { grid-template-columns: 1fr 1fr; gap: 24px; }
   .vip-card__body { padding: 32px 32px 36px; }
+  /* 혜택 수가 홀수면 마지막 카드가 혼자 남으므로 한 줄을 다 쓴다(사진 왼쪽 · 글 오른쪽) */
+  .vip-card:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; grid-template: auto / 1fr 1fr; align-items: center; }
+  .vip-card:last-of-type:nth-of-type(odd) .vip-card__media { aspect-ratio: auto; height: 100%; }
   .vip-lock { grid-column: 1 / -1; grid-template-columns: 1fr minmax(0, 470px); align-items: center; gap: 40px; padding: 40px 44px; text-align: left; }
   .vip-recap { padding-top: 0; }
   .vip-table { max-width: 860px; margin-inline: auto; }
