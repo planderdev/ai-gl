@@ -18,7 +18,7 @@ export interface Feature {
 }
 export interface FeatureModule { id: string; label: string; icon: string; summary: string; features: Feature[] }
 
-export const FEATURES_AS_OF = "2026-12-22";
+export const FEATURES_AS_OF = "2026-12-25";
 
 /** 문의부터 분석까지 일이 흘러가는 순서(각 단계는 모듈로 이어진다) */
 export const FLOW: { label: string; module: string }[] = [
@@ -145,6 +145,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "예약에서 고객 불러오기", desc: "버튼 한 번으로 모든 예약자를 고객 목록에 넣고 예약 수·누적 결제·최근 예약을 맞춥니다.", href: "/mng/customers/analysis", tags: ["auto"] },
       { name: "플러그 문의 고객 가져오기", desc: "플러그로 들어온 문의 고객을 연락처 기준 한 사람 한 줄로 고객 목록에 넣습니다(상태 리드 · 수신 동의 미동의). 미리 보기로 건수를 본 뒤 가져오고, 다시 눌러 새 문의를 이어 받습니다. 플러그 API 열쇠가 있어야 열립니다.", href: "/mng/customers/analysis", tags: ["auto"] },
       { name: "고객 분석", desc: "여행 횟수별·지역 상품별·연령대별 고객 수와 판매금액, 고객별 여행 기록을 봅니다.", href: "/mng/customers/analysis" },
+      { name: "회원 목록 · VIP 등급", desc: "고객 사이트에 카카오 로그인으로 가입한 회원(이름 · 휴대폰 번호 · 가입일 · 마지막 로그인)을 보고, 연회비를 확인한 회원의 등급을 VIP 로 바꿉니다. 이용 정지 · 운영 메모도 여기서 적습니다. 고객 목록과는 따로 관리됩니다.", href: "/mng/cms/members", tags: ["excel"] },
     ],
   },
   {
@@ -155,6 +156,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "온라인 예약", desc: "예약할 때 서버가 그 날짜의 판매가를 다시 계산합니다. 예약은 예약 목록에 쌓입니다.", href: "/", newTab: true, tags: ["public"] },
       { name: "예약 조회 · 결제", desc: "예약번호와 휴대폰 번호로 예약을 찾고, 무통장입금·현장 결제를 신청합니다. 입금은 관리자가 확인해 결제완료로 바꿉니다.", href: "/sgl/lookup", newTab: true, tags: ["public"] },
       { name: "상담 신청", desc: "상담 폼으로 들어온 문의는 문의관리에 자동으로 들어옵니다.", href: "/sgl/consult", newTab: true, tags: ["public"] },
+      { name: "회원 로그인(카카오)", desc: "고객이 카카오 로그인으로 가입하고(처음 한 번 이름 · 휴대폰 번호 입력), 내 정보에서 회원 등급을 보고 이름 · 휴대폰 번호를 고치거나 탈퇴합니다. 카카오에서는 닉네임만 받습니다. 설정의 ‘회원 로그인 공개’를 켜고 카카오 로그인 열쇠가 있어야 열립니다.", href: "/sgl/login", newTab: true, tags: ["public"] },
       { name: "홈 주제 구역", desc: "고객 사이트 첫 화면에 주제(제목 · 설명 · 그림)와 상품 카드를 묶은 구역을 놓습니다. 상품은 조건(지역 · 테마)으로 저절로 고르거나 직접 고르고, 모양(가로로 넘기기 · 소개 칸 + 카드 · 격자) · 자리 · 순서 · 공개 여부를 정합니다. 놓을 상품이 없는 구역은 고객 화면에서 저절로 빠집니다.", href: "/mng/cms/sgl-sections", tags: ["public"] },
       { name: "포스터 상품", desc: "일정표 · 요금표 없이 포스터 이미지 한 장과 ‘상담 문의’ 버튼만으로 상품을 올립니다. 공개로 둔 포스터가 고객 사이트 첫 화면에 보이고, 상담 폼에는 그 상품 이름이 미리 적힙니다. ‘예약 받기’를 켜고 1인 요금 · 출발일을 적으면 그 포스터에서 예약까지 받습니다.", href: "/mng/cms/sgl-posters", tags: ["public"] },
       { name: "공개 스위치 · 노출 설정", desc: "설정에서 사이트 공개를 켜고, 상품군마다 공개 여부·고객용 이름·사진·소개를 정합니다. 공개 전에는 로그인한 관리자만 미리 봅니다.", href: "/mng/cms/settings/sgl" },

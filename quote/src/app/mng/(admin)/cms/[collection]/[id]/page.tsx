@@ -17,6 +17,7 @@ export default async function CmsEditPage({ params, searchParams }: PageProps<"/
   const c = collectionById(decodeId(p.collection));
   if (!c) notFound();
   const id = decodeId(p.id);
+  if (id === "new" && c.noCreate) notFound(); // 관리자 화면에서 새로 등록하지 않는 자료(회원)
   const item = id === "new" ? null : await getItem(c, id);
   if (id !== "new" && !item) notFound();
   // 기준정보는 관리자만 고친다(조회는 누구나). 거래처처럼 등록이 열려 있으면(createOpen) 새로 만드는 화면은 담당자도 쓴다

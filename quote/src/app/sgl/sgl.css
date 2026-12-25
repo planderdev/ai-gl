@@ -15,6 +15,7 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
   --key: var(--navy); --key-hover: #1a2260; --on-key: #fff;
   --blue: #2f55d4; /* 작은 표시(출발일 점 · 최저가)에만 */
   --tint: #cfdafd; --tint-2: #eef2fe; /* 그림 아이콘의 면 · 티켓과 상담 상자의 바탕 */
+  --kakao: #fee500; --on-kakao: rgba(0, 0, 0, 0.85); --kakao-mark: #000; /* 카카오 로그인 버튼에만(카카오 디자인 가이드가 정한 색) */
   --ok: #17603a; --ok-bg: #e6f5ec; --bad: #b3261a; --bad-bg: #fdeceb; --wait: #8f5208; --wait-bg: #fff2de; --heart: #ff4d5e;
   --r-1: 4px; --r-2: 6px; --r-3: 12px; --r-4: 20px; --r-full: 999px;
   --wrap: 1280px; --gut: clamp(20px, 4vw, 40px);
@@ -296,6 +297,11 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl .sgl-btn--line { background: transparent; color: var(--ink); border-color: var(--line-2); }
 .sgl .sgl-btn--line:hover:not(:disabled) { background: transparent; border-color: var(--ink); }
 
+/* 카카오 로그인 버튼: 색 · 심벌 · 문구는 카카오 디자인 가이드를 따른다(노란 바탕, 검은 말풍선, ‘카카오 로그인’, 모서리 12px) */
+.sgl .sgl-kakao { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; padding: 0 24px; border-radius: var(--r-3); background: var(--kakao); color: var(--on-kakao); font-size: 16px; font-weight: 600; transition: filter 0.2s; }
+.sgl .sgl-kakao:hover { filter: brightness(0.96); }
+.sgl .sgl-kakao svg { color: var(--kakao-mark); }
+
 /* ---------- 안쪽 화면 공통 ---------- */
 .sgl-page { min-height: calc(100vh - var(--nav)); padding: 0 var(--pad) 96px; animation: sgl-fade 0.4s ease; }
 @keyframes sgl-fade { from { opacity: 0; } }
@@ -314,6 +320,21 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-alert--ok { background: var(--ok-bg); color: var(--ok); }
 .sgl-alert--bad { background: var(--bad-bg); color: var(--bad); }
 .sgl-narrow { max-width: 1080px; margin: 0 auto; }
+/* ---------- 회원: 내 정보 ---------- */
+.sgl-member__facts { display: grid; gap: 0; margin: 20px 0 0; border-top: 1px solid var(--line); }
+.sgl-member__facts > div { display: flex; align-items: baseline; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.sgl-member__facts dt { flex: none; width: 96px; color: var(--ink-3); font-size: 14px; }
+.sgl-member__facts dd { margin: 0; font-weight: 600; }
+.sgl-member__grade { display: inline-block; padding: 2px 10px; border: 1px solid var(--line-2); border-radius: var(--r-full); font-size: 14px; }
+.sgl-member__grade.is-vip { border-color: var(--navy); background: var(--navy); color: var(--on-key); }
+.sgl-member__actions { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
+.sgl-member__row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.sgl .sgl-member__quit { padding: 8px 0; color: var(--ink-3); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.sgl .sgl-member__quit:hover { color: var(--ink); }
+.sgl-member__leave { padding: 20px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--bg-2); }
+.sgl-member__leave p { margin: 0 0 10px; color: var(--ink-2); font-size: 15px; }
+.sgl-member__leave p:first-child { color: var(--ink); font-size: 16px; }
+.sgl-member__leave .sgl-member__row { margin-top: 16px; }
 .sgl-two { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 56px; align-items: start; }
 .sgl-two > aside { position: sticky; top: calc(var(--nav) + 24px); }
 .sgl-two > .sgl-panel { margin-top: 0; } /* 나란히 놓인 두 칸은 윗선을 맞춘다 */

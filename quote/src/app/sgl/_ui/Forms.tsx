@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { formatPhone, INQUIRY_DESTINATIONS, INQUIRY_ORIGINS, INQUIRY_RETENTION_DEFAULT, isValidPhone, normalizePhone, PAY_METHOD_LABEL, won, type PayMethod } from "@/lib/sgl/config";
+import { MEMBER_CONSENT_ITEMS, MEMBER_CONSENT_PURPOSE } from "@/lib/members/labels";
 import { Icon } from "./icons";
 
 type Errors = Record<string, string | undefined>;
@@ -368,5 +369,140 @@ export function LookupForm({ initialNo, tel }: { initialNo: string; tel: string 
       {error && <p className="sgl-alert sgl-alert--bad" role="alert">{error}</p>}
       <button type="submit" className="sgl-btn sgl-btn--full" disabled={busy}>{busy ? "조회 중…" : "예약 조회"}</button>
     </form>
+  );
+}
+
+/* ---------- 회원(카카오 로그인) ---------- */
+/** 로그인 상태가 바뀌는 이동은 화면을 통째로 다시 받는다 → 머리줄의 로그인 · 내 정보 링크까지 새 상태로 그려진다 */
+const reloadTo = (url: string) => window.location.assign(url);
+const LOGIN_AGAIN = "/sgl/login?next=/sgl/me";
+/**
+ * 카카오 로그인 뒤 처음 한 번 적는 가입 폼. 카카오 회원번호는 서버가 가입 대기 쿠키에서 읽는다(여기서 보내지 않는다).
+ * 동의 문구(수집 항목 · 이용 목적)를 바꾸면 `MEMBER_CONSENT_VERSION` 을 올린다. retention: 보유 기간 문장(설정에서 읽은 값).
+ */
+export function JoinForm({ tel, retention }: { tel: string; retention: string }) {
+  const [v, setV] = useState({ name: "", phone: "", website: "" });
+  const [privacy, setPrivacy] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => { setV({ ...v, [k]: k === "phone" ? formatPhone(e.target.value) : e.target.value }); setErrors((x) => ({ ...x, [k]: undefined })); };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const next: Errors = {};
+    if (!v.name.trim()) next.name = "이름을 입력해 주세요";
+    if (!isValidPhone(normalizePhone(v.phone))) next.phone = "휴대폰 번호를 정확히 입력해 주세요 (예: 010-1234-5678)";
+    if (!privacy) next.privacyConsent = "개인정보 수집·이용에 동의해 주세요";
+    setErrors(next); setFormError("");
+    if (focusFirst("join", next)) return;
+    setBusy(true);
+    const r = await post<{ url: string }>("/api/public/sgl/auth/join", { ...v, privacyConsent: privacy });
+    if (r.ok) { window.location.assign(r.data.url); return; }
+    setBusy(false);
+    if (r.status === 422 && r.fields) { setErrors(r.fields); focusFirst("join", r.fields); } else setFormError(failText(r, tel));
+  }
+  return (
+    <form className="sgl-form" onSubmit={submit} noValidate>
+      <Field id="join-name" label="이름" error={errors.name}><input id="join-name" className="sgl-input" value={v.name} onChange={set("name")} autoComplete="name" maxLength={30} aria-invalid={!!errors.name} aria-describedby={errors.name ? "join-name-error" : undefined} /></Field>
+      <Field id="join-phone" label="휴대폰 번호" error={errors.phone} help="예약 · 상담 안내 연락에 씁니다"><input id="join-phone" className="sgl-input" type="tel" inputMode="numeric" value={v.phone} onChange={set("phone")} autoComplete="tel-national" placeholder="010-1234-5678" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "join-phone-error" : undefined} /></Field>
+      <Honeypot value={v.website} onChange={(website) => setV({ ...v, website })} />
+      <Consent id="join-privacyConsent" checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용에 동의합니다</>}>
+        <dl>
+          <div><dt>수집 항목</dt><dd>{MEMBER_CONSENT_ITEMS}</dd></div>
+          <div><dt>이용 목적</dt><dd>{MEMBER_CONSENT_PURPOSE}</dd></div>
+          <div><dt>보유 기간</dt><dd>{retention}</dd></div>
+        </dl>
+        <p>동의하지 않을 수 있으며, 동의하지 않으면 회원 가입을 할 수 없습니다.</p>
+      </Consent>
+      {formError && <p className="sgl-alert sgl-alert--bad" role="alert">{formError}</p>}
+      <button type="submit" className="sgl-btn sgl-btn--full" disabled={busy}>{busy ? "가입하는 중…" : "가입하기"}</button>
+    </form>
+  );
+}
+
+/** 내 정보의 이름 · 휴대폰 번호 수정 */
+export function ProfileForm({ name, phone, tel }: { name: string; phone: string; tel: string }) {
+  const [v, setV] = useState({ name, phone });
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => { setV({ ...v, [k]: k === "phone" ? formatPhone(e.target.value) : e.target.value }); setErrors((x) => ({ ...x, [k]: undefined })); setSaved(false); };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const next: Errors = {};
+    if (!v.name.trim()) next.name = "이름을 입력해 주세요";
+    if (!isValidPhone(normalizePhone(v.phone))) next.phone = "휴대폰 번호를 정확히 입력해 주세요 (예: 010-1234-5678)";
+    setErrors(next); setFormError(""); setSaved(false);
+    if (focusFirst("me", next)) return;
+    setBusy(true);
+    const r = await post<{ ok: true }>("/api/public/sgl/auth/profile", v);
+    setBusy(false);
+    if (r.ok) setSaved(true);
+    else if (r.status === 422 && r.fields) { setErrors(r.fields); focusFirst("me", r.fields); }
+    else if (r.status === 401) reloadTo(LOGIN_AGAIN);
+    else setFormError(failText(r, tel));
+  }
+  return (
+    <form className="sgl-form" onSubmit={submit} noValidate>
+      <div className="sgl-form__row">
+        <Field id="me-name" label="이름" error={errors.name}><input id="me-name" className="sgl-input" value={v.name} onChange={set("name")} autoComplete="name" maxLength={30} aria-invalid={!!errors.name} aria-describedby={errors.name ? "me-name-error" : undefined} /></Field>
+        <Field id="me-phone" label="휴대폰 번호" error={errors.phone}><input id="me-phone" className="sgl-input" type="tel" inputMode="numeric" value={v.phone} onChange={set("phone")} autoComplete="tel-national" placeholder="010-1234-5678" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "me-phone-error" : undefined} /></Field>
+      </div>
+      {formError && <p className="sgl-alert sgl-alert--bad" role="alert">{formError}</p>}
+      {saved && <p className="sgl-alert sgl-alert--ok" role="status">저장했어요.</p>}
+      <div><button type="submit" className="sgl-btn" disabled={busy}>{busy ? "저장하는 중…" : "저장"}</button></div>
+    </form>
+  );
+}
+
+/**
+ * 내 정보 아래의 로그아웃 · 회원 탈퇴. 탈퇴는 한 번 더 설명을 보여 준 뒤 카카오에서 본인 확인(다시 로그인)을 거친다 —
+ * 서버가 카카오 토큰을 저장하지 않아, 카카오 계정과의 연결을 끊으려면 그 확인이 필요하다.
+ */
+export function MemberActions({ tel }: { tel: string }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  async function logout() {
+    if (busy) return;
+    setBusy("logout"); setError("");
+    const r = await post<{ ok: true }>("/api/public/sgl/auth/logout", {});
+    if (r.ok) { reloadTo("/"); return; }
+    setBusy(""); setError(failText(r, tel));
+  }
+  async function leave() {
+    if (busy) return;
+    setBusy("leave"); setError("");
+    const r = await post<{ url: string }>("/api/public/sgl/auth/leave", {});
+    if (r.ok) { window.location.assign(r.data.url); return; }
+    if (r.status === 401) { reloadTo(LOGIN_AGAIN); return; }
+    setBusy(""); setError(failText(r, tel));
+  }
+  return (
+    <div className="sgl-member__actions">
+      {error && <p className="sgl-alert sgl-alert--bad" role="alert">{error}</p>}
+      {asking ? (
+        <div className="sgl-member__leave" role="group" aria-label="회원 탈퇴 확인">
+          <p><b>회원 탈퇴</b></p>
+          <p>탈퇴하면 회원 정보(이름 · 휴대폰 번호 · 회원 등급)가 지워지고 카카오 계정과의 연결이 끊어집니다. 본인 확인을 위해 카카오 로그인을 한 번 더 진행합니다.</p>
+          <p>이미 남긴 예약 · 상담 기록은 회원 정보와 따로 보관되어 함께 지워지지 않습니다. 삭제를 원하면 고객센터({tel})로 요청해 주세요.</p>
+          <div className="sgl-member__row">
+            <button type="button" className="sgl-btn" onClick={leave} disabled={!!busy}>{busy === "leave" ? "카카오로 이동하는 중…" : "카카오로 확인하고 탈퇴"}</button>
+            <button type="button" className="sgl-btn sgl-btn--line" onClick={() => setAsking(false)} disabled={!!busy}>취소</button>
+          </div>
+        </div>
+      ) : (
+        <div className="sgl-member__row">
+          <button type="button" className="sgl-btn sgl-btn--line" onClick={logout} disabled={!!busy}>{busy === "logout" ? "로그아웃하는 중…" : "로그아웃"}</button>
+          <button type="button" className="sgl-member__quit" onClick={() => setAsking(true)} disabled={!!busy}>회원 탈퇴</button>
+        </div>
+      )}
+    </div>
   );
 }

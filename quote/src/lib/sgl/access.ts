@@ -4,6 +4,9 @@ import { currentUser } from "@/lib/auth/session";
 import { getSiteSettings } from "@/lib/cms/service";
 import { customerNoticeReady } from "@/lib/notify/alimtalk";
 import { alimtalkSettings } from "@/lib/notify/labels";
+import { kakaoKeyReady } from "@/lib/members/kakao";
+import { memberRetention } from "@/lib/members/labels";
+import { memberSecretReady } from "@/lib/members/tokens";
 import { loadConfig, toConfig } from "./catalog";
 
 /**
@@ -42,4 +45,21 @@ export const inquiryFormAccess = cache(async () => {
   if (switchedOn(settings.inquiry_form_open)) return { config, allowed: true, preview: false, confirmNotice };
   const admin = !!(await currentUser());
   return { config, allowed: admin, preview: admin, confirmNotice };
+});
+
+/**
+ * 회원 로그인(카카오)을 지금 이 요청에 보여 줘도 되는지. 로그인 · 가입 · 내 정보 화면과 `/api/public/sgl/auth/…` 가 모두 이것을 본다.
+ * - ready: 카카오 열쇠(`KAKAO_REST_API_KEY`)와 쿠키 서명용 비밀값이 있는가. 없으면 스위치를 켜도 열리지 않는다(누구에게도).
+ * - 스위치(설정 › 고객 사이트 › 회원 로그인 — `member_login_open`)가 켜져 있으면 고객 사이트를 볼 수 있는 누구에게나, 꺼져 있으면 로그인한 관리자에게만 미리보기로 연다.
+ * - 고객 사이트 자체가 닫혀 있으면(비공개 · 점검) 관리자 미리보기로만 열린다.
+ * retention: 가입 화면의 동의 문구에 보이는 보유 기간 문장(설정의 ‘회원 정보 보유 기간(동의 문구)’ — 비우면 기본 문장).
+ */
+export const memberAccess = cache(async () => {
+  const site = await siteAccess();
+  const settings = await getSiteSettings();
+  const ready = kakaoKeyReady() && memberSecretReady(), open = switchedOn(settings.member_login_open), retention = memberRetention(settings.member_retention_text);
+  if (!ready || !site.allowed) return { config: site.config, ready, allowed: false, preview: false, retention };
+  if (open) return { config: site.config, ready, allowed: true, preview: site.preview, retention };
+  const admin = site.preview || !!(await currentUser());
+  return { config: site.config, ready, allowed: admin, preview: admin, retention };
 });

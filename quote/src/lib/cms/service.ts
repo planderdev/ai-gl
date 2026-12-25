@@ -2,6 +2,7 @@ import { blobReadJson, blobWriteJson } from "@/lib/store/blob-collection";
 import { collection, isBlobEnabled, nowIso, readDoc, recordCollection, writeDoc } from "@/lib/store/collection";
 import { isFileName } from "@/lib/store/files";
 import { picksOf, sectionProblem } from "@/lib/sgl/section-rules";
+import { MEMBER_COLLECTION, MEMBER_LOCKED_FIELDS } from "@/lib/members/labels";
 import { allFields, collectionById, type CollectionDef } from "./schema";
 
 export type CmsItem = { id: string; [k: string]: unknown };
@@ -88,6 +89,7 @@ function checkItem(c: CollectionDef, item: CmsItem) {
 
 export async function createItem(cid: string, input: Record<string, unknown>) {
   const c = collectionById(cid); if (!c) return null;
+  if (c.noCreate) throw new Error(`${c.singular}은(는) 관리자 화면에서 새로 등록하지 않습니다.`);
   const item: CmsItem = { ...(c.defaults ?? {}), ...normalize(c, input), id: String(input.id || (await nextId(c))), created_at: nowLocal(), updated_at: nowLocal() };
   checkItem(c, item);
   if (c.uniqueField) {
@@ -105,11 +107,22 @@ function logCancel(cur: CmsItem, next: CmsItem) {
   if (next.status !== "cancelled" || cur.status === "cancelled") return;
   next.status_logs = [...(Array.isArray(next.status_logs) ? next.status_logs : []), { status: "cancelled", label: "취소", changed_at: nowLocal().slice(0, 16) }];
 }
+/**
+ * 회원: 카카오 로그인 · 가입 때 서버가 적은 칸(회원번호 · 동의 기록 등)은 관리자 저장으로 바뀌지 않는다.
+ * 등급을 VIP 로 바꾸는 저장에 시작일이 비어 있으면 오늘 날짜를 넣고, 일반으로 내리면 시작일을 비운다.
+ */
+function keepMember(cur: CmsItem, next: CmsItem) {
+  for (const k of MEMBER_LOCKED_FIELDS) next[k] = cur[k];
+  if (next.grade !== "vip") { next.grade = "normal"; next.vip_since = ""; }
+  else if (!next.vip_since) next.vip_since = nowLocal().slice(0, 10);
+  if (next.status !== "blocked") next.status = "active";
+}
 export async function updateItem(cid: string, id: string, input: Record<string, unknown>) {
   const c = collectionById(cid); if (!c) return null;
   const cur = await getItem(c, id); if (!cur) return null;
   const next: CmsItem = { ...cur, ...normalize(c, input), id, updated_at: nowLocal() };
   if (c.id === "bookings") logCancel(cur, next);
+  if (c.id === MEMBER_COLLECTION) keepMember(cur, next);
   checkItem(c, next);
   return cmsStore(c).upsert(next);
 }

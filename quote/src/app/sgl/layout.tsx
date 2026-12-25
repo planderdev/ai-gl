@@ -2,9 +2,10 @@ import { siteBase } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { siteAccess } from "@/lib/sgl/access";
+import { currentMember } from "@/lib/members/service";
+import { memberAccess, siteAccess } from "@/lib/sgl/access";
 import { suit } from "../fonts/suit";
-import Chrome from "./_ui/Chrome";
+import Chrome, { MemberNavLink } from "./_ui/Chrome";
 import { LogoMark, TOUCH_ICONS } from "./_ui/Logo";
 import "./sgl.css";
 
@@ -42,9 +43,11 @@ export default async function SglLayout({ children }: { children: React.ReactNod
       </main>
     </div>
   );
+  // 회원 로그인이 열려 있을 때만 머리줄에 로그인 · 내 정보 링크를 보인다. 화면 틀에는 상태 한 글자만 넘긴다(회원 정보는 넘기지 않는다)
+  const member = (await memberAccess()).allowed ? ((await currentMember()) ? "in" : "out") : null;
   return (
     <div className={`sgl ${fonts}`}>
-      <Chrome config={{ brand: config.brand, tel: config.tel, kakaoUrl: config.kakaoUrl }}>
+      <Chrome member={member} config={{ brand: config.brand, tel: config.tel, kakaoUrl: config.kakaoUrl }}>
         <main>{children}</main>
         <footer className="sgl-footer">
           <div className="sgl-footer__top">
@@ -53,6 +56,7 @@ export default async function SglLayout({ children }: { children: React.ReactNod
               <Link href="/#stays">골프여행 상품</Link>
               <Link href="/sgl/consult">상담 문의</Link>
               <Link href="/sgl/lookup">예약 조회 · 결제</Link>
+              <MemberNavLink member={member} />
               {config.instagramUrl && <a href={config.instagramUrl} target="_blank" rel="noreferrer">인스타그램</a>}
             </nav>
           </div>

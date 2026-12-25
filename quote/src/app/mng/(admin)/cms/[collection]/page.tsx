@@ -37,7 +37,7 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
   const rows = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const pageHref = (p: number) => { const u = new URLSearchParams(); if (q) u.set("q", q); if (status) u.set("status", status); if (p > 1) u.set("page", String(p)); const t = u.toString(); return `/mng/cms/${c.id}${t ? `?${t}` : ""}`; };
   const readOnly = !!c.writePerm && !can((await currentActor())?.role, c.writePerm); // 기준정보는 관리자만 고친다(조회는 누구나)
-  const canCreate = !readOnly || !!c.createOpen; // 거래처 등록은 담당자도 한다
+  const canCreate = !c.noCreate && (!readOnly || !!c.createOpen); // 거래처 등록은 담당자도 한다. 회원은 카카오 로그인으로만 생긴다
   const all = status || q ? await listItems(c) : items;
   const stats = c.statusOptions ? c.statusOptions.map(([k, lab]) => ({ label: lab, value: all.filter((it) => String(it[c.statusField!]) === k).length })) : [];
   return (

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { isAuthScreen, MEMBER_RETURN_COOKIE, MEMBER_RETURN_MAX_AGE } from "@/lib/members/labels";
 import { CARD_PHOTO_W, sized, type SglConfig } from "@/lib/sgl/config";
 import { Icon } from "./icons";
 import { LogoMark } from "./Logo";
@@ -93,7 +94,26 @@ const LINKS = [
   { href: "/sgl/consult", label: "상담 문의" },
   { href: "/sgl/lookup", label: "예약 조회" },
 ];
-function Nav({ config }: { config: ChromeConfig }) {
+/** 회원 로그인 링크: "in" 로그인한 회원(내 정보) · "out" 로그인 전(로그인) · null 회원 로그인이 닫혀 있어 링크를 보이지 않는다 */
+export type MemberLink = "in" | "out" | null;
+/**
+ * ‘로그인’을 누를 때 지금 보고 있는 화면의 주소(경로 + 쿼리)를 쿠키에 적어 둔다 → 로그인(처음이면 가입까지)을 마치면 그 화면으로 돌아온다.
+ * 로그인 · 가입 화면에서 누른 것은 적지 않는다(먼저 적어 둔 화면을 지키려고). 서버는 이 값을 고객 화면 주소인지 거른 뒤에만 쓴다.
+ */
+function rememberPage() {
+  const here = window.location.pathname + window.location.search;
+  if (isAuthScreen(here)) return;
+  document.cookie = `${MEMBER_RETURN_COOKIE}=${encodeURIComponent(here)}; Max-Age=${MEMBER_RETURN_MAX_AGE}; Path=/; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
+}
+/** 머리줄 · 푸터에 놓는 회원 링크. 로그인 · 내 정보는 쿠키를 읽는 화면이라 미리 받아 두지 않는다 */
+export function MemberNavLink({ member, icon = false }: { member: MemberLink; icon?: boolean }) {
+  const path = usePathname();
+  if (!member) return null;
+  const mark = icon ? <Icon name="user" size={18} /> : null;
+  if (member === "in") return <Link href="/sgl/me" prefetch={false} aria-current={path === "/sgl/me" ? "page" : undefined}>{mark} 내 정보</Link>;
+  return <Link href="/sgl/login" prefetch={false} onClick={rememberPage} aria-current={path === "/sgl/login" ? "page" : undefined}>{mark} 로그인</Link>;
+}
+function Nav({ config, member }: { config: ChromeConfig; member: MemberLink }) {
   const path = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -114,6 +134,7 @@ function Nav({ config }: { config: ChromeConfig }) {
   }, [open]);
 
   const links = LINKS.map((l) => <Link key={l.href} href={l.href} aria-current={path === l.href ? "page" : undefined}>{l.label}</Link>);
+  const account = <MemberNavLink member={member} icon />;
   return (
     <header className={`sgl-nav ${scrolled || open ? "is-scrolled" : ""}`}>
       <Link href="/" className="sgl-logo" aria-label={`${config.brand} 홈`}><LogoMark brand={config.brand} /></Link>
@@ -122,12 +143,14 @@ function Nav({ config }: { config: ChromeConfig }) {
         <span className="sgl-nav__divider" aria-hidden />
         {config.kakaoUrl && <a href={config.kakaoUrl} target="_blank" rel="noreferrer">카카오톡 상담</a>}
         <a href={`tel:${config.tel}`} className="sgl-nav__tel" aria-label={`고객센터 ${config.tel}`}><Icon name="phone" size={18} /> {config.tel}</a>
+        {account}
       </nav>
       <div className="sgl-nav__menu" ref={menu}>
         <button type="button" className="sgl-nav__btn" aria-expanded={open} aria-label={open ? "메뉴 닫기" : "메뉴 열기"} onClick={() => setOpen(!open)}><Icon name={open ? "x" : "menu"} size={24} /></button>
         {open && (
           <nav className="sgl-menu" aria-label="주요 메뉴" onClick={() => setOpen(false)}>
             {links}
+            {account}
             {config.kakaoUrl && <a href={config.kakaoUrl} target="_blank" rel="noreferrer">카카오톡 상담</a>}
             <a href={`tel:${config.tel}`}><Icon name="phone" size={18} /> {config.tel}</a>
           </nav>
@@ -143,10 +166,10 @@ function Nav({ config }: { config: ChromeConfig }) {
  */
 export type ChromeConfig = Pick<SglConfig, "brand" | "tel" | "kakaoUrl">;
 
-export default function Chrome({ config, children }: { config: ChromeConfig; children: ReactNode }) {
+export default function Chrome({ config, member = null, children }: { config: ChromeConfig; member?: MemberLink; children: ReactNode }) {
   return (
     <FlightProvider>
-      <Nav config={config} />
+      <Nav config={config} member={member} />
       {children}
     </FlightProvider>
   );

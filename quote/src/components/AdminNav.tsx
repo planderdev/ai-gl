@@ -44,7 +44,7 @@ const MENU: Group[] = [
     { section: "실적" },
     { label: "실적 현황", href: "/mng/bookings/performance" },
   ] },
-  { key: "customer", label: "고객", icon: "ri-user-3-line", children: [{ label: "고객 목록", href: "/mng/cms/customers" }, { label: "고객 등록", href: "/mng/cms/customers/new" }, { label: "고객 분석", href: "/mng/customers/analysis" }] },
+  { key: "customer", label: "고객", icon: "ri-user-3-line", children: [{ label: "고객 목록", href: "/mng/cms/customers" }, { label: "고객 등록", href: "/mng/cms/customers/new" }, { label: "고객 분석", href: "/mng/customers/analysis" }, { label: "회원 목록", href: "/mng/cms/members" }] },
   // 거래처에 보낼 돈(결의 → 결재 → 지급)과 통장에 들어온 돈
   { key: "accounting", label: "회계", icon: "ri-bank-line", children: [{ label: "지출결의서", href: "/mng/expenses" }, { label: "은행 입금", href: "/mng/deposits" }, { label: "지급 내역", href: "/mng/settlements/payables" }, { label: "거래처별 지급 현황", href: "/mng/partners/ledger" }] },
   { key: "hr", label: "인사", icon: "ri-team-line", children: [{ label: "직원", href: "/mng/cms/staff" }, { label: "부서", href: "/mng/cms/departments" }] },

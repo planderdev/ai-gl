@@ -4,6 +4,7 @@
  */
 import { VIP_ANNOUNCED_BENEFITS } from "@/lib/sgl-vip/config";
 import type { Permission } from "@/lib/auth/roles";
+import { MEMBER_COLLECTION, MEMBER_GRADES, MEMBER_RETENTION_DEFAULT, MEMBER_STATUS } from "@/lib/members/labels";
 import { AIRLINES } from "@/lib/format";
 import { ACCOUNTS, ACCOUNTS_SETTING, ACCOUNT_MAX, SETTLEMENT_ACCOUNT_SETTING } from "@/lib/expenses/labels";
 import { SECTION_LAYOUTS, SECTION_LIMIT_DEFAULT, SECTION_LIMIT_MAX, SECTION_PLACES, SECTION_SEEDS, SECTION_SORTS, SECTION_SOURCES, SECTION_SUB_MAX, SECTION_TITLE_MAX } from "@/lib/sgl/section-rules";
@@ -36,6 +37,7 @@ export interface CollectionDef {
   writePerm?: Permission; // 관리자 화면·API 에서 등록·수정·삭제에 필요한 권한(조회는 누구나)
   createOpen?: boolean;  // writePerm 이 있어도 등록(새로 만들기)은 누구나 한다 — 수정·삭제만 권한을 본다(거래처)
   uniqueField?: string;  // 등록할 때 이 칸의 값이 같은 항목이 이미 있으면 거절한다(이름으로 이어지는 거래처)
+  noCreate?: boolean;    // 관리자 화면 · API 에서 새로 등록하지 않는다(회원 — 카카오 로그인으로만 생긴다). 수정 · 삭제는 한다
 }
 
 const status = (opts: [string, string][]): FieldDef => ({ name: "status", label: "상태", type: "select", options: opts });
@@ -128,6 +130,16 @@ export const COLLECTIONS: CollectionDef[] = [
       { title: "실적", fields: [n("booking_count", "예약 수"), n("cancel_count", "취소 수"), n("total_amount", "누적 결제액"), n("avg_amount", "평균 결제액"), { name: "last_booking_date", label: "최근 예약일", type: "date" }, t("last_product", "최근 예약 상품"), js("recent_bookings", "최근 예약 내역")] },
       { title: "문의 이력", fields: [n("inquiry_count", "문의 수", { help: "플러그 문의 고객 가져오기가 맞춥니다" }), { name: "first_inquiry_date", label: "첫 문의일", type: "date" }, { name: "last_inquiry_date", label: "최근 문의일", type: "date" }, t("last_inquiry", "최근 문의 내용"), t("lead_source", "유입 경로")] },
       { title: "메모", fields: [ta("memo", "운영 메모")] },
+    ],
+  },
+  {
+    id: MEMBER_COLLECTION, label: "회원 목록", singular: "회원", titleField: "name", searchFields: ["name", "phone", "nickname"], statusField: "grade", statusOptions: MEMBER_GRADES,
+    desc: "고객 사이트에 카카오 로그인으로 가입한 회원입니다. 회원은 고객이 직접 가입해야 생기고 여기서 새로 등록하지 않습니다. 연회비 입금을 확인한 회원은 등급을 VIP 로 바꾸세요(회원의 ‘내 정보’에 VIP 회원으로 보입니다). 회원을 지우면 그 회원은 다음 로그인 때 다시 가입 화면을 거칩니다(카카오 계정과의 연결은 회원이 직접 탈퇴해야 끊어집니다). 고객 목록과는 따로 관리됩니다.",
+    columns: [{ key: "name", label: "이름" }, { key: "phone", label: "휴대폰" }, { key: "grade", label: "등급" }, { key: "status", label: "상태", type: "status" }, { key: "nickname", label: "카카오 닉네임" }, { key: "created_at", label: "가입일", type: "date" }, { key: "last_login_at", label: "마지막 로그인", type: "date" }],
+    defaults: { status: "active", grade: "normal" }, sortBy: { key: "created_at", dir: "desc" }, perRecord: true, exportable: true, noCreate: true,
+    sections: [
+      { title: "회원", fields: [t("name", "이름"), t("phone", "휴대폰", { help: "회원이 직접 적은 번호입니다(본인 인증 없음)" }), sel("grade", "등급", MEMBER_GRADES), { name: "vip_since", label: "VIP 시작일", type: "date", help: "비워 두고 등급을 VIP 로 저장하면 오늘 날짜가 들어갑니다" }, sel("status", "상태", MEMBER_STATUS), ta("admin_memo", "운영 메모", { help: "회원에게 보이지 않습니다" })] },
+      { title: "카카오 로그인 / 동의", fields: [t("kakao_id", "카카오 회원번호", { readonly: true }), t("nickname", "카카오 닉네임", { readonly: true }), t("created_at", "가입일시", { readonly: true }), t("last_login_at", "마지막 로그인", { readonly: true }), t("consent_at", "개인정보 동의 일시", { readonly: true }), t("consent_version", "동의 문구 버전", { readonly: true }), t("consent_retention", "동의한 보유 기간 문장", { readonly: true, full: true })] },
     ],
   },
   {
@@ -390,6 +402,8 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "공개 상태", fields: [b("sgl_site_open", "고객 사이트(/sgl) 공개", { full: true, help: "꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 결제 설정의 입금 계좌와 상품·사진을 확인한 뒤 켜세요." })] },
     { title: "문의폼(고객 사이트와 따로 공개)", fields: [b("inquiry_form_open", "문의폼(/sgl-inquiry) 공개", { full: true, help: "켜면 /sgl-inquiry 주소의 문의폼이 누구에게나 열리고, 접수된 문의는 문의관리에 ‘문의폼’ 표시로 쌓입니다. 꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 고객 사이트(/sgl)가 닫혀 있어도 따로 켤 수 있습니다. 화면의 브랜드·고객센터 전화·사업자 정보는 아래 값을 씁니다. 채널별 주소는 문의관리 화면에서 복사합니다." }),
       t("inquiry_retention_text", "상담 문의 보유 기간(동의 문구)", { full: true, help: "문의폼(/sgl-inquiry)과 고객 사이트 상담 폼의 개인정보 동의 문구 가운데 ‘보유 기간’ 줄에 그대로 보이는 문장입니다. 회사 개인정보처리방침에 적힌 상담 문의 보유 기간을 그대로 적으세요(80자까지). 비워 두면 ‘상담 접수일로부터 1년 또는 삭제 요청 시까지’로 보입니다. 접수할 때 고객이 본 문장이 그 문의에 함께 남습니다. 보유 기간이 지난 문의는 자동으로 지워지지 않으니 문의관리에서 직접 지우세요." })] },
+    { title: "회원 로그인(카카오)", fields: [b("member_login_open", "회원 로그인 공개", { full: true, help: "켜면 고객 사이트 머리줄에 ‘로그인’이 생기고 카카오 로그인으로 가입 · 로그인할 수 있습니다(/sgl/login · 내 정보 /sgl/me). 꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 카카오 로그인 열쇠(환경 변수 KAKAO_REST_API_KEY)가 없으면 켜도 열리지 않습니다. 가입 화면의 문구와 개인정보 동의 문구를 확인한 뒤 켜세요. 가입한 회원은 고객 › 회원 목록에 쌓입니다." }),
+      t("member_retention_text", "회원 정보 보유 기간(동의 문구)", { full: true, help: `가입 화면의 개인정보 동의 문구 가운데 ‘보유 기간’ 줄에 그대로 보이는 문장입니다. 회사 개인정보처리방침에 적힌 회원 정보 보유 기간을 그대로 적으세요(80자까지). 비워 두면 ‘${MEMBER_RETENTION_DEFAULT}’로 보입니다. 가입할 때 회원이 본 문장이 그 회원 기록에 남습니다.` })] },
     { title: "브랜드 · 상담 채널", fields: [t("sgl_brand_name", "브랜드명", { help: "비우면 SGL" }), t("sgl_tel", "고객센터 전화", { help: "비우면 1544-7567" }), t("sgl_hours", "상담 시간", { help: "비우면 평일 09:00~18:00" }), t("sgl_kakao_url", "카카오톡 채널 주소", { help: "https://pf.kakao.com/… 넣으면 상담 버튼이 생깁니다" }), t("sgl_instagram_url", "인스타그램 주소")] },
     { title: "가격 노출", fields: [sel("sgl_price_mode", "판매가 기준", [["direct_first", "원가표의 실제 판매가 우선, 없으면 마진 판매가"], ["direct_only", "실제 판매가를 적은 날짜만 가격 공개"]]), n("sgl_price_margin", "마진 판매가에 쓸 마진(%)", { help: "비우면 원가표 마진 중 가장 높은 값" }), sel("sgl_price_round", "올림 단위(원)", [["1000", "1,000원"], ["10000", "10,000원"], ["100", "100원"]])] },
     { title: "예약 조건", fields: [n("sgl_min_people", "최소 인원", { help: "비우면 2명" }), n("sgl_max_people", "온라인 예약 최대 인원", { help: "비우면 8명 · 넘으면 상담으로 안내" }), n("sgl_booking_lead_days", "온라인 예약 마감(출발 며칠 전)", { help: "비우면 7일 · 그보다 임박한 출발일은 상담으로 안내" })] },

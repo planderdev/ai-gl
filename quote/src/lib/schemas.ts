@@ -222,6 +222,9 @@ export const sglPaymentSchema = z.object({
   depositor: z.string().trim().max(30).default(""),
 });
 export const sglLookupSchema = z.object({ no: z.string().trim().min(6).max(30), phone: mobile });
+/** 고객 사이트 회원 가입(카카오 로그인 뒤 한 번) · 내 정보 수정. 카카오 회원번호는 서명된 쿠키에서만 읽는다 — 요청 본문으로 받지 않는다 */
+export const memberJoinSchema = z.object({ name: personName, phone: mobile, privacyConsent: z.literal(true, "개인정보 수집·이용에 동의해 주세요"), website: honeypot });
+export const memberProfileSchema = z.object({ name: personName, phone: mobile });
 
 /** 문의관리. 수정(PATCH)에 기본값이 끼어들지 않도록 어느 칸에도 .default() 를 두지 않는다 */
 const inquiryBase = z.object({
