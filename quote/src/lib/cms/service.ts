@@ -128,6 +128,8 @@ export async function updateItem(cid: string, id: string, input: Record<string, 
 }
 export async function removeItem(cid: string, id: string) {
   const c = collectionById(cid); if (!c) return false;
+  // 회원을 지우면 그 회원이 마이페이지에 담아 둔 예약 · 문의 목록도 함께 지운다(예약 · 문의 기록은 그대로)
+  if (c.id === MEMBER_COLLECTION) await (await import("@/lib/members/links")).removeLinks(id);
   await cmsStore(c).remove(id);
   const legacy = await legacyItems(c);
   if (legacy.some((it) => it.id === id)) { await blobWriteJson(`cms-${c.id}`, legacy.filter((it) => it.id !== id)); legacyCache.delete(c.id); }

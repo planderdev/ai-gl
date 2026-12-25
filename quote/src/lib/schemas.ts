@@ -225,6 +225,13 @@ export const sglLookupSchema = z.object({ no: z.string().trim().min(6).max(30), 
 /** 고객 사이트 회원 가입(카카오 로그인 뒤 한 번) · 내 정보 수정. 카카오 회원번호는 서명된 쿠키에서만 읽는다 — 요청 본문으로 받지 않는다 */
 export const memberJoinSchema = z.object({ name: personName, phone: mobile, privacyConsent: z.literal(true, "개인정보 수집·이용에 동의해 주세요"), website: honeypot });
 export const memberProfileSchema = z.object({ name: personName, phone: mobile });
+/** 마이페이지 예약 내역에서 빼기(예약번호만 받는다 — 누구의 목록인지는 로그인 쿠키로 안다) */
+export const memberBookingRemoveSchema = z.object({ no: z.string().trim().min(1).max(30) });
+/** 관리자 화면: 회원의 내역에 예약을 담아 주거나(add) 목록에서 뺀다(remove). 문의는 빼기만 한다 */
+export const memberLinkActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("add"), no: z.string().trim().min(1).max(30) }),
+  z.object({ action: z.literal("remove"), kind: z.enum(["bookings", "inquiries"]), ref: z.string().trim().min(1).max(80) }),
+]);
 
 /** 문의관리. 수정(PATCH)에 기본값이 끼어들지 않도록 어느 칸에도 .default() 를 두지 않는다 */
 const inquiryBase = z.object({

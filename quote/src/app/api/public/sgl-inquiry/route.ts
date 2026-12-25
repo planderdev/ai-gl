@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { fail, json } from "@/lib/api";
+import { rememberForMember } from "@/lib/members/mypage";
 import { notifyInquiry } from "@/lib/notify/alimtalk";
 import { ownInquirySchema } from "@/lib/schemas";
 import { inquiryFormAccess } from "@/lib/sgl/access";
@@ -18,6 +19,8 @@ export async function POST(req: Request) {
   if (r.data.website) return json({ ok: true }); // 허니팟
   try {
     const d = r.data, { id, duplicate } = await createOwnInquiry(d, (await inquiryFormAccess()).config.inquiryRetention);
+    // 로그인한 회원이 남긴 문의는 마이페이지 문의 내역에 담는다(같은 내용을 다시 보낸 접수도 같은 문의라 한 번만 담긴다)
+    await rememberForMember(req, "form", id, { title: d.destination ? `${d.destination} 골프여행 문의` : "", region: [d.departure, d.destination].filter(Boolean).join(" → "), when: d.date || d.when, people: d.people ?? null, contact: d.contact, plan: d.plan });
     // 같은 내용을 다시 보낸 접수에는 알림을 또 보내지 않는다. 알림은 응답 뒤에 돌고 실패해도 접수에는 영향이 없다
     if (!duplicate) after(() => notifyInquiry({ source: "own-form", channel: d.channel, region: [d.departure, d.destination].filter(Boolean).join("-"), when: d.date || d.when, people: d.people, phone: d.phone, confirm: d.alimtalkNotice, ref: id }));
     return json({ ok: true });

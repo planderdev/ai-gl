@@ -5,7 +5,7 @@ import { decodeId } from "@/lib/api";
 import { getBooking, isPayable, verifyBookingToken } from "@/lib/sgl/bookings";
 import { guardSite } from "@/lib/sgl/access";
 import { findPackage, loadCatalog, saleTypeOfSheet } from "@/lib/sgl/catalog";
-import { addDaysIso, arrangeScope, BOOKING_STATUS_LABEL, dateKo, PAY_METHOD_LABEL, sized, won, type PayMethod } from "@/lib/sgl/config";
+import { addDaysIso, arrangeScope, BOOKING_STATE_LABEL, bookingStateOf, dateKo, PAY_METHOD_LABEL, sized, won, type PayMethod } from "@/lib/sgl/config";
 import { PaymentPanel } from "../../_ui/Forms";
 import { Icon } from "../../_ui/icons";
 
@@ -29,6 +29,10 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const payable = isPayable(b);
   const paid = b.payment_status === "paid";
   const cancelled = b.status === "cancelled";
+  const state = bookingStateOf(b);
+  // 문의 진행에서 만든 예약은 출발일이 아직 없을 수 있다 → 날짜를 계산하는 문장은 출발일이 있을 때만 적는다
+  const hasDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date ?? ""));
+  const balanceBy = hasDate ? `${dateKo(addDaysIso(b.date, -config.balanceDueDays))}까지` : "";
   const deposit = b.deposit_amount > 0 && b.deposit_amount < b.total_price ? b.deposit_amount : null;
   const method = (b.payment_method || "") as PayMethod | "";
   const chosen = payable && (method === "bank" || method === "onsite");
@@ -41,7 +45,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
     <div className="sgl-page">
       <div className="sgl-narrow">
         <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><span>예약 확인 · 결제</span></nav>
-        <p className="sgl-small" style={{ marginBottom: 6 }}>예약번호 <b style={{ color: "var(--ink)", letterSpacing: "0.04em" }}>{b.id}</b> <span className={`sgl-status is-${cancelled ? "cancelled" : b.status === "confirmed" ? "confirmed" : paid ? "paid" : "pending"}`} style={{ marginLeft: 8 }}>{BOOKING_STATUS_LABEL[cancelled ? "cancelled" : b.status === "confirmed" ? "confirmed" : paid ? "paid" : "pending"]}</span></p>
+        <p className="sgl-small" style={{ marginBottom: 6 }}>예약번호 <b style={{ color: "var(--ink)", letterSpacing: "0.04em" }}>{b.id}</b> <span className={`sgl-status is-${state === "refunded" ? "cancelled" : state}`} style={{ marginLeft: 8 }}>{BOOKING_STATE_LABEL[state]}</span></p>
         <h1 className="sgl-h1">{title}</h1>
         <p className="sgl-sub" style={{ marginBottom: 32 }}>{lead} 이 화면은 <Link href="/sgl/lookup" className="sgl-linkbtn">예약 조회</Link>에서 예약번호와 휴대폰 번호로 다시 열 수 있습니다.</p>
 
@@ -72,7 +76,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
                   <div><dt>입금자명</dt><dd>{b.depositor_name}</dd></div>
                   {b.bank_deadline && <div><dt>입금 기한</dt><dd>{b.bank_deadline} 까지</dd></div>}
                 </dl>
-                {b.payment_plan === "deposit" && <p className="sgl-note">예약금입니다. 잔금 {won(b.total_price - b.payment_due)}은 출발 {config.balanceDueDays}일 전({dateKo(addDaysIso(b.date, -config.balanceDueDays))})까지 내시면 됩니다.</p>}
+                {b.payment_plan === "deposit" && <p className="sgl-note">예약금입니다. 잔금 {won(b.total_price - b.payment_due)}은 출발 {config.balanceDueDays}일 전{balanceBy ? `(${balanceBy.replace("까지", "")})` : ""}까지 내시면 됩니다.</p>}
                 {config.notice.payment && <p className="sgl-note">{config.notice.payment}</p>}
               </section>
             )}
@@ -90,7 +94,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
                   <div><dt>결제 수단</dt><dd>{method ? PAY_METHOD_LABEL[method as PayMethod] ?? method : "-"}</dd></div>
                   <div><dt>결제 금액</dt><dd>{won(b.payment_amount)}</dd></div>
                   {b.payment_date && <div><dt>결제 일시</dt><dd>{String(b.payment_date).replace("T", " ").slice(0, 16)}</dd></div>}
-                  {balance > 0 && <div><dt>잔금</dt><dd>{won(balance)} · {dateKo(addDaysIso(b.date, -config.balanceDueDays))}까지</dd></div>}
+                  {balance > 0 && <div><dt>잔금</dt><dd>{won(balance)}{balanceBy ? ` · ${balanceBy}` : ""}</dd></div>}
                 </dl>
                 {b.pg_receipt_url && <p style={{ marginTop: 14 }}><a className="sgl-linkbtn" href={b.pg_receipt_url} target="_blank" rel="noreferrer">카드 영수증 보기</a></p>}
               </section>
@@ -107,8 +111,8 @@ export default async function BookingPage({ params, searchParams }: Props) {
             <h2 className="sgl-h3">{b.product_title}</h2>
             <dl className="sgl-sum">
               <div><dt>예약자</dt><dd>{b.customer_name}</dd></div>
-              <div><dt>가는 날</dt><dd>{dateKo(b.date)}</dd></div>
-              {b.return_date && <div><dt>오는 날</dt><dd>{dateKo(b.return_date)}</dd></div>}
+              <div><dt>가는 날</dt><dd>{hasDate ? dateKo(b.date) : "미정"}</dd></div>
+              {/^\d{4}-\d{2}-\d{2}$/.test(String(b.return_date ?? "")) && <div><dt>오는 날</dt><dd>{dateKo(b.return_date)}</dd></div>}
               <div><dt>인원</dt><dd>{b.people}명</dd></div>
               {b.unit_price > 0 && <div><dt>1인 요금</dt><dd>{won(b.unit_price)}</dd></div>}
               <div className="is-total"><dt>총 금액</dt><dd>{won(b.total_price)}</dd></div>

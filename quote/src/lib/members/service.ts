@@ -4,6 +4,7 @@ import { nowLocal } from "@/lib/cms/service";
 import { formatPhone } from "@/lib/sgl/config";
 import { siteBase } from "@/lib/site-url";
 import { recordCollection } from "@/lib/store/collection";
+import { removeLinks } from "./links";
 import { isAuthScreen, MEMBER_COLLECTION, MEMBER_CONSENT_VERSION, MEMBER_PATHS, MEMBER_RETURN_COOKIE } from "./labels";
 import { randomKey, readToken, signToken } from "./tokens";
 
@@ -57,7 +58,8 @@ export async function touchLogin(m: Member, nickname: string): Promise<Member> {
 export async function updateProfile(m: Member, input: { name: string; phone: string }): Promise<Member> {
   return store().upsert({ ...m, name: input.name, phone: formatPhone(input.phone), updated_at: nowLocal() });
 }
-export const removeMember = (id: string) => store().remove(id);
+/** 회원 탈퇴. 마이페이지에 담아 둔 예약 · 문의 목록(`member-links`)을 먼저 지운다 — 예약 · 문의 기록 자체는 회원과 따로라 남는다 */
+export async function removeMember(id: string) { await removeLinks(id); await store().remove(id); }
 
 /* ---------- 쿠키 ---------- */
 export const MEMBER_COOKIE = "sgl_member", STATE_COOKIE = "sgl_oauth", JOIN_COOKIE = "sgl_join";

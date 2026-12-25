@@ -6,7 +6,7 @@ import Calendar from "./Calendar";
 import { Gallery } from "./Chrome";
 import { Emblem, regionEmblem, type EmblemName } from "./emblems";
 import { Icon, type IconName } from "./icons";
-import { useWish } from "./wish";
+import { rememberViewed, useWish } from "./wish";
 
 type Cfg = Pick<SglConfig, "minPax" | "maxPax" | "tel" | "deposit" | "partial" | "balanceDueDays" | "cancel" | "notice">;
 
@@ -57,6 +57,8 @@ export default function Detail({ pkg, config, initial }: { pkg: PublicPackage; c
   const [pax, setPax] = useState(() => Math.min(config.maxPax, Math.max(config.minPax, initial.pax || sheet.paxBasis || config.minPax)));
   const [calOpen, setCalOpen] = useState(false);
   const [liked, toggleLike] = useWish(pkg.id);
+  // 최근 본 상품(이 브라우저에만 적는다 — 마이페이지의 ‘찜 · 최근 본 상품’이 읽는다)
+  useEffect(() => { rememberViewed(pkg.id); }, [pkg.id]);
   const photos = [...new Set([pkg.image, ...pkg.gallery])];
   const dates = useRef<HTMLDivElement>(null);
 

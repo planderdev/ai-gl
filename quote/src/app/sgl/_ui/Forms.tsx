@@ -9,18 +9,18 @@ import { Icon } from "./icons";
 type Errors = Record<string, string | undefined>;
 type Result<T> = { ok: true; data: T } | { ok: false; status: number; fields?: Errors; message?: string };
 
-async function post<T>(url: string, body: unknown): Promise<Result<T>> {
+export async function post<T>(url: string, body: unknown): Promise<Result<T>> {
   try {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = (await res.json().catch(() => ({}))) as T & { fields?: Errors; message?: string };
     return res.ok ? { ok: true, data } : { ok: false, status: res.status, fields: data.fields, message: data.message };
   } catch { return { ok: false, status: 0 }; }
 }
-const failText = (r: { status: number; message?: string }, tel: string) =>
+export const failText = (r: { status: number; message?: string }, tel: string) =>
   r.message ?? (r.status === 0 ? "인터넷 연결을 확인한 뒤 다시 시도해 주세요. 입력하신 내용은 그대로 있어요." : r.status === 429 ? `요청이 많아 잠시 제한되었어요. 몇 분 뒤 다시 시도하거나 고객센터(${tel})로 연락해 주세요.` : `일시적인 오류로 처리되지 않았어요. 다시 시도해 주세요. 계속되면 고객센터(${tel})로 연락해 주세요.`);
 const tracking = () => { const q = new URLSearchParams(window.location.search); return { utm_source: q.get("utm_source") ?? "", utm_medium: q.get("utm_medium") ?? "", utm_campaign: q.get("utm_campaign") ?? "", utm_content: q.get("utm_content") ?? "", referrer: document.referrer }; };
 
-function Field({ id, label, optional, error, help, children }: { id: string; label: string; optional?: boolean; error?: string; help?: string; children: ReactNode }) {
+export function Field({ id, label, optional, error, help, children }: { id: string; label: string; optional?: boolean; error?: string; help?: string; children: ReactNode }) {
   return (
     <div>
       <label className="sgl-label" htmlFor={id}>{label}{optional && <em>선택</em>}</label>
@@ -43,13 +43,20 @@ const Honeypot = ({ value, onChange }: { value: string; onChange: (v: string) =>
 );
 const focusFirst = (prefix: string, errors: Errors) => { const k = Object.keys(errors).find((x) => errors[x]); if (k) document.getElementById(`${prefix}-${k}`)?.focus(); return !!k; };
 
+/**
+ * 로그인한 회원이 폼을 열면 자기 이름 · 휴대폰 번호가 미리 채워지고(고칠 수 있다), 접수한 예약 · 문의가 마이페이지 내역에 담긴다는 한 줄이 보인다.
+ * 회원이 아니면 아무것도 달라지지 않는다. 내역에 담는 일은 서버가 로그인 쿠키로 한다(여기서 회원을 보내지 않는다).
+ */
+export type FormMember = { name: string; phone: string } | null;
+const MemberNote = ({ me, what }: { me?: FormMember; what: "예약" | "문의" }) => (me ? <p className="sgl-small" style={{ margin: 0 }}>로그인 중이에요. 이 {what}{what === "예약" ? "은" : "는"} <Link href={what === "예약" ? "/sgl/me/bookings" : "/sgl/me/inquiries"} className="sgl-linkbtn" prefetch={false}>마이페이지 {what} 내역</Link>에 담깁니다.</p> : null);
+
 /* ---------- 예약 ---------- */
 /**
  * scope: 담당자가 확인하는 수배 범위(`arrangeScope(판매 유형)` — 현지착은 항공이 빠진다). 동의 문구에 들어가므로 바꾸면 `SGL_CONSENT_VERSION` 을 올린다.
  * 예약 대상은 원가표(sheetId) 아니면 포스터 상품(posterId) 하나. 포스터 상품은 판매 유형을 모르므로 scope 를 비워 ‘예약 내용을 확인해’로 보인다(이미 있던 문구라 버전은 그대로).
  */
-export function BookForm({ sheetId = "", posterId = "", date, people, tel, cancelSummary, scope }: { sheetId?: string; posterId?: string; date: string; people: number; tel: string; cancelSummary: string[]; scope: string }) {
-  const [v, setV] = useState({ name: "", phone: "", email: "", companions: "", request: "", website: "" });
+export function BookForm({ sheetId = "", posterId = "", date, people, tel, cancelSummary, scope, me = null }: { sheetId?: string; posterId?: string; date: string; people: number; tel: string; cancelSummary: string[]; scope: string; me?: FormMember }) {
+  const [v, setV] = useState({ name: me?.name ?? "", phone: me?.phone ?? "", email: "", companions: "", request: "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [terms, setTerms] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -100,6 +107,7 @@ export function BookForm({ sheetId = "", posterId = "", date, people, tel, cance
       <Honeypot value={v.website} onChange={(w) => setV({ ...v, website: w })} />
       {formError && <p className="sgl-alert sgl-alert--bad" role="alert">{formError}</p>}
       <button type="submit" className="sgl-btn sgl-btn--full" disabled={busy}>{busy ? "접수 중…" : "예약 접수하고 결제로 이동"}</button>
+      <MemberNote me={me} what="예약" />
     </form>
   );
 }
@@ -182,8 +190,8 @@ export function PaymentPanel({ no, k, total, deposit, methods, tossClientKey, de
 
 /* ---------- 상담 ---------- */
 /** retention: 동의 문구의 보유 기간 줄(설정에 적은 회사 처리방침의 문장 — `SglConfig.inquiryRetention`). 접수할 때 서버가 같은 문장을 기록에 남긴다 */
-export function ConsultForm({ packages, regions, initial, tel, retention = INQUIRY_RETENTION_DEFAULT }: { packages: { id: string; title: string; region: string }[]; regions: string[]; initial: { packageId: string; sheetId: string; date: string; people: string; message?: string }; tel: string; retention?: string }) {
-  const [v, setV] = useState({ name: "", phone: "", contact: "phone", region: packages.find((p) => p.id === initial.packageId)?.region ?? "", packageId: initial.packageId, date: initial.date, people: initial.people, message: initial.message ?? "", website: "" });
+export function ConsultForm({ packages, regions, initial, tel, retention = INQUIRY_RETENTION_DEFAULT, me = null }: { packages: { id: string; title: string; region: string }[]; regions: string[]; initial: { packageId: string; sheetId: string; date: string; people: string; message?: string }; tel: string; retention?: string; me?: FormMember }) {
+  const [v, setV] = useState({ name: me?.name ?? "", phone: me?.phone ?? "", contact: "phone", region: packages.find((p) => p.id === initial.packageId)?.region ?? "", packageId: initial.packageId, date: initial.date, people: initial.people, message: initial.message ?? "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -214,7 +222,7 @@ export function ConsultForm({ packages, regions, initial, tel, retention = INQUI
       <span className="sgl-done__mark"><Icon name="check" size={30} stroke={2.2} /></span>
       <h2 className="sgl-h2" style={{ marginBottom: 10 }}>상담 신청이 접수되었습니다</h2>
       <p className="sgl-muted"><b>{v.name.trim()}</b>님, 남겨 주신 연락처로 담당자가 {v.contact === "kakao" ? "카카오톡" : "전화"}로 연락드릴게요.</p>
-      <p style={{ marginTop: 22 }}><Link className="sgl-btn" href="/#stays">골프여행 상품 보기</Link></p>
+      <p style={{ marginTop: 22, display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center" }}><Link className="sgl-btn" href="/#stays">골프여행 상품 보기</Link>{me && <Link className="sgl-btn sgl-btn--line" href="/sgl/me/inquiries" prefetch={false}>문의 내역 보기</Link>}</p>
     </div>
   );
 
@@ -251,6 +259,7 @@ export function ConsultForm({ packages, regions, initial, tel, retention = INQUI
       <Honeypot value={v.website} onChange={(w) => setV({ ...v, website: w })} />
       {formError && <p className="sgl-alert sgl-alert--bad" role="alert">{formError}</p>}
       <button type="submit" className="sgl-btn sgl-btn--full" disabled={busy}>{busy ? "접수 중…" : "상담 신청하기"}</button>
+      <MemberNote me={me} what="문의" />
     </form>
   );
 }
@@ -264,8 +273,8 @@ export function ConsultForm({ packages, regions, initial, tel, retention = INQUI
  * 그 안내를 본 접수라는 표시(`alimtalkNotice`)를 함께 보낸다 — 서버는 이 표시가 있는 접수에만 접수 확인을 보낸다.
  * 이 안내 문구를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION_NOTICE` 를 올린다.
  */
-export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = false, retention = INQUIRY_RETENTION_DEFAULT }: { tel: string; hours: string; channel: string; today: string; confirmNotice?: boolean; retention?: string }) {
-  const [v, setV] = useState({ name: "", phone: "", contact: "phone", departure: "", destination: "", date: "", when: "", people: "", plan: "", message: "", website: "" });
+export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = false, retention = INQUIRY_RETENTION_DEFAULT, me = null }: { tel: string; hours: string; channel: string; today: string; confirmNotice?: boolean; retention?: string; me?: FormMember }) {
+  const [v, setV] = useState({ name: me?.name ?? "", phone: me?.phone ?? "", contact: "phone", departure: "", destination: "", date: "", when: "", people: "", plan: "", message: "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -342,6 +351,7 @@ export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = fal
       {confirmNotice && <p className="sgl-muted" style={{ margin: 0, fontSize: 14 }}>문의를 남기시면 접수 확인을 카카오 알림톡으로 보내 드립니다.</p>}
       {formError && <p className="sgl-alert sgl-alert--bad" role="alert">{formError}</p>}
       <button type="submit" className="sgl-btn sgl-btn--full" disabled={busy}>{busy ? "접수 중…" : "문의 남기기"}</button>
+      <MemberNote me={me} what="문의" />
     </form>
   );
 }
@@ -374,8 +384,8 @@ export function LookupForm({ initialNo, tel }: { initialNo: string; tel: string 
 
 /* ---------- 회원(카카오 로그인) ---------- */
 /** 로그인 상태가 바뀌는 이동은 화면을 통째로 다시 받는다 → 머리줄의 로그인 · 내 정보 링크까지 새 상태로 그려진다 */
-const reloadTo = (url: string) => window.location.assign(url);
-const LOGIN_AGAIN = "/sgl/login?next=/sgl/me";
+export const reloadTo = (url: string) => window.location.assign(url);
+const LOGIN_AGAIN = "/sgl/login?next=/sgl/me/profile";
 /**
  * 카카오 로그인 뒤 처음 한 번 적는 가입 폼. 카카오 회원번호는 서버가 가입 대기 쿠키에서 읽는다(여기서 보내지 않는다).
  * 동의 문구(수집 항목 · 이용 목적)를 바꾸면 `MEMBER_CONSENT_VERSION` 을 올린다. retention: 보유 기간 문장(설정에서 읽은 값).
@@ -491,7 +501,7 @@ export function MemberActions({ tel }: { tel: string }) {
         <div className="sgl-member__leave" role="group" aria-label="회원 탈퇴 확인">
           <p><b>회원 탈퇴</b></p>
           <p>탈퇴하면 회원 정보(이름 · 휴대폰 번호 · 회원 등급)가 지워지고 카카오 계정과의 연결이 끊어집니다. 본인 확인을 위해 카카오 로그인을 한 번 더 진행합니다.</p>
-          <p>이미 남긴 예약 · 상담 기록은 회원 정보와 따로 보관되어 함께 지워지지 않습니다. 삭제를 원하면 고객센터({tel})로 요청해 주세요.</p>
+          <p>마이페이지에 담아 둔 예약 · 문의 내역(목록)도 함께 지워집니다. 예약 · 상담 기록 자체는 회원 정보와 따로 보관되어 지워지지 않습니다 — 삭제를 원하면 고객센터({tel})로 요청해 주세요.</p>
           <div className="sgl-member__row">
             <button type="button" className="sgl-btn" onClick={leave} disabled={!!busy}>{busy === "leave" ? "카카오로 이동하는 중…" : "카카오로 확인하고 탈퇴"}</button>
             <button type="button" className="sgl-btn sgl-btn--line" onClick={() => setAsking(false)} disabled={!!busy}>취소</button>

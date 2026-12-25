@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     res.headers.set("Cache-Control", "no-store");
     return res;
   };
-  const back = (e: string) => go(`${leaving ? MEMBER_PATHS.me : MEMBER_PATHS.login}?e=${e}`);
+  const back = (e: string) => go(`${leaving ? MEMBER_PATHS.profile : MEMBER_PATHS.login}?e=${e}`);
 
   const state = q.get("state") ?? "", code = q.get("code") ?? "";
   if (!saved || !state || !sameText(saved.s, state)) return go(`${MEMBER_PATHS.login}?e=state`);

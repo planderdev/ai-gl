@@ -164,6 +164,14 @@ export const cancelPolicy = (cfg: Pick<SglConfig, "cancel" | "notice">): string[
 export const arrangeScope = (type: SaleType | null | undefined) => (type === "air" ? "항공·골프장·숙소" : type === "land" ? "골프장·숙소" : "");
 
 export const BOOKING_STATUS_LABEL: Record<string, string> = { pending: "결제 대기", paid: "결제 완료", confirmed: "예약 확정", cancelled: "취소" };
+/**
+ * 고객에게 보이는 예약 상태 하나(예약 화면의 표시 · 마이페이지 예약 내역이 함께 쓴다).
+ * 취소가 먼저, 그다음 환불 완료(취소로 바꾸지 않고 환불만 적은 예약), 예약 확정, 결제 완료, 그 밖은 결제 대기.
+ */
+export type BookingState = "pending" | "paid" | "confirmed" | "cancelled" | "refunded";
+export const BOOKING_STATE_LABEL: Record<BookingState, string> = { ...(BOOKING_STATUS_LABEL as Record<Exclude<BookingState, "refunded">, string>), refunded: "환불 완료" };
+export const bookingStateOf = (b: { status?: unknown; payment_status?: unknown }): BookingState =>
+  b.status === "cancelled" ? "cancelled" : b.payment_status === "refunded" ? "refunded" : b.status === "confirmed" ? "confirmed" : b.payment_status === "paid" ? "paid" : "pending";
 export const PAY_METHOD_LABEL: Record<PayMethod, string> = { card: "카드 결제", bank: "무통장 입금", onsite: "현장 결제" };
 
 /* ---------- 표기 ---------- */

@@ -94,7 +94,7 @@ const LINKS = [
   { href: "/sgl/consult", label: "상담 문의" },
   { href: "/sgl/lookup", label: "예약 조회" },
 ];
-/** 회원 로그인 링크: "in" 로그인한 회원(내 정보) · "out" 로그인 전(로그인) · null 회원 로그인이 닫혀 있어 링크를 보이지 않는다 */
+/** 회원 로그인 링크: "in" 로그인한 회원(마이페이지) · "out" 로그인 전(로그인) · null 회원 로그인이 닫혀 있어 링크를 보이지 않는다 */
 export type MemberLink = "in" | "out" | null;
 /**
  * ‘로그인’을 누를 때 지금 보고 있는 화면의 주소(경로 + 쿼리)를 쿠키에 적어 둔다 → 로그인(처음이면 가입까지)을 마치면 그 화면으로 돌아온다.
@@ -105,12 +105,12 @@ function rememberPage() {
   if (isAuthScreen(here)) return;
   document.cookie = `${MEMBER_RETURN_COOKIE}=${encodeURIComponent(here)}; Max-Age=${MEMBER_RETURN_MAX_AGE}; Path=/; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
 }
-/** 머리줄 · 푸터에 놓는 회원 링크. 로그인 · 내 정보는 쿠키를 읽는 화면이라 미리 받아 두지 않는다 */
+/** 머리줄 · 푸터에 놓는 회원 링크. 로그인 · 마이페이지는 쿠키를 읽는 화면이라 미리 받아 두지 않는다 */
 export function MemberNavLink({ member, icon = false }: { member: MemberLink; icon?: boolean }) {
   const path = usePathname();
   if (!member) return null;
   const mark = icon ? <Icon name="user" size={18} /> : null;
-  if (member === "in") return <Link href="/sgl/me" prefetch={false} aria-current={path === "/sgl/me" ? "page" : undefined}>{mark} 내 정보</Link>;
+  if (member === "in") return <Link href="/sgl/me" prefetch={false} aria-current={path === "/sgl/me" || path.startsWith("/sgl/me/") ? "page" : undefined}>{mark} 마이페이지</Link>;
   return <Link href="/sgl/login" prefetch={false} onClick={rememberPage} aria-current={path === "/sgl/login" ? "page" : undefined}>{mark} 로그인</Link>;
 }
 function Nav({ config, member }: { config: ChromeConfig; member: MemberLink }) {

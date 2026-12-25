@@ -19,6 +19,6 @@ export async function POST(req: Request) {
   if (!(await currentMember())) return fail("unauthorized", 401, { message: "로그인이 풀렸어요. 다시 로그인해 주세요." });
   const state = randomKey();
   const res = json({ ok: true, url: kakaoAuthorizeUrl({ redirectUri: callbackUrl(req), state, reauth: true }) }) as NextResponse;
-  setAuthState(res, { s: state, n: MEMBER_PATHS.me, p: "leave" });
+  setAuthState(res, { s: state, n: MEMBER_PATHS.profile, p: "leave" });
   return res;
 }

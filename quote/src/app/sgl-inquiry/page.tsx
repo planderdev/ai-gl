@@ -2,6 +2,7 @@ import { siteBase } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { formMember } from "@/lib/members/mypage";
 import { inquiryFormAccess } from "@/lib/sgl/access";
 import { inquiryChannelOf, todayKstIso } from "@/lib/sgl/config";
 import { suit } from "../fonts/suit";
@@ -57,7 +58,7 @@ export default async function OwnInquiryPage({ searchParams }: Props) {
           <p className="sgl-sub" style={{ marginBottom: 32 }}>일정·인원·희망 지역을 남겨 주시면 담당자가 맞는 골프여행과 견적을 안내해 드립니다.</p>
           <div className="sgl-two">
             <section className="sgl-panel sgl-panel--plain" aria-label="문의 남기기">
-              <OwnInquiryForm tel={config.tel} hours={config.hours} channel={channel} today={todayKstIso()} confirmNotice={confirmNotice} retention={config.inquiryRetention} />
+              <OwnInquiryForm tel={config.tel} hours={config.hours} channel={channel} today={todayKstIso()} confirmNotice={confirmNotice} retention={config.inquiryRetention} me={await formMember()} />
             </section>
             <aside>
               <div className="sgl-panel">
