@@ -1,7 +1,7 @@
 import type { Actor } from "@/lib/auth/roles";
 import { collectionById } from "@/lib/cms/schema";
 import { cmsStore, listItems, nextId, nowLocal, type CmsItem } from "@/lib/cms/service";
-import { collection, newId, nowIso } from "@/lib/store/collection";
+import { collection, newId, nowIso, readDocStrict } from "@/lib/store/collection";
 import { phoneKey } from "./analysis";
 
 /**
@@ -15,6 +15,9 @@ import { phoneKey } from "./analysis";
  * - 새 고객의 수신 동의(마케팅 · 문자)는 **미동의**로 넣는다 — 문의할 때의 동의는 상담 목적이다.
  *   이미 있는 고객의 이름 · 등급 · 상태 · 메모 · 수신 동의는 건드리지 않고 문의 이력 칸과 표지(태그) · 선호 목적지만 더한다.
  * - 다시 눌러도 된다(플러그의 지금 목록으로 다시 계산한다 — 값이 같으면 쓰지 않는다). 지우는 일은 하지 않는다.
+ * - **보유 기간이 지난 문의는 빼고 가져온다**(2026-12-26 사용자 결정). 기간은 설정 › 기본 설정의 ‘플러그 문의 보유 기간(개월)’
+ *   (`pluuug_retention_months`)에서 읽는다 — 플러그 문의폼의 동의 문구에 적힌 기간을 사용자가 적는다. 적지 않았으면 가져오지 않는다
+ *   (어느 문의가 지났는지 알 수 없다). 문의일을 알 수 없는 문의도 뺀다. 이미 넣은 고객은 지우지 않는다(건수만 알려 준다).
  * - 가져온 기록(누가 · 언제 · 몇 명)에는 이름 · 연락처를 적지 않는다.
  */
 const API = "https://openapi.pluuug.com";
@@ -32,6 +35,9 @@ const env = (k: string) => process.env[k]?.trim() ?? "";
 const base = () => (process.env.NODE_ENV !== "production" && env("PLUUUG_API_URL")) || API;
 const folderId = () => env("PLUUUG_FOLDER_ID") || DEFAULT_FOLDER;
 export const pluuugReady = () => !!env("PLUUUG_API_KEY");
+/** 설정 화면 주소와 칸 이름(안내 문구가 함께 쓴다) */
+export const PLUUUG_RETENTION_FIELD = "pluuug_retention_months";
+export const PLUUUG_RETENTION_MIN = 1, PLUUUG_RETENTION_MAX = 120;
 export class PluuugError extends Error { constructor(message: string, public status = 502) { super(message); } }
 
 interface PField { field?: { name?: string | null } | null; value?: unknown }
@@ -90,6 +96,37 @@ const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 /** 날짜 칸은 UTC 시각으로 온다(한국 자정 = 전날 15시) → 한국 날짜 */
 const kstDay = (v: unknown) => { const t = Date.parse(s(v)); return Number.isFinite(t) ? new Date(t + 9 * 3600_000).toISOString().slice(0, 10) : ""; };
 const dayOf = (q: PInquiry) => { const d = s(q.inquiryDate).slice(0, 10) || s(q.created).slice(0, 10); return isDay(d) ? d : ""; };
+
+/** 설정 값 → 보유 기간(개월). 비었거나 1~120 사이의 정수가 아니면 null(= 정해지지 않음) */
+export function retentionMonthsOf(v: unknown): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+  return Number.isInteger(n) && n >= PLUUUG_RETENTION_MIN && n <= PLUUUG_RETENTION_MAX ? n : null;
+}
+/** `day`(YYYY-MM-DD)에서 `months` 개월 앞의 날짜. 그 달에 없는 날은 말일로(3/31 − 1개월 = 2/28) */
+export function monthsBefore(day: string, months: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const t = y * 12 + (m - 1) - months, yy = Math.floor(t / 12), mm = t - yy * 12;
+  const last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
+  return `${String(yy).padStart(4, "0")}-${String(mm + 1).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+/**
+ * 보유 기간으로 문의를 가른다. 문의일이 `cutoff`(오늘 − 보유 기간)보다 앞이면 기간이 지난 문의다(문의일 = cutoff 인 날까지는 기간 안).
+ * 문의일을 알 수 없으면 기간 안인지 알 수 없어 뺀다.
+ */
+export function splitByRetention<T>(list: T[], day: (q: T) => string, cutoff: string): { kept: T[]; expired: number; noDate: number } {
+  const kept: T[] = [];
+  let expired = 0, noDate = 0;
+  for (const q of list) {
+    const d = day(q);
+    if (!d) noDate++; else if (d < cutoff) expired++; else kept.push(q);
+  }
+  return { kept, expired, noDate };
+}
+/** 설정에 적힌 보유 기간. 설정을 읽지 못하면 던진다(기간 없이 넘어가 지난 문의를 가져오면 안 된다) */
+async function readRetention(): Promise<number | null> {
+  try { return retentionMonthsOf((await readDocStrict<Record<string, unknown>>("cms-settings"))?.[PLUUUG_RETENTION_FIELD]); }
+  catch { throw new PluuugError("설정을 읽지 못해 보유 기간을 확인하지 못했습니다. 가져오지 않았습니다. 잠시 뒤 다시 눌러 주세요."); }
+}
 /** 같은 사람을 가르는 열쇠: 숫자만, 국가번호 82 는 0 으로 */
 const personKey = (phone: string) => { let d = phoneKey(phone); if (d.startsWith("82") && d.length >= 11) d = `0${d.slice(2)}`; return d.length >= 9 && d.length <= 12 ? d : ""; };
 const phoneText = (key: string, raw: string) => (/^01\d{8,9}$/.test(key) ? `${key.slice(0, 3)}-${key.slice(3, key.length - 4)}-${key.slice(-4)}` : raw);
@@ -159,10 +196,17 @@ function leadChange(defaults: Record<string, unknown>, g: Lead, cur: CmsItem | u
   return { kind: "updated", item: { ...cur, ...cols, ...fill, tags: [...tags, ...addTags], preferred_destinations: [...dests, ...addDests], updated_at: nowLocal() } };
 }
 
-export interface PluuugPlan { folder: string; inquiries: number; hidden: number; noPhone: number; people: number; create: number; update: number; same: number }
+/**
+ * `inquiries` 는 플러그에서 읽은 문의 전체, `kept` 는 그 가운데 보유 기간 안이라 가져오는 문의.
+ * `retentionMonths` 가 null 이면 기간이 정해지지 않은 것이다 — 그때는 세어 보기만 하고(`kept` = 전체) 가져오지 못한다.
+ * `stale` 은 고객 목록에 이미 있는 ‘플러그 문의’ 고객 가운데 남은 문의가 없고 최근 문의일이 기간을 지난 고객 수(지우지 않는다 — 알려 주기만).
+ */
+export interface PluuugPlan { folder: string; inquiries: number; kept: number; retentionMonths: number | null; cutoff: string; expired: number; noDate: number; stale: number; hidden: number; noPhone: number; people: number; create: number; update: number; same: number }
 async function buildPlan(today: string) {
   const c = collectionById("customers")!;
-  const [{ folder, list }, customers, first] = await Promise.all([fetchInquiries(), listItems(c), nextId(c)]);
+  const [{ folder, list: all }, customers, first, months] = await Promise.all([fetchInquiries(), listItems(c), nextId(c), readRetention()]);
+  const cutoff = months ? monthsBefore(today, months) : "";
+  const { kept: list, expired, noDate } = cutoff ? splitByRetention(all, dayOf, cutoff) : { kept: all, expired: 0, noDate: 0 };
   const { leads, noPhone } = groupLeads(list);
   // 같은 사람 찾기: 연락처. 같은 번호의 고객이 여럿이면 목록의 마지막 고객(예약에서 불러올 때와 같다)
   const byPhone = new Map(customers.filter((x) => personKey(s(x.phone))).map((x) => [personKey(s(x.phone)), x]));
@@ -174,7 +218,9 @@ async function buildPlan(today: string) {
     changed.push(ch.item);
     if (ch.kind === "created") create++; else update++;
   }
-  const plan: PluuugPlan = { folder, inquiries: list.length, hidden: list.filter((q) => q.isHidden).length, noPhone, people: leads.length, create, update, same };
+  const live = new Set(leads.map((g) => g.key));
+  const stale = cutoff ? customers.filter((x) => arr(x.tags).includes(PLUUUG_TAG) && !live.has(personKey(s(x.phone))) && isDay(s(x.last_inquiry_date)) && s(x.last_inquiry_date) < cutoff).length : 0;
+  const plan: PluuugPlan = { folder, inquiries: all.length, kept: list.length, retentionMonths: months, cutoff, expired, noDate, stale, hidden: list.filter((q) => q.isHidden).length, noPhone, people: leads.length, create, update, same };
   return { c, plan, changed };
 }
 
@@ -183,27 +229,34 @@ export async function previewPluuug(today: string): Promise<PluuugPlan> {
   return (await buildPlan(today)).plan;
 }
 
-export interface PluuugImportRecord { id: string; source: "pluuug"; at: string; by: string; byId: string; inquiries: number; people: number; created: number; updated: number; noPhone: number }
-export interface PluuugImportSummary { when: string; by: string; inquiries: number; people: number; created: number; updated: number }
-export interface PluuugState { ready: boolean; records: PluuugImportSummary[] }
+/** `inquiries` 는 가져온 문의 수(보유 기간이 지나 뺀 문의는 `expired` — 2026-12-26 전의 기록에는 없다) */
+export interface PluuugImportRecord { id: string; source: "pluuug"; at: string; by: string; byId: string; inquiries: number; people: number; created: number; updated: number; noPhone: number; expired?: number; retentionMonths?: number }
+export interface PluuugImportSummary { when: string; by: string; inquiries: number; people: number; created: number; updated: number; expired: number | null }
+/** `retentionMonths`: 설정에 적힌 보유 기간(없으면 null — 가져오기가 잠긴다). `imported`: 가져온 기록이 있는가(가져오기는 한 번만 하기로 했다) */
+export interface PluuugState { ready: boolean; retentionMonths: number | null; imported: boolean; records: PluuugImportSummary[] }
 const records = () => collection<PluuugImportRecord>("customer-imports");
 /** 12/22 15:04 (한국 시각) */
 const whenText = (iso: string) => { const d = new Date(Date.parse(iso) + 9 * 3600_000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
 
 export async function pluuugState(): Promise<PluuugState> {
-  const recs = (await records().list()).filter((r) => r.source === "pluuug").sort((a, b) => b.at.localeCompare(a.at)).slice(0, 3);
-  return { ready: pluuugReady(), records: recs.map((r) => ({ when: whenText(r.at), by: r.by, inquiries: r.inquiries, people: r.people, created: r.created, updated: r.updated })) };
+  const [all, months] = await Promise.all([records().list(), readRetention().catch(() => null)]);
+  const recs = all.filter((r) => r.source === "pluuug").sort((a, b) => b.at.localeCompare(a.at)).slice(0, 3);
+  return { ready: pluuugReady(), retentionMonths: months, imported: recs.length > 0, records: recs.map((r) => ({ when: whenText(r.at), by: r.by, inquiries: r.inquiries, people: r.people, created: r.created, updated: r.updated, expired: typeof r.expired === "number" ? r.expired : null })) };
 }
 
+const NO_RETENTION = "플러그 문의의 보유 기간이 설정에 없어 가져오지 않았습니다. 설정 › 기본 설정의 ‘플러그 문의 보유 기간(개월)’에 플러그 문의폼의 동의 문구에 적힌 기간을 적어 주세요.";
 /** 같은 서버에서 두 번 겹쳐 돌지 않게 한다(같은 사람이 두 줄로 들어가지 않게) */
 let running: Promise<unknown> | null = null;
 /** 플러그의 문의 고객을 고객 목록에 넣는다(없던 사람은 새로, 있던 사람은 문의 이력만) */
 export async function importPluuug(actor: Actor, today: string): Promise<PluuugPlan> {
   if (running) throw new PluuugError("지금 가져오는 중입니다. 끝난 뒤 다시 눌러 주세요.", 409);
   const run = (async () => {
+    // 보유 기간이 정해지지 않았으면 어느 문의가 지났는지 알 수 없다 → 플러그를 읽기 전에 멈춘다(아래에서 한 번 더 본다)
+    if (!(await readRetention())) throw new PluuugError(NO_RETENTION, 409);
     const { c, plan, changed } = await buildPlan(today);
+    if (!plan.retentionMonths) throw new PluuugError(NO_RETENTION, 409);
     if (changed.length) await cmsStore(c).upsertMany(changed);
-    await records().upsert({ id: newId("imp"), source: "pluuug", at: nowIso(), by: actor.name, byId: actor.id, inquiries: plan.inquiries, people: plan.people, created: plan.create, updated: plan.update, noPhone: plan.noPhone });
+    await records().upsert({ id: newId("imp"), source: "pluuug", at: nowIso(), by: actor.name, byId: actor.id, inquiries: plan.kept, people: plan.people, created: plan.create, updated: plan.update, noPhone: plan.noPhone, expired: plan.expired + plan.noDate, retentionMonths: plan.retentionMonths });
     const all = (await records().list()).sort((a, b) => b.at.localeCompare(a.at));
     for (const old of all.slice(MAX_RECORDS)) await records().remove(old.id);
     return plan;

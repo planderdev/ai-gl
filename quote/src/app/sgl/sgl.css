@@ -50,6 +50,8 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-nav__divider { width: 1px; height: 16px; background: var(--line-2); }
 .sgl-nav__menu { display: none; }
 .sgl .sgl-nav__btn { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; }
+.sgl-nav__quick a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-2); font-size: 14px; font-weight: 600; white-space: nowrap; transition: border-color 0.2s; } /* 좁은 화면의 머리줄에 바로 보이는 로그인 · 마이페이지(메뉴 단추 왼쪽) */
+.sgl-nav__quick a:hover, .sgl-nav__quick a[aria-current] { border-color: var(--ink); }
 .sgl-menu { position: absolute; left: 0; right: 0; top: 100%; padding: 4px var(--gut) 20px; background: var(--bg); border-bottom: 1px solid var(--line); animation: sgl-drop 0.25s var(--out); }
 .sgl-menu a { display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--line); font-size: 17px; font-weight: 600; }
 .sgl-menu a:last-child { border-bottom: 0; }
@@ -600,7 +602,7 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
   .sgl-lead__count { display: none; }
   .sgl-logo { height: 26px; }
   .sgl-nav__links { display: none; }
-  .sgl-nav__menu { display: block; }
+  .sgl-nav__menu { display: flex; align-items: center; gap: 4px; }
   .sgl-detail { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "book" "body"; grid-template-rows: none; }
   .sgl-detail__book { position: static; margin-top: 28px; z-index: auto; }
   .sgl-two { grid-template-columns: minmax(0, 1fr); row-gap: 40px; }

@@ -187,7 +187,7 @@ export const COLLECTIONS: CollectionDef[] = [
 COLLECTIONS.push(
   {
     id: "vip-applications", label: "VIP 사전신청", singular: "사전신청", titleField: "name", searchFields: ["name", "phone", "instagram"],
-    desc: "SGL VIP 랜딩페이지(/sgl-vip)로 접수된 사전신청입니다. 같은 휴대폰 번호는 한 건만 접수됩니다. 신청자가 고객 사이트에 회원으로 가입하면 고객 › 회원 목록의 그 회원 화면에 같은 번호의 사전신청이 보입니다.",
+    desc: "SGL VIP 랜딩페이지(/sgl-vip)로 접수된 사전신청입니다. 같은 휴대폰 번호는 한 건만 접수됩니다. 신청자가 고객 사이트에 회원으로 가입하면 고객 › 회원 목록의 그 회원 화면에 같은 번호의 사전신청이 보이고, 사전신청 한 건의 화면에도 같은 번호로 가입한 회원이 보입니다(등급 · 상태는 저절로 바뀌지 않습니다).",
     statusField: "status", statusOptions: [["new", "신규"], ["contacted", "안내완료"], ["joined", "가입완료"], ["cancelled", "취소"]],
     columns: [{ key: "name", label: "이름" }, { key: "phone", label: "휴대폰" }, { key: "instagram", label: "인스타그램" }, { key: "regions", label: "관심 여행지" }, { key: "used_sgl_before", label: "SGL 이용", type: "boolean" }, { key: "marketing_consent", label: "마케팅 동의", type: "boolean" }, { key: "status", label: "상태", type: "status" }, { key: "utm_source", label: "유입" }, { key: "created_at", label: "신청일시", type: "date" }],
     defaults: { status: "new", regions: [], used_sgl_before: false, marketing_consent: false }, sortBy: { key: "created_at", dir: "desc" }, perRecord: true, exportable: true,
@@ -372,6 +372,7 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "푸터 정보", fields: [t("footer_company", "회사명"), t("footer_ceo", "대표자명"), t("footer_business_number", "사업자번호"), t("footer_address", "주소", { full: true })] },
     { title: "기본 SEO", fields: [t("seo_title", "기본 SEO 제목", { full: true }), ta("seo_description", "기본 SEO 설명"), t("seo_keywords", "기본 SEO 키워드", { full: true })] },
     { title: "운영 상태", fields: [sel("site_status", "사이트 상태", [["open", "정상 운영"], ["maintenance", "점검중"], ["private", "비공개"]]), n("login_log_keep_days", "로그인 이력 보관 일수", { help: "비우면 365일입니다. 30~1825일(5년) 사이로 적고, 범위를 벗어난 값은 365일로 봅니다. 이보다 오래된 로그인 이력은 다음 로그인 때 지워집니다." })] },
+    { title: "플러그 문의 고객 가져오기", fields: [n("pluuug_retention_months", "플러그 문의 보유 기간(개월)", { help: "플러그 문의폼의 개인정보 동의 문구에 적힌 보유 기간을 개월 수로 적으세요(1년이면 12, 1~120). 고객 › 고객 분석의 ‘플러그 문의 고객 가져오기’가 문의일이 이 기간을 지난 문의를 빼고 가져옵니다. 비워 두면 가져오기가 잠깁니다(어느 문의가 기간을 지났는지 알 수 없습니다). 이미 고객 목록에 넣은 고객은 저절로 지워지지 않으니 기간이 지난 고객은 고객 목록에서 직접 지우세요." })] },
   ] },
   { id: "payment", label: "결제 설정", sections: [
     { title: "결제 수단 사용 여부", fields: [b("payment_card_enabled", "카드결제"), b("payment_bank_enabled", "무통장입금"), b("payment_onsite_enabled", "현장결제"), b("payment_partial_enabled", "부분결제")] },

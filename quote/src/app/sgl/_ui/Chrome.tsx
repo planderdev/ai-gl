@@ -146,6 +146,8 @@ function Nav({ config, member }: { config: ChromeConfig; member: MemberLink }) {
         {account}
       </nav>
       <div className="sgl-nav__menu" ref={menu}>
+        {/* 좁은 화면: 메뉴를 열지 않아도 로그인(로그인한 회원은 마이페이지)이 머리줄에 바로 보인다(2026-12-26 사용자 지시) */}
+        {member && <span className="sgl-nav__quick" onClick={() => setOpen(false)}><MemberNavLink member={member} /></span>}
         <button type="button" className="sgl-nav__btn" aria-expanded={open} aria-label={open ? "메뉴 닫기" : "메뉴 열기"} onClick={() => setOpen(!open)}><Icon name={open ? "x" : "menu"} size={24} /></button>
         {open && (
           <nav className="sgl-menu" aria-label="주요 메뉴" onClick={() => setOpen(false)}>
