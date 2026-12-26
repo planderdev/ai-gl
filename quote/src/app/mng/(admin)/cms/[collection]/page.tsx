@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import PageHead from "@/components/PageHead";
 import CmsRowActions from "@/components/CmsRowActions";
+import { ledgerHref } from "@/lib/trips/labels";
 import { decodeId } from "@/lib/api";
 import { collectionById, optionsOf, searchHint, type ColumnDef } from "@/lib/cms/schema";
 import { isSeedItem, listItems } from "@/lib/cms/service";
@@ -66,7 +67,7 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
                       {i === 0 ? <Link href={`/mng/cms/${c.id}/${encodeURIComponent(it.id)}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{String(it[col.key] ?? it[c.titleField] ?? it.id)}</Link> : <Cell col={col} v={it[col.key]} options={optionsOf(c, col.key)} />}
                     </td>
                   ))}
-                  <td className="num"><CmsRowActions collectionId={c.id} id={it.id} singular={c.singular} deletable={!isSeedItem(c, it.id)} readOnly={readOnly} /></td>
+                  <td className="num"><span className="inline-flex items-center gap-1">{c.id === "bookings" && <Link href={ledgerHref(it.id)} className="admin-btn admin-btn--light admin-btn--xs" title="예약 한 건의 화면: 진행 띠 · 예약 정보 · 정산">진행 · 정산</Link>}<CmsRowActions collectionId={c.id} id={it.id} singular={c.singular} deletable={!isSeedItem(c, it.id)} readOnly={readOnly} /></span></td>
                 </tr>
               ))}
               {!items.length && <tr><td colSpan={c.columns.length + 1} className="py-8 text-center text-[var(--admin-text-muted)]">데이터가 없습니다.</td></tr>}

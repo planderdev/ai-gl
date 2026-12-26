@@ -13,6 +13,7 @@ import { listSettlements, syncPaidBookings } from "@/lib/settlements/service";
 import { sumOf } from "@/lib/settlements/calc";
 import { listTrips, TRIP_STATUS_CHIP, TRIP_STATUS_LABEL } from "@/lib/trips/service";
 import AgentBriefCard from "@/components/AgentBriefCard";
+import OpsFlowCard from "@/components/OpsFlowCard";
 import { bookedBetween, monthlyDepartures, todayMoves, todoList } from "@/lib/trips/dashboard";
 import { listVouchers } from "@/lib/expenses/service";
 import { listDeposits } from "@/lib/deposits/service";
@@ -25,7 +26,7 @@ export const dynamic = "force-dynamic";
 /** 읽지 못한 자료의 자리 표시 */
 const NA = "-", NO_READ = "읽지 못했습니다";
 
-/** 대시보드 = 종합 예약 현황: 월별 출발 · 예약 인원 · 공지 · 오늘의 할 일 · 최근 문의와 예약 */
+/** 대시보드 = 종합 예약 현황: 운영 흐름 띠 · 월별 출발 · 예약 인원 · 공지 · 오늘의 할 일 · 최근 문의와 예약 */
 export default async function Dashboard({ searchParams }: PageProps<"/mng">) {
   const sp = await searchParams;
   const today = todayKst();
@@ -84,7 +85,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/mng">) {
       <PageHead
         crumb="대시보드"
         title="종합 예약 현황"
-        desc="월별 출발과 예약 인원, 공지, 오늘 챙길 일, 새로 들어온 문의와 예약을 첫 화면에서 봅니다. 숫자와 줄을 누르면 그 화면으로 갑니다."
+        desc="운영 흐름(상품 등록 → 문의 → 견적서 → 결제 → 수배 → 확정서 · 일정표 → 정산서)의 단계별 건수와 월별 출발 · 예약 인원, 공지, 오늘 챙길 일, 새로 들어온 문의와 예약을 첫 화면에서 봅니다. 숫자와 줄을 누르면 그 화면으로 갑니다."
         stats={[
           { label: "오늘 예약", value: `${booked[0].people}명 · ${booked[0].count}건` },
           { label: "이번 달 예약", value: `${booked[1].people}명 · ${booked[1].count}건` },
@@ -92,9 +93,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/mng">) {
           { label: "이번 달 출발", value: `${thisMonthDepart.reduce((a, t) => a + t.people, 0)}명 · ${thisMonthDepart.length}건` },
           { label: "남은 미수금", value: krw(receivableAll) },
         ]}
-        actions={<><Link href="/mng/cms/bookings/new" className="admin-btn admin-btn--primary"><i className="ri-add-line" /> 예약 등록</Link><Link href="/mng/inquiries" className="admin-btn admin-btn--light"><i className="ri-customer-service-2-line" /> 문의관리</Link><Link href="/mng/products/new" className="admin-btn admin-btn--light"><i className="ri-golf-ball-line" /> 새 원가표</Link></>}
+        actions={<><Link href="/mng/flow" className="admin-btn admin-btn--primary"><i className="ri-flow-chart" /> 운영 흐름</Link><Link href="/mng/cms/bookings/new" className="admin-btn admin-btn--light"><i className="ri-add-line" /> 예약 등록</Link><Link href="/mng/inquiries" className="admin-btn admin-btn--light"><i className="ri-customer-service-2-line" /> 문의관리</Link><Link href="/mng/products/new" className="admin-btn admin-btn--light"><i className="ri-golf-ball-line" /> 새 원가표</Link></>}
       />
       {failed.length > 0 && <p role="status" className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-4 py-3 text-sm text-[var(--admin-text-muted)]"><i className="ri-error-warning-line mr-1 text-[var(--admin-warning)]" aria-hidden />지금 읽지 못한 자료가 있습니다: <b className="text-[var(--admin-text-strong)]">{failed.join(" · ")}</b>. 그 자료에서 나오는 숫자와 표는 비어 있습니다. 잠시 뒤 새로 고쳐 보세요.</p>}
+      {/* 운영 흐름 띠: 상품 등록부터 정산서까지 단계별 건수(화면이 뜬 뒤에 건수만 따로 읽는다) */}
+      <OpsFlowCard />
       {/* 업무 에이전트의 브리핑: 화면이 뜬 뒤에 따로 읽는다(문의 진행 기록을 모두 읽는 일이라 첫 화면을 늦추지 않게) */}
       <AgentBriefCard />
       <div className="grid gap-4 xl:grid-cols-3">

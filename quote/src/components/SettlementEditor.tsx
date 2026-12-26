@@ -232,8 +232,9 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
         {canStage && stage === "confirmed" && <><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("확정을 취소하고 다시 고칠 수 있게 할까요?") && save({ confirmed: false }, "확정을 취소했습니다")}>확정취소</button><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={closeStage}><i className="ri-lock-line" /> 정산마감</button></>}
         {canStage && closed && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("마감을 취소할까요? 정산확정 단계로 돌아갑니다.") && save({ closed: false }, "마감을 취소했습니다")}><i className="ri-lock-unlock-line" /> 마감취소</button>}
         <a href={`/api/settlements/${s.id}/export`} download className="admin-btn admin-btn--light" title={dirty ? "저장한 내용 기준으로 만들어집니다" : undefined}><i className="ri-file-excel-2-line" /> 정산서</a>
-        <Link href={docHref(s.id)} target="_blank" className="admin-btn admin-btn--light" title="고객에게 보낼 예약 확정서를 새 탭에서 엽니다(인쇄 · PDF). 저장한 내용 기준"><i className="ri-file-list-3-line" /> 확정서</Link>
-        <Link href={docHref(s.id, "itinerary")} target="_blank" className="admin-btn admin-btn--light" title="고객에게 보낼 여행 일정표를 새 탭에서 엽니다(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link>
+        {/* 문의에서 만든 예약의 확정서 · 일정표는 문의 진행의 문서(판 번호가 붙는다)라 화면 맨 위의 진행 띠가 연다 — 여기 단추는 그 밖의 예약에만 둔다 */}
+        {booking?.source !== "inquiry" && <><Link href={docHref(s.id)} target="_blank" className="admin-btn admin-btn--light" title="고객에게 보낼 예약 확정서를 새 탭에서 엽니다(인쇄 · PDF). 저장한 내용 기준"><i className="ri-file-list-3-line" /> 확정서</Link>
+        <Link href={docHref(s.id, "itinerary")} target="_blank" className="admin-btn admin-btn--light" title="고객에게 보낼 여행 일정표를 새 탭에서 엽니다(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link></>}
         {msg && <span className={`text-sm ${msg.ok ? "text-[var(--admin-success)]" : "text-red-600"}`}>{msg.text}</span>}
         {dirty && !msg && <span className="text-sm text-[var(--admin-warning)]">저장하지 않은 변경이 있습니다</span>}
         {!canStage && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("settlement.stage")}><i className="ri-lock-line" /> 확정·마감은 관리자가 합니다</span>}

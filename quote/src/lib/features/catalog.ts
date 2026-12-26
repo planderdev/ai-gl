@@ -18,7 +18,7 @@ export interface Feature {
 }
 export interface FeatureModule { id: string; label: string; icon: string; summary: string; features: Feature[] }
 
-export const FEATURES_AS_OF = "2026-12-25";
+export const FEATURES_AS_OF = "2026-12-26";
 
 /** 문의부터 분석까지 일이 흘러가는 순서(각 단계는 모듈로 이어진다) */
 export const FLOW: { label: string; module: string }[] = [
@@ -28,7 +28,7 @@ export const FLOW: { label: string; module: string }[] = [
 
 export const FEATURE_MODULES: FeatureModule[] = [
   {
-    id: "dashboard", label: "대시보드", icon: "ri-dashboard-line", summary: "월별 출발, 예약 인원, 공지, 오늘 챙길 일, 새 문의와 예약을 첫 화면에서 봅니다.",
+    id: "dashboard", label: "대시보드", icon: "ri-dashboard-line", summary: "운영 흐름의 단계별 건수, 월별 출발, 예약 인원, 공지, 오늘 챙길 일, 새 문의와 예약을 첫 화면에서 봅니다.",
     features: [
       { name: "머리줄 알림", desc: "어느 화면에서나 맨 위에 새 문의 · 결제를 기다리는 예약 · 결재를 기다리는 지출결의서 건수가 보입니다. 누르면 그 건만 걸러진 목록이 열립니다(결재는 결재할 수 있는 계정에만 보입니다).", href: "/mng" },
       { name: "오늘의 할 일", desc: "확정 전 문의(상담 · 견적), 결제를 기다리는 예약, 곧 출발하는 예약, 출발이 가까운데 미수가 남은 정산, 환불할 취소 예약, 지급요청, 결재·지급을 기다리는 결의서, 정산과 연결할 은행 입금을 건수로 보여 줍니다. 누르면 그 건수와 같은 목록이 열립니다.", href: "/mng" },
@@ -37,6 +37,15 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "최근 문의 · 최근 예약", desc: "새로 들어온 문의(모든 채널)와 예약(관리자 등록 · 고객 사이트)을 첫 화면에서 봅니다.", href: "/mng" },
       { name: "상품 · 운임 수집 현황", desc: "등록된 원가표와 항공 운임 수집 요청의 진행 상태를 봅니다.", href: "/mng" },
       { name: "사내 공지", desc: "부가정보에 올린 ‘게시’ 상태의 사내 공지가 첫 화면에 나옵니다.", href: "/mng/cms/staff-notices" },
+    ],
+  },
+  {
+    id: "flow", label: "운영 흐름", icon: "ri-flow-chart", summary: "상품 등록부터 정산서까지 일의 순서를 한 화면에 놓고, 거래마다 지금 있는 단계와 다음에 할 일을 보여 줍니다.",
+    features: [
+      { name: "운영 흐름 화면", desc: "상품 등록 → 예약 문의 → 견적서 발송 → 결제 확인 → 수배 → 확정서 · 일정표 → 정산서. 거래(문의 한 건 · 예약 한 건)가 지금 있는 단계에 놓이고, 줄을 누르면 그 일을 하는 화면이 열립니다. 단계를 누르면 그 단계의 거래만 모두 봅니다.", href: "/mng/flow", tags: ["auto"] },
+      { name: "첫 화면의 흐름 띠", desc: "첫 화면 맨 위에 단계마다 진행 중인 거래 수와 지금 챙길 일 수가 나옵니다. 누르면 운영 흐름 화면의 그 단계가 열립니다.", href: "/mng" },
+      { name: "거래의 진행 띠", desc: "예약 한 건의 화면과 정산 상세 맨 위에 문의 · 견적서 → 결제 → 수배 → 확정서 → 일정표 → 정산서 띠가 있습니다. 걸음마다 지금 상태가 보이고, 누르면 문의 진행의 그 탭 · 문서 · 정산이 열립니다.", href: "/mng/bookings/status" },
+      { name: "문의 진행 → 예약 · 정산", desc: "문의 진행 화면의 ‘다음 할 일’ 카드 끝에서 그 문의로 만들어진 예약 · 정산으로 바로 갑니다(입금 확인 뒤). 예약 목록 · 예약 수정 화면의 ‘진행 · 정산’ 단추도 같은 화면을 엽니다.", href: "/mng/inquiries" },
     ],
   },
   {

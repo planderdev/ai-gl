@@ -8,7 +8,7 @@ import VipMemberPanel from "@/components/VipMemberPanel";
 import { decodeId } from "@/lib/api";
 import { collectionById } from "@/lib/cms/schema";
 import { getItem, isSeedItem, withLinkedOptions } from "@/lib/cms/service";
-import { docHref } from "@/lib/trips/labels";
+import { docHref, ledgerHref } from "@/lib/trips/labels";
 import { currentActor } from "@/lib/auth/access";
 import { can, whoCan } from "@/lib/auth/roles";
 import { MEMBER_COLLECTION } from "@/lib/members/labels";
@@ -36,6 +36,7 @@ export default async function CmsEditPage({ params, searchParams }: PageProps<"/
   return (
     <>
       <PageHead crumb={c.label} title={title} desc={readOnly ? whoCan(c.writePerm!) : item ? `${c.singular} #${id} 수정` : `${c.singular} 등록`} actions={<>
+        {c.id === "bookings" && item && <Link href={ledgerHref(id)} className="admin-btn admin-btn--light" title="예약 한 건의 화면: 진행 띠 · 예약 정보 · 정산"><i className="ri-flow-chart" /> 진행 · 정산</Link>}
         {c.id === "bookings" && item && item.status !== "cancelled" && <><Link href={docHref(id)} className="admin-btn admin-btn--light" title="고객에게 보낼 예약 확정서(인쇄 · PDF). 저장한 내용 기준"><i className="ri-file-list-3-line" /> 확정서</Link><Link href={docHref(id, "itinerary")} className="admin-btn admin-btn--light" title="고객에게 보낼 여행 일정표(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link></>}
         {isSection && <Link href="/" target="_blank" className="admin-btn admin-btn--light" title="고객 사이트 첫 화면을 새 창으로 엽니다"><i className="ri-external-link-line" /> 고객 사이트에서 보기</Link>}
         <Link href={`/mng/cms/${c.id}`} className="admin-btn admin-btn--light"><i className="ri-arrow-left-line" /> 목록</Link>

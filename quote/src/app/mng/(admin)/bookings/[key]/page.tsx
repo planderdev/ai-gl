@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import BookingTabs from "@/components/BookingTabs";
+import DealFlowBar from "@/components/DealFlowBar";
 import PageHead from "@/components/PageHead";
 import SettlementEditor from "@/components/SettlementEditor";
 import StartSettlement from "@/components/StartSettlement";
@@ -12,6 +13,7 @@ import { todayKst } from "@/lib/crawler/airseoul";
 import { listVouchers, voucherCodeByLine } from "@/lib/expenses/service";
 import { krw } from "@/lib/format";
 import { flowHref } from "@/lib/inquiries/flow";
+import { dealSteps } from "@/lib/ops/flow";
 import { listPartners, staffNames } from "@/lib/partners/service";
 import { dayLabel } from "@/lib/period";
 import { products } from "@/lib/products/service";
@@ -19,7 +21,7 @@ import { STAGE_CHIP, STAGE_LABEL, stageOf } from "@/lib/settlements/calc";
 import { listSettlements } from "@/lib/settlements/service";
 import { tripDetail } from "@/lib/trips/detail";
 import { findTrip } from "@/lib/trips/docs";
-import { PROGRESS_CHIP, docHref, ledgerHref, progressSteps } from "@/lib/trips/labels";
+import { PROGRESS_CHIP, ledgerHref, progressSteps } from "@/lib/trips/labels";
 import { TRIP_STATUS_CHIP, TRIP_STATUS_LABEL } from "@/lib/trips/service";
 
 export const dynamic = "force-dynamic";
@@ -66,14 +68,14 @@ export default async function BookingLedgerPage({ params }: PageProps<"/mng/book
         ]}
         actions={<BookingTabs current="status" />}
       />
+      {/* 이 거래의 진행 띠: 문의 · 견적서 → 결제 → 수배 → 확정서 → 일정표 → 정산서. 걸음을 누르면 그 일을 하는 화면이 열린다 */}
+      <DealFlowBar steps={dealSteps({ key: t.key, bookingId: t.bookingId, inquiryId: t.inquiryId, status: t.status, saleAmount: t.saleAmount, receivable: t.receivable, progress: t.progress, settlement: st ? { id: st.id, stage: stageOf(st) } : null })} here="settle" />
       <section className="admin-card">
         <div className="admin-card__head flex-wrap">
           <div><h2>예약 정보</h2><p className="admin-card__desc mt-1">{fromInquiry ? "문의 진행에서 입금이 확인되어 만들어진 예약입니다. 금액 · 일정 · 상태는 문의 진행 화면에서 고칩니다." : t.bookingId ? "예약 목록의 예약입니다. 예약자 · 금액 · 상태는 ‘예약 수정’에서 고칩니다." : "예약 없이 정산 등록으로 만든 행사입니다."}</p></div>
           <div className="flex flex-wrap items-center gap-1.5">
             {t.inquiryId && <Link href={flowHref(t.inquiryId)} className="admin-btn admin-btn--primary admin-btn--xs"><i className="ri-chat-check-line" /> 문의 진행</Link>}
             {t.bookingId && <Link href={t.href} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-edit-line" /> 예약 수정</Link>}
-            {!off && <Link href={docHref(t.key)} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-file-list-3-line" /> 확정서</Link>}
-            {!off && <Link href={docHref(t.key, "itinerary")} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-route-line" /> 일정표</Link>}
           </div>
         </div>
         <div className="admin-card__body flex flex-col gap-4">

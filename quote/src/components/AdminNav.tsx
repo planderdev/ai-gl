@@ -6,6 +6,7 @@ import { can, type Permission, type Role } from "@/lib/auth/roles";
 
 /**
  * 관리자 메뉴. 여행사 업무가 흘러가는 순서(상품 → 상담·예약(정산 포함) → 고객 → 회계 → 인사 → 부가정보 → 사이트)로 묶는다.
+ * 그 순서를 거래별로 한 화면에 놓은 것이 ‘운영 흐름’(`/mng/flow`)이다 — 묶음의 순서를 바꾸면 운영 흐름의 단계 순서(`ops/flow.ts`)와 어긋나지 않는지 함께 본다.
  * 정산은 따로 묶지 않고 상담/예약 안에 둔다 — 예약 한 건 안에 그 정산이 들어 있다(`/mng/bookings/[key]`).
  * 한 화면은 한 묶음에만 둔다(같은 주소를 두 곳에 넣으면 두 묶음이 함께 펼쳐진다).
  */
@@ -15,6 +16,8 @@ type Group = { key: string; label: string; icon: string; href?: string; children
 const isSection = (c: Child | Section): c is Section => "section" in c;
 const MENU: Group[] = [
   { key: "dashboard", label: "대시보드", icon: "ri-dashboard-line", href: "/mng" },
+  // 운영 흐름: 상품 등록 → 예약 문의 → 견적서 → 결제 → 수배 → 확정서 · 일정표 → 정산서. 거래마다 지금 있는 단계와 다음 할 일을 한 화면에서 본다
+  { key: "flow", label: "운영 흐름", icon: "ri-flow-chart", href: "/mng/flow" },
   // 업무 에이전트: 문의마다 지금 할 일(브리핑)과 AI 채팅. 묶음에 넣지 않고 대시보드 바로 아래에 둔다(하루를 여기서 시작한다)
   { key: "agent", label: "업무 에이전트", icon: "ri-compass-3-line", href: "/mng/agent" },
   // 상품 = 원가표 기준 구조(국가 › 지역 › 상품군 › 원가표)와 그 단가·운임

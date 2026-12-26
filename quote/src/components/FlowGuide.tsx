@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AREA_ICON, CHECK_DOC_LABEL, URGENCY_CHIP, URGENCY_LABEL, type CheckDoc, type FlowTab, type Guide } from "@/lib/agent/guide";
 import { leftTokens, STEP_CATEGORY, type MessageTpl } from "@/lib/agent/messages";
@@ -8,7 +9,8 @@ import { leftTokens, STEP_CATEGORY, type MessageTpl } from "@/lib/agent/messages
  * 계산은 `agent/guide.ts`(브리핑 · AI 채팅과 같은 함수)가 하고, 여기서는 보여 주고 그 탭으로 옮기기만 한다. 안내 문구는 복사만 한다(보내지 않는다).
  */
 const DOCS: CheckDoc[] = ["quote", "booking", "confirm"];
-export default function FlowGuide({ guide, messages, fill, onTab, dirty }: { guide: Guide; messages: MessageTpl[]; fill: (body: string) => string; onTab: (t: FlowTab) => void; dirty: boolean }) {
+/** `ledgerHref` = 이 문의에서 만들어진 예약의 화면(예약 정보 + 정산). 입금이 확인되기 전에는 없다 */
+export default function FlowGuide({ guide, messages, fill, onTab, dirty, ledgerHref }: { guide: Guide; messages: MessageTpl[]; fill: (body: string) => string; onTab: (t: FlowTab) => void; dirty: boolean; ledgerHref?: string }) {
   const now = guide.steps.find((s) => s.state === "now");
   const first = useMemo(() => messages.find((m) => now && m.category === STEP_CATEGORY[now.key])?.id ?? "", [messages, now]);
   const [pick, setPick] = useState<string | null>(null);
@@ -21,12 +23,14 @@ export default function FlowGuide({ guide, messages, fill, onTab, dirty }: { gui
       <div className="admin-card__head flex-wrap gap-2"><h2 className="flex items-center gap-2"><i className="ri-compass-3-line" /> 다음 할 일</h2><span className="admin-card__desc">업무 에이전트가 이 문의의 진행 상태로 계산했습니다{dirty ? " · 저장하지 않은 수정은 저장한 뒤 반영됩니다" : ""}</span></div>
       <div className="admin-card__body space-y-3">
         <ol className="flex flex-wrap items-center gap-1 text-xs">
-          {guide.steps.map((s, i) => (
+          {guide.steps.map((s) => (
             <li key={s.key} className="flex items-center gap-1">
               <button type="button" onClick={() => onTab(s.tab)} className={`${s.state === "now" ? "admin-chip admin-chip--strong" : s.state === "done" ? "admin-chip admin-chip--success" : "admin-chip admin-chip--gray opacity-70"}`} aria-current={s.state === "now" ? "step" : undefined}>{s.state === "done" && <i className="ri-check-line" />}{s.label}</button>
-              {i < guide.steps.length - 1 && <i className="ri-arrow-right-s-line text-[var(--admin-text-soft)]" />}
+              <i className="ri-arrow-right-s-line text-[var(--admin-text-soft)]" />
             </li>
           ))}
+          {/* 마지막 걸음: 정산. 입금이 확인되면 예약 · 정산이 생기고, 그 화면으로 이어진다 */}
+          <li>{ledgerHref ? <Link href={ledgerHref} className="admin-chip" title="이 문의에서 만들어진 예약의 화면: 예약 정보 · 정산(지급 항목 · 입금 내역)"><i className="ri-calculator-line" />예약 · 정산 열기</Link> : <span className="admin-chip admin-chip--gray opacity-70" title="입금이 확인되면 예약과 정산이 자동으로 만들어집니다">정산 (입금 확인 뒤)</span>}</li>
         </ol>
         {guide.tasks.length ? (
           <ul className="divide-y divide-[var(--admin-border)] rounded-xl border border-[var(--admin-border)]">

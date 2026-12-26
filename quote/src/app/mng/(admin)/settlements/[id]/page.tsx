@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import DealFlowBar from "@/components/DealFlowBar";
 import PageHead from "@/components/PageHead";
 import SettlementEditor from "@/components/SettlementEditor";
 import SettlementTabs from "@/components/SettlementTabs";
 import { decodeId } from "@/lib/api";
+import { dealSteps } from "@/lib/ops/flow";
+import { stageOf } from "@/lib/settlements/calc";
 import { getSettlement, listSettlements } from "@/lib/settlements/service";
+import { findTrip } from "@/lib/trips/docs";
 import { listVouchers, voucherCodeByLine } from "@/lib/expenses/service";
 import { products } from "@/lib/products/service";
 import { listPartners, staffNames } from "@/lib/partners/service";
@@ -20,8 +24,9 @@ export const dynamic = "force-dynamic";
 export default async function SettlementPage({ params }: PageProps<"/mng/settlements/[id]">) {
   const s = await getSettlement(decodeId((await params).id));
   if (!s) notFound();
-  const [all, product, booking, partners, staff, actor, vouchers] = await Promise.all([
+  const [all, trip, product, booking, partners, staff, actor, vouchers] = await Promise.all([
     listSettlements(),
+    findTrip(s.id).catch(() => null), // 이 정산의 예약(행사) — 진행 띠에 쓴다. 읽지 못하면 띠만 빠진다
     s.productId ? products().get(s.productId) : null,
     s.bookingId ? recordCollection<SglBooking>("cms-bookings").get(s.bookingId).catch(() => null) : null,
     listPartners(), staffNames(), currentActor(), listVouchers(),
@@ -39,6 +44,7 @@ export default async function SettlementPage({ params }: PageProps<"/mng/settlem
         desc={<><Link href="/mng/settlements" className="font-bold text-[var(--admin-primary)]"><i className="ri-arrow-left-line" /> 정산 현황</Link> · {s.productName || "상품명 없음"} · {s.customerName} · {s.departDate} ~ {s.returnDate}</>}
         actions={<SettlementTabs current="list" />}
       />
+      {trip && <DealFlowBar steps={dealSteps({ key: trip.key, bookingId: trip.bookingId, inquiryId: trip.inquiryId, status: trip.status, saleAmount: trip.saleAmount, receivable: trip.receivable, progress: trip.progress, settlement: { id: s.id, stage: stageOf(s) } })} here="settle" />}
       <SettlementEditor key={s.updatedAt} initial={s} suppliers={suppliers} partnerActive={partnerActive} managers={[...new Set([...staff, ...all.map((x) => x.manager ?? "").filter(Boolean)])]} today={todayKst()} booking={s.bookingId ? { id: s.bookingId, cancelled: booking?.status === "cancelled", source: booking?.source } : null} hasProduct={!!product} canStage={can(actor?.role, "settlement.stage")} canPay={can(actor?.role, "line.pay")} canProfit={can(actor?.role, "profit.view")} voucherOf={voucherOf} />
     </>
   );

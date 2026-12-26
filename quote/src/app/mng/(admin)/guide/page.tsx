@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /** 사용 가이드(원가표부터 정산·회계까지). 내용은 고정 문서이고, 숫자와 예시 링크만 현재 데이터에서 가져온다 */
 const SECTIONS = [
-  ["structure", "구조 한눈에 보기"], ["menu", "메뉴 안내"], ["dashboard", "첫 화면(대시보드)"], ["agent", "업무 에이전트"], ["types", "원가표 유형 두 가지"], ["input", "입력표로 만들기"], ["import", "기존 원가표 가져오기"], ["sheet", "원가표 보기·고치기"], ["settings", "원가표 설정"],
+  ["structure", "구조 한눈에 보기"], ["menu", "메뉴 안내"], ["dashboard", "첫 화면(대시보드)"], ["flow", "운영 흐름"], ["agent", "업무 에이전트"], ["types", "원가표 유형 두 가지"], ["input", "입력표로 만들기"], ["import", "기존 원가표 가져오기"], ["sheet", "원가표 보기·고치기"], ["settings", "원가표 설정"],
   ["rates", "단가 고치기"], ["codes", "기초데이터 · 상품 코드"], ["export", "엑셀 받기"], ["groups", "상품군 관리"], ["fares", "항공 운임"], ["rules", "계산 규칙"], ["inquiries", "문의관리"], ["bookings", "예약 현황·라운딩·실적"], ["settlements", "정산"], ["accounting", "회계"], ["customers", "고객 분석"], ["base", "인사 · 부가정보"], ["faq", "자주 묻는 질문"],
 ] as const;
 
@@ -77,7 +77,7 @@ export default async function GuidePage() {
       </Section>
 
       <Section id="menu" icon="ri-menu-line" title="메뉴 안내">
-        <p>왼쪽 사이드바는 여행사 업무가 흘러가는 순서로 묶여 있습니다. 묶음을 누르면 펼쳐지고, 한 화면은 한 묶음에만 있습니다.</p>
+        <p>왼쪽 사이드바는 여행사 업무가 흘러가는 순서로 묶여 있습니다. 묶음을 누르면 펼쳐지고, 한 화면은 한 묶음에만 있습니다. 맨 위의 <Go href="/mng/flow">운영 흐름</Go>은 그 순서를 거래별로 한 화면에 놓은 것입니다.</p>
         <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
           <table className="admin-table">
             <thead><tr><th>묶음</th><th>들어 있는 화면</th></tr></thead>
@@ -116,6 +116,7 @@ export default async function GuidePage() {
       <Section id="dashboard" icon="ri-dashboard-line" title="첫 화면(대시보드)">
         <p>로그인하면 나오는 <Go href="/mng">종합 예약 현황</Go>입니다. 숫자와 줄을 누르면 그 조건으로 걸러진 화면이 열립니다.</p>
         <ul className="list-disc space-y-1 pl-5">
+          <li><b>운영 흐름</b> — 상품 등록 → 예약 문의 → 견적서 발송 → 결제 확인 → 수배 → 확정서 · 일정표 → 정산서. 단계마다 진행 중인 거래 수와 지금 챙길 일 수가 나오고, 단계를 누르면 <Go href="/mng/flow">운영 흐름</Go> 화면의 그 단계가 열립니다.</li>
           <li><b>월별 출발 현황</b> — 그 해 1~12월에 출발하는 예약의 판매금액(만원)과 인원입니다(취소 제외). 달 위에 올리면 그 달 값이 위에 나오고, 누르면 그 달의 예약 현황으로 갑니다. 화살표로 해를 바꿉니다.</li>
           <li><b>예약 현황</b> — 오늘 · 이번 달 · 올해에 <b>예약한</b> 인원과 건수(예약일 기준)와, 오늘 출발 · 오늘 귀국 · 여행 중인 예약입니다.</li>
           <li><b>공지사항</b> — 부가정보 › 사내 공지에서 ‘게시’한 글입니다.</li>
@@ -129,6 +130,31 @@ export default async function GuidePage() {
           <li><b>결재</b> — 결재상신된 지출결의서입니다. 결재완료를 할 수 있는 계정(관리자)에만 보입니다.</li>
         </ul>
         <p className="text-[13px] text-[var(--admin-text-muted)]">건수는 화면을 옮기거나 창으로 돌아올 때, 그리고 3분마다 다시 읽습니다. 방금 처리한 건은 1분쯤 뒤에 반영될 수 있습니다. 화면이 좁으면 이름은 숨고 아이콘과 숫자만 남습니다.</p>
+      </Section>
+
+      <Section id="flow" icon="ri-flow-chart" title="운영 흐름">
+        <p><Go href="/mng/flow">운영 흐름</Go>은 일이 흘러가는 순서를 한 줄로 놓은 화면입니다. 거래(문의 한 건 · 예약 한 건)마다 <b>지금 어느 단계인지</b>와 <b>다음에 할 일</b>이 보이고, 줄을 누르면 그 일을 하는 화면이 열립니다. 첫 화면 맨 위에도 같은 띠가 건수로 나옵니다.</p>
+        <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
+          <table className="admin-table">
+            <thead><tr><th>단계</th><th>여기서 하는 일</th><th>일하는 화면</th></tr></thead>
+            <tbody>
+              <tr><td className="whitespace-nowrap"><b>① 상품 등록</b></td><td>원가표(상품)를 만들고 판매가 · 출발 기간을 맞춥니다. 출발 기간이 30일 안에 끝나는 원가표를 알려 줍니다.</td><td><Go href="/mng/products">상품 구조 · 원가표</Go></td></tr>
+              <tr><td className="whitespace-nowrap"><b>② 예약 문의</b></td><td>새로 들어온 문의의 첫 상담.</td><td><Go href="/mng/inquiries">문의관리</Go></td></tr>
+              <tr><td className="whitespace-nowrap"><b>③ 견적서 발송</b></td><td>견적서(확인용)를 보내 회신을 받고, 견적서(결제용 · 최종)를 발행합니다.</td><td>문의 진행 › 견적서</td></tr>
+              <tr><td className="whitespace-nowrap"><b>④ 결제 확인</b></td><td>결제를 요청하고 입금을 확인합니다. 확인되면 예약 · 정산이 자동으로 생깁니다. 고객 사이트 · 관리자 등록 예약의 결제대기도 여기에 모입니다.</td><td>문의 진행 › 결제 · 예약 수정</td></tr>
+              <tr><td className="whitespace-nowrap"><b>⑤ 수배</b></td><td>항공 · 호텔 · 골프장 수배(입금 확인 뒤).</td><td>문의 진행 › 수배서</td></tr>
+              <tr><td className="whitespace-nowrap"><b>⑥ 확정서 · 일정표</b></td><td>확정서 · 일정표를 발행하고 출발 전까지 잔금 · 일행 명단 · 출발 안내를 챙깁니다.</td><td>문의 진행 › 확정서 · 예약 문서</td></tr>
+              <tr><td className="whitespace-nowrap"><b>⑦ 정산서</b></td><td>출발한 행사의 지급 항목 · 입금을 맞춰 정산을 마무리합니다. 정산확정 · 마감이 되면 흐름에서 빠집니다.</td><td>예약 한 건의 화면 › 정산</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li><b>자리는 저절로 정해집니다</b> — 문의에서 시작한 거래는 ‘아직 안 된 첫 걸음’의 단계에, 문의 없이 생긴 예약(고객 사이트 · 관리자 등록)은 예약 상태 · 출발일 · 정산 단계로 놓입니다. 할 일 문구는 업무 에이전트의 브리핑과 같은 계산입니다.</li>
+          <li><b>한 단계만 보기</b> — 위쪽 띠의 단계를 누르면 그 단계의 거래만 모두 보입니다. 전체 보기에서는 단계마다 급한 것부터 다섯 줄씩 나옵니다.</li>
+          <li><b>거래의 진행 띠</b> — 예약 한 건의 화면과 정산 상세 맨 위에 <b>문의 · 견적서 → 결제 → 수배 → 확정서 → 일정표 → 정산서</b> 띠가 있습니다. 걸음을 누르면 그 일을 하는 화면(문의 진행의 그 탭 · 문서 · 정산)이 열립니다. 문의 진행 화면의 ‘다음 할 일’ 카드 끝에는 <b>예약 · 정산 열기</b>가 붙습니다(입금 확인 뒤).</li>
+          <li><b>흐름에 넣지 않는 거래</b> — 출발일이 지났거나 오래 멈춘 문의, 출발일이 지난 결제대기 예약은 단계에 넣지 않고 화면 아래에 건수로 알립니다. 종료한 문의 · 취소한 예약 · 정산이 끝난 행사는 빠집니다.</li>
+        </ul>
+        <Tip>운영 흐름은 읽기만 하는 화면입니다. 단계를 넘기는 일(견적서 발행 · 입금 확인 · 수배 체크 · 출발 확정 · 정산확정)은 지금처럼 문의 진행 · 예약 · 정산 화면에서 합니다. 오늘 급한 일만 모아 보려면 <Go href="/mng/agent">업무 에이전트</Go>의 브리핑이 빠릅니다.</Tip>
       </Section>
 
       <Section id="agent" icon="ri-compass-3-line" title="업무 에이전트">
@@ -364,7 +390,7 @@ export default async function GuidePage() {
       </Section>
 
       <Section id="bookings" icon="ri-calendar-check-line" title="예약 현황·라운딩·실적">
-        <p><b>상담/예약</b>에는 예약을 한 건씩 고치는 <Go href="/mng/cms/bookings">예약 목록</Go> 외에, 예약과 정산을 한 줄로 합쳐 보는 조회 화면이 세 개 있습니다. 조회 화면에서는 고치지 않고, <b>예약번호를 누르면 그 예약의 화면(예약 정보 + 그 예약의 정산)</b>이 열립니다.</p>
+        <p><b>상담/예약</b>에는 예약을 한 건씩 고치는 <Go href="/mng/cms/bookings">예약 목록</Go> 외에, 예약과 정산을 한 줄로 합쳐 보는 조회 화면이 세 개 있습니다. 조회 화면에서는 고치지 않고, <b>예약번호를 누르면 그 예약의 화면(진행 띠 + 예약 정보 + 그 예약의 정산)</b>이 열립니다. 예약 목록의 <b>진행 · 정산</b> 단추도 같은 화면을 엽니다.</p>
         <div className="overflow-x-auto rounded-xl border border-[var(--admin-border)]">
           <table className="admin-table">
             <thead><tr><th>화면</th><th>보는 것</th></tr></thead>

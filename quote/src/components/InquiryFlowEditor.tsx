@@ -237,7 +237,7 @@ export default function InquiryFlowEditor(props: Props) {
         </div>
       </section>
 
-      <FlowGuide guide={guide} messages={props.messages ?? []} fill={(body) => fillMessage(body, inquiry, saved ? flow : null)} onTab={openTab} dirty={dirty} />
+      <FlowGuide guide={guide} messages={props.messages ?? []} fill={(body) => fillMessage(body, inquiry, saved ? flow : null)} onTab={openTab} dirty={dirty} ledgerHref={flow.bookingId ? `/mng/bookings/${encodeURIComponent(flow.bookingId)}#settlement` : undefined} />
 
       {/* ── 기본 정보 ── */}
       <Card title="예약 정보" desc="문서 4종에 함께 쓰이는 값입니다">
