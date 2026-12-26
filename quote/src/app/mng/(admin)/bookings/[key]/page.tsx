@@ -8,7 +8,7 @@ import SettlementEditor from "@/components/SettlementEditor";
 import StartSettlement from "@/components/StartSettlement";
 import { decodeId } from "@/lib/api";
 import { currentActor } from "@/lib/auth/access";
-import { can } from "@/lib/auth/roles";
+import { canActor } from "@/lib/auth/roles";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { listVouchers, voucherCodeByLine } from "@/lib/expenses/service";
 import { krw } from "@/lib/format";
@@ -51,7 +51,7 @@ export default async function BookingLedgerPage({ params }: PageProps<"/mng/book
   ]);
   const off = t.status === "cancelled", fromInquiry = !!t.inquiryId;
   const stage = st ? stageOf(st) : null;
-  const canProfit = can(actor?.role, "profit.view");
+  const canProfit = canActor(actor, "profit.view");
   const canStart = !st && !off && ISO.test(t.departDate) && t.people >= 1 && !!t.bookingId;
   return (
     <>
@@ -116,7 +116,7 @@ export default async function BookingLedgerPage({ params }: PageProps<"/mng/book
             partnerActive={Object.fromEntries(partners.map((x) => [x.name, x.active]))}
             managers={[...new Set([...staff, ...all.map((x) => x.manager ?? "").filter(Boolean)])]}
             booking={st.bookingId ? { id: st.bookingId, cancelled: off, source: fromInquiry ? "inquiry" : undefined } : null}
-            hasProduct={!!product} canStage={can(actor?.role, "settlement.stage")} canPay={can(actor?.role, "line.pay")} canProfit={canProfit}
+            hasProduct={!!product} canStage={canActor(actor, "settlement.stage")} canPay={canActor(actor, "line.pay")} canProfit={canProfit}
             voucherOf={Object.fromEntries([...voucherCodeByLine(vouchers)].filter(([k]) => k.startsWith(`${st.id}:`)))}
           />
         ) : (

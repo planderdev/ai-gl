@@ -479,7 +479,7 @@ export default function InquiryFlowEditor(props: Props) {
             </div>
           </Card>
           {canLocal && (
-            <Card title="현지 현금 수취 (공식 결제금액 + 알파)" tone="internal" desc="골프장 점심비처럼 현지에서 현금으로 받은 금액 · 관리자에게만 보이고 문서 · 매출 · 정산에는 들어가지 않습니다" actions={<Link href="/mng/inquiries/local-cash" className={xs}><i className="ri-list-check-2" /> 전체 현황</Link>}>
+            <Card title="현지 현금 수취 (공식 결제금액 + 알파)" tone="internal" desc="골프장 점심비처럼 현지에서 현금으로 받은 금액 · 관리자와 관리자가 열어 준 계정에만 보이고 문서 · 매출 · 정산에는 들어가지 않습니다" actions={<Link href="/mng/inquiries/local-cash" className={xs}><i className="ri-list-check-2" /> 전체 현황</Link>}>
               <p className="text-sm text-[var(--admin-text-muted)]">공식 결제금액 <b className="tabular-nums text-[var(--admin-text-strong)]">{won(sum.total)}</b>{(flow.localCash ?? []).length > 0 && <> + 현지 수취 <b className="tabular-nums text-[var(--admin-text-strong)]">{localCashSum(flow.localCash ?? []).map((x) => localMoney(x.currency, x.amount)).join(" + ")}</b></>}</p>
               {(flow.localCash ?? []).length > 0 && (
                 <div className="overflow-auto">

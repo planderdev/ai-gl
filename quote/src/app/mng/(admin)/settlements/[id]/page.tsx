@@ -16,7 +16,7 @@ import { recordCollection } from "@/lib/store/collection";
 import { todayKst } from "@/lib/crawler/airseoul";
 import type { SglBooking } from "@/lib/sgl/bookings";
 import { currentActor } from "@/lib/auth/access";
-import { can } from "@/lib/auth/roles";
+import { canActor } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +45,7 @@ export default async function SettlementPage({ params }: PageProps<"/mng/settlem
         actions={<SettlementTabs current="list" />}
       />
       {trip && <DealFlowBar steps={dealSteps({ key: trip.key, bookingId: trip.bookingId, inquiryId: trip.inquiryId, status: trip.status, saleAmount: trip.saleAmount, receivable: trip.receivable, progress: trip.progress, settlement: { id: s.id, stage: stageOf(s) } })} here="settle" />}
-      <SettlementEditor key={s.updatedAt} initial={s} suppliers={suppliers} partnerActive={partnerActive} managers={[...new Set([...staff, ...all.map((x) => x.manager ?? "").filter(Boolean)])]} today={todayKst()} booking={s.bookingId ? { id: s.bookingId, cancelled: booking?.status === "cancelled", source: booking?.source } : null} hasProduct={!!product} canStage={can(actor?.role, "settlement.stage")} canPay={can(actor?.role, "line.pay")} canProfit={can(actor?.role, "profit.view")} voucherOf={voucherOf} />
+      <SettlementEditor key={s.updatedAt} initial={s} suppliers={suppliers} partnerActive={partnerActive} managers={[...new Set([...staff, ...all.map((x) => x.manager ?? "").filter(Boolean)])]} today={todayKst()} booking={s.bookingId ? { id: s.bookingId, cancelled: booking?.status === "cancelled", source: booking?.source } : null} hasProduct={!!product} canStage={canActor(actor, "settlement.stage")} canPay={canActor(actor, "line.pay")} canProfit={canActor(actor, "profit.view")} voucherOf={voucherOf} />
     </>
   );
 }

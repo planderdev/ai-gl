@@ -237,8 +237,8 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
         <Link href={docHref(s.id, "itinerary")} target="_blank" className="admin-btn admin-btn--light" title="고객에게 보낼 여행 일정표를 새 탭에서 엽니다(인쇄 · PDF)"><i className="ri-route-line" /> 일정표</Link></>}
         {msg && <span className={`text-sm ${msg.ok ? "text-[var(--admin-success)]" : "text-red-600"}`}>{msg.text}</span>}
         {dirty && !msg && <span className="text-sm text-[var(--admin-warning)]">저장하지 않은 변경이 있습니다</span>}
-        {!canStage && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("settlement.stage")}><i className="ri-lock-line" /> 확정·마감은 관리자가 합니다</span>}
-        {!canPay && !closed && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("line.pay")}><i className="ri-lock-line" /> 지급완료 처리와 되돌리기, 지급완료된 줄의 수정·삭제는 관리자가 합니다</span>}
+        {!canStage && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("settlement.stage")}><i className="ri-lock-line" /> 확정·마감은 관리자나 관리자가 열어 준 계정이 합니다</span>}
+        {!canPay && !closed && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("line.pay")}><i className="ri-lock-line" /> 지급완료 처리와 되돌리기, 지급완료된 줄의 수정·삭제는 관리자나 관리자가 열어 준 계정이 합니다</span>}
         {open && linkLockCodes.length > 0 && <span className="text-xs text-[var(--admin-text-soft)]" title={linkedEditMessage(linkLockCodes)}><i className="ri-lock-line" /> 결의서에 올린 줄의 금액·거래처는 결의서를 지운 뒤 고칩니다</span>}
         {!closed && (open || canStage) && <span className="ml-auto" title={removeNote || undefined}><button type="button" className="btn-ghost" disabled={busy || !!removeNote} onClick={remove}><i className={removeNote ? "ri-lock-line" : "ri-delete-bin-line"} /> 정산 삭제</button></span>}
       </div>

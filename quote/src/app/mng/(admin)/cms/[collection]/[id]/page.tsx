@@ -10,7 +10,7 @@ import { collectionById } from "@/lib/cms/schema";
 import { getItem, isSeedItem, withLinkedOptions } from "@/lib/cms/service";
 import { docHref, ledgerHref } from "@/lib/trips/labels";
 import { currentActor } from "@/lib/auth/access";
-import { can, whoCan } from "@/lib/auth/roles";
+import { canActor, whoCan } from "@/lib/auth/roles";
 import { MEMBER_COLLECTION } from "@/lib/members/labels";
 import { adminLinksOf } from "@/lib/members/links-admin";
 import { VIP_APPLICATION_COLLECTION, memberMatchesOf, vipMatchesOf } from "@/lib/members/vip-match";
@@ -27,7 +27,7 @@ export default async function CmsEditPage({ params, searchParams }: PageProps<"/
   const item = id === "new" ? null : await getItem(c, id);
   if (id !== "new" && !item) notFound();
   // 기준정보는 관리자만 고친다(조회는 누구나). 거래처처럼 등록이 열려 있으면(createOpen) 새로 만드는 화면은 담당자도 쓴다
-  const readOnly = !!c.writePerm && !can((await currentActor())?.role, c.writePerm) && !(id === "new" && c.createOpen);
+  const readOnly = !!c.writePerm && !canActor(await currentActor(), c.writePerm) && !(id === "new" && c.createOpen);
   // 기본 항목은 지워도 코드 값이 다시 보이므로 삭제 대신 상태로 내린다
   const initial = item && isSeedItem(c, id) ? { ...item, __seed: true } : item;
   const defaults = { ...(c.defaults ?? {}), ...(typeof sp.type === "string" ? { type: sp.type, product_type: sp.type } : {}) };

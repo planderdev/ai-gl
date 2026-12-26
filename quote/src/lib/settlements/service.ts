@@ -5,7 +5,7 @@ import { computeRow } from "@/lib/pricing/engine";
 import { buildContext, products } from "@/lib/products/service";
 import { getSettings } from "@/lib/masters/service";
 import type { SglBooking } from "@/lib/sgl/bookings";
-import { ForbiddenError, assertCan, can, denyMessage, type Actor } from "@/lib/auth/roles";
+import { ForbiddenError, assertCan, canActor, denyMessage, type Actor } from "@/lib/auth/roles";
 import { lineKey, linkedEditMessage, linkedLockMessage, linkedRemoveMessage, voucherCodeByLine } from "@/lib/expenses/labels";
 import { linesFromCost, paidEditNote, paidLockMessage, paidRemoveNote, sameLineBody, salePerPersonOf, totalsOf } from "./calc";
 
@@ -132,7 +132,7 @@ function assertLinkedSame(linked: Map<string, string>, before: SettlementLine[],
   if (codes.length) throw new SettlementError(`${linkedEditMessage(codes, what)}${what === "line" ? " 손대지 않은 줄이라면 화면을 연 뒤에 바뀐 것이니, 새로 고친 뒤 다시 저장하세요." : ""}`);
 }
 /** 줄을 지급완료로 바꾸거나 지급완료를 되돌릴 수 있는 사람인가(`line.pay`). actor 가 없으면 권한 없음 */
-const mayPayLines = (actor?: Actor | null) => !!actor && can(actor.role, "line.pay");
+const mayPayLines = (actor?: Actor | null) => !!actor && canActor(actor, "line.pay");
 /**
  * 지급완료된 줄을 없애는 것은 지급완료를 되돌리는 것과 같다(지웠다 다시 넣으면 미지급이 된다) → `line.pay` 권한이 없으면 거절한다.
  * before 에 있던 지급완료 줄이 after 에 없으면 ForbiddenError(403). 구분은 가리지 않는다(구분만 바꿔 지우는 길을 남기지 않게).

@@ -36,7 +36,7 @@ export default async function LocalCashPage({ searchParams }: PageProps<"/mng/in
       <PageHead
         crumb="상담/예약"
         title="현지 현금 수취"
-        desc={<>골프장 점심비처럼 <b>현지에서 현금으로 받은 금액</b>(공식 결제금액 + 알파)을 건별로 모아 봅니다. 관리자 계정에만 보이는 화면이고, 이 금액은 견적 · 매출 · 정산 · 고객 문서에 들어가지 않습니다. 기록은 문의 진행 화면의 <b>결제</b> 탭에서 넣고 지웁니다.</>}
+        desc={<>골프장 점심비처럼 <b>현지에서 현금으로 받은 금액</b>(공식 결제금액 + 알파)을 건별로 모아 봅니다. 관리자와 관리자가 열어 준 계정에만 보이는 화면이고, 이 금액은 견적 · 매출 · 정산 · 고객 문서에 들어가지 않습니다. 기록은 문의 진행 화면의 <b>결제</b> 탭에서 넣고 지웁니다.</>}
         stats={[
           ...LOCAL_CURRENCIES.map((c) => ({ label: `수취 합계(${LOCAL_CURRENCY_LABEL[c]})`, value: localMoney(c, sums.find((x) => x.currency === c)?.amount ?? 0) })),
           { label: "수취 건수", value: `${rows.length.toLocaleString()}건` },

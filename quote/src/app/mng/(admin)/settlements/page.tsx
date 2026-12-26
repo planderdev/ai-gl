@@ -6,7 +6,7 @@ import { sumOf } from "@/lib/settlements/calc";
 import { productGroups, products } from "@/lib/products/service";
 import { staffNames } from "@/lib/partners/service";
 import { currentActor } from "@/lib/auth/access";
-import { can } from "@/lib/auth/roles";
+import { canActor } from "@/lib/auth/roles";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
 
@@ -20,7 +20,7 @@ export default async function SettlementsPage() {
   const options: ProductOption[] = list
     .map((p) => ({ id: p.id, name: p.name, region: p.region, group: groupName.get(p.groupId ?? "") ?? "미분류", dateFrom: p.dateFrom, dateTo: p.dateTo, nights: p.nights, land: p.saleType === "land" }))
     .sort((a, b) => a.region.localeCompare(b.region, "ko") || a.group.localeCompare(b.group, "ko") || a.name.localeCompare(b.name, "ko"));
-  const g = sumOf("전체", items), canProfit = can(user?.role, "profit.view");
+  const g = sumOf("전체", items), canProfit = canActor(user, "profit.view");
   return (
     <>
       <PageHead
@@ -37,7 +37,7 @@ export default async function SettlementsPage() {
         actions={<SettlementTabs current="list" />}
       />
       {sync.created > 0 && <p className="rounded-xl bg-[var(--admin-success-soft)] px-3 py-2 text-sm text-[var(--admin-success)]"><i className="ri-check-line" /> 결제된 고객 사이트 예약 {sync.created}건을 정산으로 만들었습니다.</p>}
-      <SettlementBoard items={items} products={options} today={todayKst()} user={user?.name ?? ""} canStage={can(user?.role, "settlement.stage")} canProfit={canProfit} cancelled={sync.cancelled} managers={staff} />
+      <SettlementBoard items={items} products={options} today={todayKst()} user={user?.name ?? ""} canStage={canActor(user, "settlement.stage")} canProfit={canProfit} cancelled={sync.cancelled} managers={staff} />
     </>
   );
 }

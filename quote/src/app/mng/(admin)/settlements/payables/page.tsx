@@ -8,7 +8,7 @@ import { oneOf } from "@/lib/period";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
 import { currentActor } from "@/lib/auth/access";
-import { can } from "@/lib/auth/roles";
+import { canActor } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ export default async function PayablesPage({ searchParams }: PageProps<"/mng/set
         ]}
         actions={<SettlementTabs current="payables" />}
       />
-      <PayableBoard key={status} initialStatus={status} items={items} today={todayKst()} voucherOf={voucherOf} canPay={can(actor?.role, "line.pay")} />
+      <PayableBoard key={status} initialStatus={status} items={items} today={todayKst()} voucherOf={voucherOf} canPay={canActor(actor, "line.pay")} />
     </>
   );
 }

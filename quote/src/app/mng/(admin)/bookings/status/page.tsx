@@ -9,7 +9,7 @@ import { tripDetail } from "@/lib/trips/detail";
 import { DETAIL_TABS, PROGRESS_CHIP, docHref, progressSteps } from "@/lib/trips/labels";
 import { dayLabel, hrefOf, inPeriod, isDay, md, oneOf, periodOf, shiftDays, str } from "@/lib/period";
 import { currentActor } from "@/lib/auth/access";
-import { can } from "@/lib/auth/roles";
+import { canActor } from "@/lib/auth/roles";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
 
@@ -115,7 +115,7 @@ export default async function BookingStatusPage({ searchParams }: PageProps<"/mn
           </table>
         </div>
       </section>
-      {detail && <TripDetailPanel d={detail} tab={tab} cat={str(sp.cat)} query={query} showProfit={can(actor?.role, "profit.view")} />}
+      {detail && <TripDetailPanel d={detail} tab={tab} cat={str(sp.cat)} query={query} showProfit={canActor(actor, "profit.view")} />}
     </>
   );
 }

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { currentActor } from "@/lib/auth/access";
-import { can, type Permission } from "@/lib/auth/roles";
+import { canActor, type Permission } from "@/lib/auth/roles";
 
-/** 정산관리 화면을 오가는 탭(서버 컴포넌트). perm 이 있는 탭은 그 권한이 있는 역할에게만 보인다 */
+/** 정산관리 화면을 오가는 탭(서버 컴포넌트). perm 이 있는 탭은 그 일이 열려 있는 계정에게만 보인다 */
 const TABS: readonly { key: string; label: string; href: string; icon: string; perm?: Permission }[] = [
   { key: "list", label: "정산 현황", href: "/mng/settlements", icon: "ri-file-list-3-line" },
   { key: "payables", label: "지급 내역", href: "/mng/settlements/payables", icon: "ri-bank-card-line" },
@@ -13,10 +13,10 @@ const TABS: readonly { key: string; label: string; href: string; icon: string; p
   { key: "report", label: "수익 현황", href: "/mng/settlements/report", icon: "ri-bar-chart-box-line", perm: "profit.view" },
 ];
 export default async function SettlementTabs({ current }: { current: "list" | "payables" | "receipts" | "receivables" | "refunds" | "statement" | "report" }) {
-  const role = (await currentActor())?.role;
+  const actor = await currentActor();
   return (
     <nav className="flex max-w-[640px] flex-wrap justify-end gap-1.5" aria-label="정산관리 화면">
-      {TABS.filter((t) => !t.perm || can(role, t.perm)).map((t) => <Link key={t.key} href={t.href} aria-current={t.key === current ? "page" : undefined} className={`admin-btn admin-btn--xs ${t.key === current ? "admin-btn--primary" : "admin-btn--light"}`}><i className={t.icon} /> {t.label}</Link>)}
+      {TABS.filter((t) => !t.perm || canActor(actor, t.perm)).map((t) => <Link key={t.key} href={t.href} aria-current={t.key === current ? "page" : undefined} className={`admin-btn admin-btn--xs ${t.key === current ? "admin-btn--primary" : "admin-btn--light"}`}><i className={t.icon} /> {t.label}</Link>)}
     </nav>
   );
 }

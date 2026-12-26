@@ -129,7 +129,7 @@ export default function PayableBoard({ items, today, voucherOf = {}, canPay, ini
           <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={busy || !pickedRows.length} onClick={makeVouchers} title="고른 줄을 거래처별 지출결의서로 올립니다"><i className="ri-file-paper-2-line" /> 결의서 만들기</button>
           <Link href="/mng/expenses" className="text-xs text-[var(--admin-primary)] hover:underline">지출결의서 보기</Link>
           {linkedShown > 0 && <span className="text-xs text-[var(--admin-text-muted)]"><i className="ri-lock-line" /> 결의서에 묶인 {linkedShown}줄은 지출결의서에서 지급처리·지급취소합니다</span>}
-          {!canPay && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("line.pay")}><i className="ri-lock-line" /> 지급완료 처리와 되돌리기는 관리자가 합니다</span>}
+          {!canPay && <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan("line.pay")}><i className="ri-lock-line" /> 지급완료 처리와 되돌리기는 관리자나 관리자가 열어 준 계정이 합니다</span>}
           {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
         </div>
         <div className="max-h-[68vh] overflow-auto">

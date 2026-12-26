@@ -145,7 +145,7 @@ export default function ExpenseBoard({ items, partners, codes, closed, today, ca
           <label className="flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">지급일 <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!h-8" /></label>
           {note && <span className="text-[var(--admin-text-muted)]">{note}</span>}
           {heldPicked.length > 0 && <span className="text-xs font-semibold text-[var(--admin-warning)]"><i className="ri-lock-line" /> {closedLockMessage(heldPicked.flatMap(lockOf), heldPicked.length)} (지급처리·지급취소 불가)</span>}
-          {(!canApprove || !canPay) && <span className="text-xs text-[var(--admin-text-soft)]"><i className="ri-lock-line" /> 결재완료·결재취소·지급처리·지급취소는 관리자가 합니다</span>}
+          {(!canApprove || !canPay) && <span className="text-xs text-[var(--admin-text-soft)]"><i className="ri-lock-line" /> 결재완료·결재취소·지급처리·지급취소는 관리자나 관리자가 열어 준 계정이 합니다</span>}
         </div>
         <div className="max-h-[68vh] overflow-auto">
           <table className="admin-table min-w-[1180px]">

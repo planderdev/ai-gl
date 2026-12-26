@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { can, type Permission, type Role } from "@/lib/auth/roles";
+import type { Permission } from "@/lib/auth/roles";
 
 /**
  * 관리자 메뉴. 여행사 업무가 흘러가는 순서(상품 → 상담·예약(정산 포함) → 고객 → 회계 → 인사 → 부가정보 → 사이트)로 묶는다.
@@ -10,7 +10,7 @@ import { can, type Permission, type Role } from "@/lib/auth/roles";
  * 정산은 따로 묶지 않고 상담/예약 안에 둔다 — 예약 한 건 안에 그 정산이 들어 있다(`/mng/bookings/[key]`).
  * 한 화면은 한 묶음에만 둔다(같은 주소를 두 곳에 넣으면 두 묶음이 함께 펼쳐진다).
  */
-type Child = { label: string; href: string; external?: boolean; newTab?: boolean; perm?: Permission; under?: string }; // perm 이 있으면 그 권한이 있는 역할에게만 보인다(화면도 서버에서 막는다). under = 메뉴에 없는 아래 화면(예약 한 건 · 예약 문서)이 열렸을 때도 이 줄을 켜는 주소 앞머리
+type Child = { label: string; href: string; external?: boolean; newTab?: boolean; perm?: Permission; under?: string }; // perm 이 있으면 그 일이 열려 있는 계정에게만 보인다(화면도 서버에서 막는다). under = 메뉴에 없는 아래 화면(예약 한 건 · 예약 문서)이 열렸을 때도 이 줄을 켜는 주소 앞머리
 type Section = { section: string }; // 묶음 안의 작은 제목
 type Group = { key: string; label: string; icon: string; href?: string; children?: (Child | Section)[] };
 const isSection = (c: Child | Section): c is Section => "section" in c;
@@ -65,12 +65,15 @@ const MENU: Group[] = [
     { section: "콘텐츠" },
     { label: "공지사항", href: "/mng/cms/notices" }, { label: "FAQ", href: "/mng/cms/faqs" }, { label: "배너관리", href: "/mng/cms/banners" },
   ] },
-  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/mng/cms/settings/general" }, { label: "결제 설정", href: "/mng/cms/settings/payment" }, { label: "취소/환불 설정", href: "/mng/cms/settings/cancellation" }, { label: "회계 설정", href: "/mng/cms/settings/accounting" }, { label: "상품 코드 설정", href: "/mng/cms/settings/product-code" }, { label: "알림 설정", href: "/mng/cms/settings/notify" }, { label: "에이전트 설정", href: "/mng/cms/settings/agent" }, { label: "API 설정", href: "/mng/cms/settings/api" }] },
+  { key: "setting", label: "설정", icon: "ri-settings-3-line", children: [{ label: "기본 설정", href: "/mng/cms/settings/general" }, { label: "결제 설정", href: "/mng/cms/settings/payment" }, { label: "취소/환불 설정", href: "/mng/cms/settings/cancellation" }, { label: "회계 설정", href: "/mng/cms/settings/accounting" }, { label: "상품 코드 설정", href: "/mng/cms/settings/product-code" }, { label: "알림 설정", href: "/mng/cms/settings/notify" }, { label: "에이전트 설정", href: "/mng/cms/settings/agent" }, { label: "API 설정", href: "/mng/cms/settings/api" }, { label: "계정 권한", href: "/mng/accounts", perm: "access.manage" }] }, // 계정 권한 = 담당자 계정마다 기능을 열어 주는 화면(지정된 관리자만)
   { key: "help", label: "도움말", icon: "ri-book-open-line", children: [{ label: "사용 가이드", href: "/mng/guide" }, { label: "기능소개서", href: "/mng/features" }] }, // 기능소개서 = 지금 제공하는 기능을 업무 영역별로 정리한 문서
 ];
 
-/** pending = 관리자 지정 전. 그동안에는 관리자를 지정해야 열리는 메뉴(현지 현금 수취)를 아무에게도 보여 주지 않는다 */
-export default function AdminNav({ role, pending = false }: { role: Role; pending?: boolean }) {
+/**
+ * allowed = 이 계정에 열려 있는 일(`allowedPerms(actor)` — 역할 + 관리자가 열어 준 기능, 관리자 지정 전에는 `named` 인 일이 빠진다).
+ * 서버가 계산해 넘긴다. 여기서 역할로 다시 계산하지 않는다(열어 준 기능이 메뉴에서 빠진다).
+ */
+export default function AdminNav({ allowed }: { allowed: readonly Permission[] }) {
   const path = usePathname();
   const isCur = (href: string) => {
     const p = href.split(/[?#]/)[0];
@@ -95,7 +98,7 @@ export default function AdminNav({ role, pending = false }: { role: Role; pendin
         const hasCur = cur?.group === m.key;
         const isOpen = open[m.key] ?? hasCur;
         // 권한으로 가린 뒤, 아래에 메뉴가 하나도 남지 않은 작은 제목은 뺀다
-        const visible = m.children.filter((c) => isSection(c) || !c.perm || can(role, c.perm, pending));
+        const visible = m.children.filter((c) => isSection(c) || !c.perm || allowed.includes(c.perm));
         const items = visible.filter((c, i) => !isSection(c) || (i + 1 < visible.length && !isSection(visible[i + 1])));
         return (
           <div key={m.key} className={`admin-nav__group ${isOpen ? "is-open" : ""} ${hasCur ? "is-current" : ""}`}>

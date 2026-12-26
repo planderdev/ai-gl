@@ -3,7 +3,7 @@ import { listVouchers } from "@/lib/expenses/service";
 import { listTrips } from "@/lib/trips/service";
 import { pendingBookings, pendingHref } from "@/lib/trips/dashboard";
 import { todayKst } from "@/lib/crawler/airseoul";
-import { can, type Role } from "@/lib/auth/roles";
+import { canActor, type Actor } from "@/lib/auth/roles";
 import { ALERTS, type AlertItem, type AlertKey } from "./labels";
 
 /**
@@ -33,9 +33,9 @@ async function count(): Promise<Counts> {
   };
 }
 
-/** 그 역할이 볼 알림만(결재는 결재할 수 있는 사람에게만) */
-export async function headerAlerts(role: Role | null | undefined): Promise<AlertItem[]> {
+/** 그 사람이 볼 알림만(결재는 결재할 수 있는 사람에게만 — 관리자와 관리자가 결재를 열어 준 계정) */
+export async function headerAlerts(actor: Pick<Actor, "role" | "pending" | "grants"> | null | undefined): Promise<AlertItem[]> {
   if (!g.__aiglAlerts || Date.now() - g.__aiglAlerts.at > TTL_MS) g.__aiglAlerts = await count();
   const c = g.__aiglAlerts;
-  return ALERTS.filter((a) => !a.perm || can(role, a.perm)).map((a) => ({ key: a.key, n: c.n[a.key], href: c.href[a.key] ?? a.href }));
+  return ALERTS.filter((a) => !a.perm || canActor(actor, a.perm)).map((a) => ({ key: a.key, n: c.n[a.key], href: c.href[a.key] ?? a.href }));
 }

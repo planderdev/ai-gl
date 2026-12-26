@@ -83,13 +83,13 @@ export default async function GuidePage() {
             <thead><tr><th>묶음</th><th>들어 있는 화면</th></tr></thead>
             <tbody>
               <tr><td className="whitespace-nowrap"><b>상품/행사</b></td><td>상품 구조 · 원가표, 새 원가표, 엑셀 가져오기, 단가, 항공 운임, 차량 요금표, <b>기초데이터</b>(기초데이터 · 상품 코드 · 국가 관리 · 지역 관리)</td></tr>
-              <tr><td className="whitespace-nowrap"><b>상담/예약</b></td><td>문의관리 · 현지 현금 수취(관리자만) · 예약 목록 · 예약 등록 · 예약 현황 · 예약 캘린더 · 라운딩·숙박 현황 · 여권 정보 보관 현황 · <b>정산</b>(정산 현황 · 수지계산서 · 수익 현황) · 입금 현황 · 환불 현황 · 미수 현황 · 실적 현황. 정산은 따로 묶지 않고 여기에 있습니다 — 예약 한 건 안에서 그 정산을 엽니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><b>상담/예약</b></td><td>문의관리 · 현지 현금 수취(관리자와 열어 준 계정) · 예약 목록 · 예약 등록 · 예약 현황 · 예약 캘린더 · 라운딩·숙박 현황 · 여권 정보 보관 현황 · <b>정산</b>(정산 현황 · 수지계산서 · 수익 현황) · 입금 현황 · 환불 현황 · 미수 현황 · 실적 현황. 정산은 따로 묶지 않고 여기에 있습니다 — 예약 한 건 안에서 그 정산을 엽니다.</td></tr>
               <tr><td className="whitespace-nowrap"><b>고객</b></td><td>고객 목록 · 고객 등록 · 고객 분석(여행 횟수 · 지역 상품 · 연령대 · 여행 기록) · 회원 목록(카카오 로그인으로 가입한 회원)</td></tr>
               <tr><td className="whitespace-nowrap"><b>회계</b></td><td>지출결의서 · 은행 입금 · 지급 내역(정산 항목별) · 거래처별 지급 현황</td></tr>
               <tr><td className="whitespace-nowrap"><b>인사</b></td><td>직원 · 부서</td></tr>
               <tr><td className="whitespace-nowrap"><b>부가정보</b></td><td>사내 공지 · 안내 문구 템플릿 · 거래처 · 교통편 · 유류할증료 · 로그인 이력</td></tr>
               <tr><td className="whitespace-nowrap"><b>사이트관리</b></td><td>고객 사이트 · 홈 주제 구역 · 포스터 상품 · 사이트 상품 · 이벤트 · VIP · 공지사항 · FAQ · 배너</td></tr>
-              <tr><td className="whitespace-nowrap"><b>설정 · 도움말</b></td><td>기본 · 결제 · 취소/환불 · 회계 · 상품 코드 · API 설정, 사용 가이드 · 기능소개서</td></tr>
+              <tr><td className="whitespace-nowrap"><b>설정 · 도움말</b></td><td>기본 · 결제 · 취소/환불 · 회계 · 상품 코드 · 알림 · 에이전트 · API 설정, <b>계정 권한</b>(관리자만 — 담당자 계정마다 맡은 일에 맞춰 결재 · 지급 · 정산 확정 · 수익 보기 같은 기능을 하나씩 열어 줍니다), 사용 가이드 · 기능소개서</td></tr>
             </tbody>
           </table>
         </div>

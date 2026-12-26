@@ -10,7 +10,7 @@ import { listSettlements } from "@/lib/settlements/service";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { krw } from "@/lib/format";
 import { currentActor } from "@/lib/auth/access";
-import { can } from "@/lib/auth/roles";
+import { canActor } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/mng/exp
         ]}
         actions={<AccountingTabs current="expenses" />}
       />
-      <ExpenseBoard key={status} initialStatus={status} accountOptions={accounts.list} canApprove={can(actor?.role, "voucher.approve")} canPay={can(actor?.role, "voucher.pay")} me={actor && !actor.pending ? actor.id : ""} items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} closed={settlements.filter((s) => s.closed).map((s) => s.id)} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
+      <ExpenseBoard key={status} initialStatus={status} accountOptions={accounts.list} canApprove={canActor(actor, "voucher.approve")} canPay={canActor(actor, "voucher.pay")} me={actor && !actor.pending ? actor.id : ""} items={items} codes={Object.fromEntries(settlements.map((s) => [s.id, s.code]))} closed={settlements.filter((s) => s.closed).map((s) => s.id)} partners={[...names.entries()].map(([name, bankInfo]) => ({ name, bankInfo })).sort((a, b) => a.name.localeCompare(b.name, "ko"))} today={todayKst()} />
     </>
   );
 }

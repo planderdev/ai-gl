@@ -2,7 +2,7 @@ import Link from "next/link";
 import PageHead from "@/components/PageHead";
 import PrintButton from "@/components/PrintButton";
 import { currentActor } from "@/lib/auth/access";
-import { can, canActor, whoCan } from "@/lib/auth/roles";
+import { can, canActor, isGrantable, whoCan } from "@/lib/auth/roles";
 import { FEATURE_MODULES, FEATURES_AS_OF, FLOW, PLANNED, TAG_LABEL, featureCount, tagCount, type Feature } from "@/lib/features/catalog";
 
 export const dynamic = "force-dynamic";
@@ -12,14 +12,14 @@ const PAGE_CSS = "@page { size: A4; margin: 12mm; }";
 
 /**
  * 기능소개서: 지금 제공하는 기능을 업무 영역별로 정리한 문서(목록은 `src/lib/features/catalog.ts`).
- * 인쇄하면 사이드바·버튼을 빼고 본문만 나간다. 관리자만 여는 화면은 담당자에게 링크 대신 잠금 표시를 보여 준다.
+ * 인쇄하면 사이드바·버튼을 빼고 본문만 나간다. 그 계정에 열려 있지 않은 화면은 링크 대신 잠금 표시를 보여 준다(관리자가 계정 권한에서 열어 주면 링크가 된다).
  */
 export default async function FeaturesPage() {
   const actor = await currentActor(), role = actor?.role;
   const labelOf = (id: string) => FEATURE_MODULES.find((m) => m.id === id)?.label ?? "";
   const open = (f: Feature) => {
     if (!f.href) return <span className="text-[var(--admin-text-soft)]">—</span>;
-    if (f.gated && f.perm && !canActor(actor, f.perm)) return <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan(f.perm)}><i className="ri-lock-line" /> {actor?.pending && can(role, f.perm) ? "관리자 지정 뒤에 열림" : "관리자 전용"}</span>;
+    if (f.gated && f.perm && !canActor(actor, f.perm)) return <span className="text-xs text-[var(--admin-text-soft)]" title={whoCan(f.perm)}><i className="ri-lock-line" /> {actor?.pending && can(role, f.perm) ? "관리자 지정 뒤에 열림" : isGrantable(f.perm) ? "이 계정에 열려 있지 않음" : "관리자 전용"}</span>;
     const cls = "feat-link whitespace-nowrap text-[13px] font-bold hover:underline";
     return f.newTab
       ? <a href={f.href} target="_blank" rel="noreferrer" className={cls}>새 창으로 열기 <i className="ri-external-link-line" /></a>
@@ -112,7 +112,7 @@ export default async function FeaturesPage() {
         </div>
       </section>
 
-      <p className="px-1 text-xs text-[var(--admin-text-soft)]">{FEATURES_AS_OF} 기준 · 표시: <span className="font-semibold">관리자</span> = 관리자 계정만 하는 일, <span className="font-semibold">자동</span> = 따로 입력하지 않아도 이어지는 처리, <span className="font-semibold">고객 화면</span> = 로그인 없이 고객이 보는 화면</p>
+      <p className="px-1 text-xs text-[var(--admin-text-soft)]">{FEATURES_AS_OF} 기준 · 표시: <span className="font-semibold">관리자</span> = 관리자 계정이 하는 일(설정 › 계정 권한에서 담당자 계정에 열어 줄 수 있습니다), <span className="font-semibold">자동</span> = 따로 입력하지 않아도 이어지는 처리, <span className="font-semibold">고객 화면</span> = 로그인 없이 고객이 보는 화면</p>
     </div>
   );
 }
