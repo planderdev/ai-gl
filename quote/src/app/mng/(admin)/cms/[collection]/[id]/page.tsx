@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import CmsForm from "@/components/CmsForm";
 import MemberLinksPanel from "@/components/MemberLinksPanel";
+import MemberVipPanel from "@/components/MemberVipPanel";
 import PageHead from "@/components/PageHead";
 import { decodeId } from "@/lib/api";
 import { collectionById } from "@/lib/cms/schema";
@@ -11,6 +12,7 @@ import { currentActor } from "@/lib/auth/access";
 import { can, whoCan } from "@/lib/auth/roles";
 import { MEMBER_COLLECTION } from "@/lib/members/labels";
 import { adminLinksOf } from "@/lib/members/links-admin";
+import { vipMatchesOf } from "@/lib/members/vip-match";
 import { SECTION_COLLECTION } from "@/lib/sgl/sections";
 import { SectionPreview, sectionForm } from "./section-form";
 
@@ -39,6 +41,8 @@ export default async function CmsEditPage({ params, searchParams }: PageProps<"/
       </>} />
       {isSection && item && <SectionPreview item={item} />}
       <CmsForm readOnly={readOnly} collection={isSection ? await sectionForm(c) : await withLinkedOptions(c)} item={initial ?? (Object.keys(defaults).length ? { ...defaults, __new: true } : null)} key={id} />
+      {/* 회원: 같은 휴대폰 번호의 VIP 사전신청(담당자에게 알려 주기만 한다 — 읽지 못해도 회원 수정 화면은 뜬다) */}
+      {c.id === MEMBER_COLLECTION && item && <MemberVipPanel memberName={String(item.name ?? "")} grade={String(item.grade ?? "")} lookup={await vipMatchesOf(item).catch(() => null)} />}
       {/* 회원: 마이페이지에 담긴 예약 · 문의와 예약 담아 주기(읽지 못해도 회원 수정 화면은 뜬다) */}
       {c.id === MEMBER_COLLECTION && item && <MemberLinksPanel memberId={id} links={await adminLinksOf(id).catch(() => ({ bookings: [], inquiries: [] }))} />}
     </>
