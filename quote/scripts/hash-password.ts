@@ -3,10 +3,10 @@
  *   npm run -s hash-password -- sglmkt            # 비밀번호 입력 후 Enter
  * 여러 계정은 콤마로 이어 붙인다: "a:pbkdf2$...,b:pbkdf2$..."
  */
-import { hashPassword } from "../src/lib/auth/session";
+import { hashPassword, normId } from "../src/lib/auth/session";
 
 async function main() {
-  const id = (process.argv[2] ?? "").trim().toLowerCase();
+  const id = normId(process.argv[2] ?? "");
   if (!id || /[:,\s]/.test(id)) throw new Error("사용법: npm run -s hash-password -- <아이디>  (아이디에 : , 공백 불가)");
   if (process.stdin.isTTY) process.stderr.write("비밀번호: ");
   let input = "";

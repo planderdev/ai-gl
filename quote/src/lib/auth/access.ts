@@ -1,4 +1,4 @@
-import { allowedIds, currentUser, displayName, hasOwnPassword, isAllowedId } from "./session";
+import { allowedIds, currentUser, displayName, hasOwnPassword, isAllowedId, normId } from "./session";
 import { ForbiddenError, assertCan, canActor, type Actor, type Permission } from "./roles";
 
 /**
@@ -7,7 +7,7 @@ import { ForbiddenError, assertCan, canActor, type Actor, type Permission } from
  * 다만 관리자를 지정해야만 열리는 일(`roles.ts` 의 `named` — 현지 현금 수취)은 그동안 아무에게도 열리지 않는다.
  * 역할은 세션 쿠키에 넣지 않고 요청마다 다시 읽으므로, 값을 바꿔 배포하면 다시 로그인하지 않아도 적용된다.
  */
-const norm = (id: string) => id.trim().toLowerCase();
+const norm = normId;
 const listed = () => [...new Set((process.env.LOGIN_ADMIN_IDS ?? "").split(",").map(norm).filter(Boolean))];
 
 /**

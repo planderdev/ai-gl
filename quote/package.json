@@ -16,7 +16,8 @@
     "crawl:airseoul": "tsx crawler/fares.ts --provider airseoul",
     "crawl:jejuair": "tsx crawler/fares.ts --provider jejuair",
     "seed:cms": "tsx scripts/seed-cms.ts",
-    "hash-password": "tsx scripts/hash-password.ts"
+    "hash-password": "tsx scripts/hash-password.ts",
+    "set-account": "tsx scripts/set-account.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

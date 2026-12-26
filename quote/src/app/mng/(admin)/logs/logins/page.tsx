@@ -57,7 +57,7 @@ export default async function LoginLogsPage({ searchParams }: PageProps<"/mng/lo
               {rows.slice(0, MAX_ROWS).map((l) => (
                 <tr key={l.id}>
                   <td className="whitespace-nowrap tabular-nums">{kst(l.at)}</td>
-                  <td className="font-bold text-[var(--admin-text-strong)]">{displayName(l.name)}{l.name.includes("@") && <span className="ml-1.5 text-xs font-normal text-[var(--admin-text-soft)]">{l.name}</span>}</td>
+                  <td className="font-bold text-[var(--admin-text-strong)]">{displayName(l.name)}{displayName(l.name) !== l.name && <span className="ml-1.5 text-xs font-normal text-[var(--admin-text-soft)]">{l.name}</span>}</td>
                   <td>{l.ok ? <span className="admin-chip admin-chip--success">성공</span> : <span className="admin-chip admin-chip--danger">실패</span>}</td>
                   <td className="text-[var(--admin-text-muted)]">{l.reason ?? "-"}</td>
                   <td className="tabular-nums text-[var(--admin-text-muted)]">{l.ip ?? "-"}</td>

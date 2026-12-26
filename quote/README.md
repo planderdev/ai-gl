@@ -446,14 +446,14 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 원가표 파일 생
 
 - 관리자 아이디를 환경 변수 `LOGIN_ADMIN_IDS`(콤마 구분, `LOGIN_ALLOWED_IDS` 와 같은 형식, 예 `owner@example.com,acct`)에 적는다. 적지 않은 계정은 담당자다. 세션 쿠키에 넣지 않고 요청마다 읽으므로, 값을 바꾸고 재배포하면 다시 로그인하지 않아도 적용된다.
 - **관리자 지정 전**: 적용되는 관리자가 한 명도 없으면(값이 비었거나, 적은 계정이 아래 조건에 맞지 않으면) 역할을 넣기 전과 똑같이 동작한다. 모든 계정과 크롤러 키 요청이 관리자로 통과하고, 화면 위쪽과 계정 표시에 ‘관리자 지정 전’ 안내가 나온다. 그래서 값을 넣기 전에 배포해도 아무도 막히지 않는다. **예외 — 관리자를 지정해야만 열리는 일**(2026-12-08 사용자 결정): 권한 정의에 `named` 표시가 있는 일(지금은 현지 현금 수취 `localfee.view` 하나)은 관리자 지정 전에 **아무에게도** 열리지 않는다(`can(role, perm, pending)` · `canActor(actor, perm)` — 숨겨야 하는 기록을 모든 계정이 보게 되는 일을 막는다). 이런 권한을 검사할 때는 관리자 지정 전 여부를 함께 넘겨야 하므로 서버 · 화면 모두 `canActor` 를 쓰거나 `can` 에 `pending` 을 넘긴다.
-- 운영에서는 **주인만 로그인할 수 있는 계정**만 관리자로 적용한다: 개별 비밀번호(`LOGIN_ACCOUNTS`)가 있거나, 공용 비밀번호(`APP_PASSWORD`)를 쓰는 허용 계정이 그 계정 하나뿐일 때. 공용 비밀번호를 여럿이 쓰면 남의 아이디로 로그인할 수 있기 때문이다. 로컬 개발(`next dev`)은 적힌 대로 적용한다.
+- 운영에서는 **주인만 로그인할 수 있는 계정**만 관리자로 적용한다: 개별 비밀번호(`LOGIN_ACCOUNTS` · `LOGIN_ACCOUNT_*`)가 있거나, 공용 비밀번호(`APP_PASSWORD`)를 쓰는 허용 계정이 그 계정 하나뿐일 때. 공용 비밀번호를 여럿이 쓰면 남의 아이디로 로그인할 수 있기 때문이다. 로컬 개발(`next dev`)은 적힌 대로 적용한다.
 - 인사 › 직원의 `login_id` 는 역할에 쓰지 않는다. 화면에서 바로 바꿀 수 있어 편하지만, 직원 정보를 고칠 수 있는 사람이 자기 역할을 올릴 수 있고 첫 관리자를 정할 방법이 따로 필요하며 요청마다 저장소를 읽어야 한다. 환경 변수는 바꿀 때 재배포가 필요한 대신 화면에서 바꿀 수 없다.
 - `currentActor()` 가 돌려주는 `Actor.pending` 은 ‘관리자 지정 전’이라는 표시다. 이때는 계정을 가릴 수 없으므로 사람을 가리는 규칙(본인이 상신한 결의서 결재 금지)을 적용하지 않는다.
 - 검사는 **서버**에서 한다. 권한은 `roles.ts` 의 `Permission` 에 정의하고, 서비스는 `assertCan(actor, 권한)`, API 라우트는 `currentActor()` · `requireActor()`, 페이지는 `requirePage()`(→ `forbidden()` → `src/app/(admin)/forbidden.tsx`)로 검사한다. 거절은 `ForbiddenError` → `handle` 이 **403 과 이유 문구**로 돌려준다. 화면은 같은 `can()` 으로 메뉴·버튼을 숨기거나 잠그기만 한다.
 - 단계 변경은 `setVoucherStatus` · `setStage` · `updateSettlement` · `removeSettlement` 가 지킨다. `updateSettlement` 는 단계가 실제로 바뀔 때와 줄이 지급완료로 바뀔 때만 역할을 보고, actor 없이 부르는 내부 호출(은행 입금 연결)은 단계를 바꿀 수 없다. 줄의 지급완료는 `payLines`(`opts.actor`)와 `updateSettlement` 가 `line.pay` 로 지키고, 지급완료된 줄이 없어지거나 내용이 바뀌는 일은 `updateSettlement` · `reloadCost` · `removeSettlement` 가 같은 권한으로 지킨다(위 “정산관리”).
 - 크롤러 키(`x-api-key`) 요청: 운임 수집·문의 등록 같은 기존 호출은 역할과 상관없이 그대로다. 관리자를 지정한 뒤에는 세션 없이 키만으로 위 표의 관리자 일(결재완료·정산 단계·줄의 지급완료·지급완료된 줄 수정과 삭제·기준정보 수정 등)을 할 수 없다(403).
 - 막지 않은 것: 지급 줄 하나하나의 금액(담당자가 줄을 넣고 고친다 — 2026-12-06 부터 건별 총경비·수익 합계는 관리자만 본다), 정산 줄의 지급요청과 그 취소(미지급 ↔ 지급요청), 정산중인 정산에서 지급완료되지 않은 줄을 고치거나 지우는 일과 그런 줄만 있는 정산을 지우는 일, 지급완료된 줄의 비고·직후불을 고치는 일, 결의서로 지급완료된 줄의 금액·거래처를 관리자가 고치는 일(실제 송금액으로 맞추는 일이 있어 그대로 두었다 — 결의서 금액과는 달라진다), 설정 화면. 결의서에 묶였지만 아직 지급완료가 아닌 줄의 금액·거래처는 2026-12-06 부터 누구도 고칠 수 없다(역할 규칙이 아니라 결의서와 맞추는 규칙 — 위 “정산관리”). 2026-12-06 부터 줄을 지급완료로 바꾸거나 되돌리는 일과 지급완료된 줄을 고치거나 지우는 일은 관리자만 한다(사용자 결정).
-- 운영에 적용하려면 `LOGIN_ADMIN_IDS` 를 넣고 재배포한다(`vercel env add LOGIN_ADMIN_IDS --environment production --force`). 관리자 계정이 공용 비밀번호를 다른 계정과 같이 쓰면 그 계정의 `LOGIN_ACCOUNTS` 항목도 만든다. `forbidden()` 은 `next.config.ts` 의 `experimental.authInterrupts` 로 켠다.
+- 운영에 적용하려면 `LOGIN_ADMIN_IDS` 를 넣고 재배포한다(`vercel env add LOGIN_ADMIN_IDS --environment production --force`). 관리자 계정이 공용 비밀번호를 다른 계정과 같이 쓰면 그 계정의 개별 비밀번호도 만든다(`npm run -s set-account` — 아래 “관리자 화면 계정 하나씩 만들기”). `forbidden()` 은 `next.config.ts` 의 `experimental.authInterrupts` 로 켠다.
 
 ## 크롤러 연동 API
 인증: `x-api-key: <CRAWLER_API_KEY>` (로컬에서 미설정이면 생략 가능, 운영은 필수)
@@ -670,6 +670,12 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 - 프로젝트: `planderdevs-projects/ai-gl` → https://ai-gl.ai (자체 도메인, 2026-12-08 연결 — 도메인은 클라이언트 명의, DNS 는 카페24. 연결 기록은 저장소 루트 `CLAUDE.md` 의 프로젝트 카드). Vercel 기본 주소 https://ai-gl.vercel.app 은 화면을 자체 도메인으로 넘기고 `/api/…` 만 그대로 받는다
 - 저장소: Vercel Blob(비공개 스토어 `ai-gl-data`) — `BLOB_READ_WRITE_TOKEN` 이 있으면 `src/lib/store/blob-collection.ts` 가 `.data` 대신 사용. 최초 데이터는 `npm run seed:blob`(로컬 `.data` 업로드, `--force` 로 덮어쓰기).
 - 접근 보호: `/mng/login` 에서 이름을 입력하면 서명 쿠키 세션(30일)이 발급된다(`src/lib/auth/session.ts`, `src/proxy.ts`). `LOGIN_ALLOWED_IDS`(콤마 구분 이메일)에 있는 계정만 로그인되며, `APP_PASSWORD` 를 설정하면 공용 비밀번호도 요구. 자기 비밀번호를 쓰는 계정은 `LOGIN_ACCOUNTS`(`아이디:해시` 콤마 구분)에 넣는다 — 해시는 `npm run -s hash-password -- <아이디>` 로 만들고(평문은 넣지 않음) `vercel env add LOGIN_ACCOUNTS --environment production --sensitive --force` 후 재배포. 서명 키는 `AUTH_SECRET`. 크롤러는 `CRAWLER_API_KEY` 헤더로 통과. 계정별 관리자 계정은 `LOGIN_ADMIN_IDS`(위 “계정 역할 · 권한”).
+- 관리자 화면 계정 하나씩 만들기(2026-12-26 사용자 요청): 계정 하나를 **환경 변수 한 쌍**으로 둔다 — `LOGIN_ACCOUNT_<꼬리>` = `아이디:해시`(Secret, 개별 비밀번호)와 `LOGIN_NAME_<꼬리>` = `아이디=표시 이름`(화면 · 이력 · 문서의 담당자 칸에 아이디 대신 보이는 이름, 예 ‘홍길동 부장’). `LOGIN_ACCOUNTS` · `LOGIN_NAMES`(여러 계정을 콤마로 이은 한 값)도 그대로 읽고, 같은 아이디가 양쪽에 있으면 계정별 변수가 앞선다. 만들고 · 고치고 · 지우는 일은 `npm run -s set-account` 로 한다(운영 Vercel 환경 변수를 바꾼다 — 비밀번호를 가진 사람이 자기 터미널에서 돌린다):
+  - 만들기 · 고치기: `npm run -s set-account -- "아이디=표시 이름" …` — 계정마다 비밀번호를 화면에 보이지 않게 두 번 받고(8자 이상) 해시만 보낸다. 비밀번호 칸에서 Enter 만 누르면 비밀번호는 그대로 두고 이름만 적는다(직함이 바뀌었을 때 · 공용 비밀번호를 쓰는 계정에 이름만 붙일 때). 같은 아이디로 다시 돌리면 같은 변수를 덮어쓴다(비밀번호 바꾸기).
+  - 지우기: `npm run -s set-account -- --rm 아이디 …`. 변수 이름만 보기: `--show 아이디 …`(꼬리는 아이디에서 정해진다 — 영문 아이디는 글자를 살리고 해시 6자를 붙인다, 한글 아이디는 해시 6자).
+  - **환경 변수는 새 배포부터 적용된다** — 돌린 뒤 재배포한다. 계정을 지우고 재배포하면 그 계정으로 받아 둔 세션도 만료(최대 30일) 전에 끊긴다(`verifySessionToken` 이 요청마다 허용 계정인지 다시 본다).
+  - 아이디는 한글도 된다(공백 · 콜론 · 콤마 · 등호 불가, 40자까지). 견줄 때 앞뒤 공백을 떼고 소문자 · 합친 한글(NFC)로 맞춘다(`normId`). 표시 이름은 보이는 이름일 뿐이다 — 로그인 허용 · 역할(`LOGIN_ADMIN_IDS`) · 본인 결재 금지는 아이디로만 본다. 이미 남은 이력 · 메모의 이름은 바뀌지 않는다(그때의 이름이 글자로 적혀 있다).
+  - 화면에서 계정을 만들거나 본인이 비밀번호를 바꾸는 기능은 없다(비밀번호는 이 명령을 돌리는 사람이 정해 전달한다). 로컬 `.env.local` 에 해시를 적을 때는 `$` 를 `\$` 로 적는다(Next 가 `$이름` 을 다른 변수로 바꿔 읽는다 — Vercel 환경 변수는 그대로 적는다).
 - 크롤러는 배포 서버에서 실행되지 않는다(Chrome 없음). 로컬에서 `npm run crawl -- --all --server https://ai-gl.vercel.app --api-key <CRAWLER_API_KEY>`.
 - 재배포: `vercel deploy --prod --yes`. 환경변수 확인: `vercel env ls`.
 - 자체 문의폼(`/sgl-inquiry`)은 환경 변수가 필요 없다. 설정 › 고객 사이트 › 문의폼 공개를 켜면 열린다.
