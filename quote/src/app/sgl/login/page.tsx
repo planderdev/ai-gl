@@ -32,12 +32,11 @@ export default async function LoginPage({ searchParams }: Props) {
       <div className="sgl-narrow" style={{ maxWidth: 440 }}>
         <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><span>로그인</span></nav>
         <h1 className="sgl-h1">로그인</h1>
-        <p className="sgl-sub" style={{ marginBottom: 32 }}>카카오 계정으로 로그인합니다. 처음이면 이름과 휴대폰 번호를 한 번 입력해요.</p>
+        <p className="sgl-sub" style={{ marginBottom: 32 }}>카카오 계정으로 간편하게 시작하기</p>
         <section className="sgl-panel sgl-panel--plain">
           {sp.left === "1" && <p className="sgl-alert sgl-alert--ok" role="status">회원 탈퇴가 끝났어요. 카카오 계정과의 연결도 함께 끊었습니다.</p>}
           {notice && <p className="sgl-alert sgl-alert--bad" role="alert">{notice}</p>}
           <a className="sgl-kakao" href={`${MEMBER_PATHS.start}?next=${encodeURIComponent(next)}`}><KakaoMark /> 카카오 로그인</a>
-          <p className="sgl-small" style={{ marginTop: 14 }}>카카오에서는 닉네임만 받습니다.</p>
         </section>
         {access.preview && <p className="sgl-note">관리자 미리보기입니다. 회원 로그인은 설정 › 고객 사이트 › 회원 로그인을 켜야 고객에게 열립니다.</p>}
         <p className="sgl-small" style={{ marginTop: 18 }}>로그인이 되지 않으면 고객센터 <a href={`tel:${config.tel}`}><b>{config.tel}</b></a> ({config.hours})로 연락해 주세요. 예약 확인은 로그인 없이 <Link href="/sgl/lookup"><u>예약 조회</u></Link>에서 할 수 있습니다.</p>
