@@ -19,12 +19,25 @@ function useSave() {
   return { run, msg };
 }
 
+/** 요일별 단가 칸 위에는 요일 글자 한 줄(leading-4)이 있다. 같은 줄의 이름 · 코드 · 지역 · 단추를 그만큼 내려 입력 칸끼리 높이를 맞춘다(칸이 옆으로 놓이는 넓은 화면에서만) */
+const ROW_TOP = "md:mt-4";
+
+/**
+ * 요일별 단가 일곱 칸. 요일은 칸 위에 적고, 자리가 넓으면 한 줄(7칸) · 좁으면 4칸 · 2칸으로 접힌다(화면 폭이 아니라 이 칸이 놓인 자리의 폭을 본다).
+ * 여섯 자리 금액(차량 원 단가)까지 잘리지 않게 안쪽 여백을 줄이고 숫자 증감 단추를 감춘다 — 위아래 화살표 키는 그대로 된다.
+ * 칸 폭에 위 한도(76px · 96px)를 둔 것은 자리 폭이 다른 줄(항목 줄과 ‘새 항목’ 줄)끼리 요일 칸이 어긋나지 않게 하려는 것이다.
+ */
 function RatesRow({ rates, onChange, unit }: { rates: WeekdayRates; onChange: (r: WeekdayRates) => void; unit: string }) {
   return (
-    <div className="flex flex-wrap gap-1">
-      {WEEKDAYS.map((w, i) => (
-        <label key={w} className={`text-xs ${i === 0 ? "text-red-500" : i === 6 ? "text-blue-600" : ""}`}>{w}<input type="number" value={rates[i as 0]} onChange={(e) => onChange({ ...rates, [i]: Number(e.target.value) })} className="ml-0.5 w-[72px]" title={unit} /></label>
-      ))}
+    <div className="@container">
+      <div className="grid grid-cols-[repeat(2,minmax(0,96px))] gap-x-1 gap-y-1.5 @[17rem]:grid-cols-[repeat(4,minmax(0,96px))] @[29rem]:grid-cols-[repeat(7,minmax(0,76px))]">
+        {WEEKDAYS.map((w, i) => (
+          <label key={w} className={`min-w-0 text-xs ${i === 0 ? "text-red-500" : i === 6 ? "text-blue-600" : ""}`}>
+            <span className="block text-center leading-4">{w}</span>
+            <input type="number" value={rates[i as 0]} onChange={(e) => onChange({ ...rates, [i]: Number(e.target.value) })} className="w-full min-w-0 !px-1.5 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" title={unit} />
+          </label>
+        ))}
+      </div>
     </div>
   );
 }
@@ -55,10 +68,10 @@ function WeekdayMasterEditor<T extends { id: string; name: string; region: strin
     <section className="card space-y-3">
       <div className="flex items-baseline gap-3"><h2 className="font-bold">{title}</h2><span className="text-xs text-neutral-500">{hint}</span><span className="ml-auto text-xs text-neutral-500">{msg}</span></div>
       {items.map((it) => { const d = drafts[it.id] ?? it; return (
-        <div key={it.id} className="grid gap-2 rounded border border-neutral-100 p-2 md:grid-cols-[180px_64px_110px_1fr_auto]">
-          <input value={d.name} onChange={(e) => setDrafts({ ...drafts, [it.id]: { ...d, name: e.target.value } })} />
-          <div><CodeBox value={d.code ?? ""} title={`${d.name} 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자)`} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, code: v } })} /></div>
-          <div><RegionSelect value={d.region} regions={regions} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, region: v } })} /></div>
+        <div key={it.id} className="grid gap-2 rounded border border-neutral-100 p-2 md:grid-cols-[180px_64px_110px_1fr_minmax(112px,auto)]">
+          <input value={d.name} onChange={(e) => setDrafts({ ...drafts, [it.id]: { ...d, name: e.target.value } })} className={ROW_TOP} />
+          <div className={ROW_TOP}><CodeBox value={d.code ?? ""} title={`${d.name} 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자)`} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, code: v } })} /></div>
+          <div className={ROW_TOP}><RegionSelect value={d.region} regions={regions} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, region: v } })} /></div>
           <div>
             <RatesRow rates={rates(d)} unit={unit} onChange={(r) => setDrafts({ ...drafts, [it.id]: { ...d, [ratesKey]: r } })} />
             <input value={d.memo ?? ""} placeholder="메모" onChange={(e) => setDrafts({ ...drafts, [it.id]: { ...d, memo: e.target.value } })} className="mt-1 w-full text-xs" />
@@ -79,14 +92,14 @@ function WeekdayMasterEditor<T extends { id: string; name: string; region: strin
               </div>
             )}
           </div>
-          <div className="flex gap-1"><button className="btn" onClick={() => run(() => post(api, d))}>저장</button><button className="btn-ghost" onClick={() => confirm(`${d.name} 삭제?`) && run(() => post(`${api}/${it.id}`, undefined, "DELETE"))}>삭제</button></div>
+          <div className={`flex gap-1 ${ROW_TOP}`}><button className="btn" onClick={() => run(() => post(api, d))}>저장</button><button className="btn-ghost" onClick={() => confirm(`${d.name} 삭제?`) && run(() => post(`${api}/${it.id}`, undefined, "DELETE"))}>삭제</button></div>
         </div>); })}
-      <div className="grid gap-2 rounded border border-dashed border-neutral-300 p-2 md:grid-cols-[180px_64px_110px_1fr_auto]">
-        <input placeholder="새 항목 이름" value={neu.name} onChange={(e) => setNeu({ ...neu, name: e.target.value })} />
-        <div><CodeBox value={neu.code} title="새 항목의 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자, 나중에 적어도 됩니다)" onChange={(v) => setNeu({ ...neu, code: v })} /></div>
-        <div><RegionSelect value={neu.region} regions={regions} onChange={(v) => setNeu({ ...neu, region: v })} /></div>
+      <div className="grid gap-2 rounded border border-dashed border-neutral-300 p-2 md:grid-cols-[180px_64px_110px_1fr_minmax(112px,auto)]">
+        <input placeholder="새 항목 이름" value={neu.name} onChange={(e) => setNeu({ ...neu, name: e.target.value })} className={ROW_TOP} />
+        <div className={ROW_TOP}><CodeBox value={neu.code} title="새 항목의 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자, 나중에 적어도 됩니다)" onChange={(v) => setNeu({ ...neu, code: v })} /></div>
+        <div className={ROW_TOP}><RegionSelect value={neu.region} regions={regions} onChange={(v) => setNeu({ ...neu, region: v })} /></div>
         <RatesRow rates={neu.rates} unit={unit} onChange={(r) => setNeu({ ...neu, rates: r })} />
-        <button className="btn" disabled={!neu.name || !neu.region} title={!neu.region ? "지역을 먼저 고르세요" : undefined} onClick={() => run(() => post(api, { name: neu.name, region: neu.region, ...(neu.code ? { code: neu.code } : {}), [ratesKey]: neu.rates })).then(() => setNeu({ ...neu, name: "", code: "" }))}>추가</button>
+        <button className={`btn md:justify-self-start ${ROW_TOP}`} disabled={!neu.name || !neu.region} title={!neu.region ? "지역을 먼저 고르세요" : undefined} onClick={() => run(() => post(api, { name: neu.name, region: neu.region, ...(neu.code ? { code: neu.code } : {}), [ratesKey]: neu.rates })).then(() => setNeu({ ...neu, name: "", code: "" }))}>추가</button>
       </div>
     </section>
   );
