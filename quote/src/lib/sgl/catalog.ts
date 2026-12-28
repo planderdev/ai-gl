@@ -1,5 +1,5 @@
 /**
- * SGL 고객 사이트(/sgl)에 보여 줄 상품 카탈로그. 관리자의 상품군·원가표·단가·설정에서 만든다.
+ * SGL 고객 사이트(/sgl)에 보여 줄 상품 카탈로그. 관리자의 상품군·여행상품·원가표·설정에서 만든다.
  * 고객에게는 판매가만 내려보낸다(원가·마진·운임 내역은 이 파일 밖으로 나가지 않는다).
  */
 import type { Product, ProductGroup, QuoteRow, SaleType } from "@/types";
@@ -60,7 +60,7 @@ const roundUp = (v: number, unit: number) => Math.ceil(v / unit) * unit;
 
 /**
  * 출발일 한 행의 고객 판매가.
- * 1) 원가표에 적은 실제 판매가(directSalePrice)  2) 없으면 원가 ÷ (1 − 마진) — 인디비 항공이 마감·미정이면 그룹 원가로 계산
+ * 1) 여행상품에 적은 실제 판매가(directSalePrice)  2) 없으면 원가 ÷ (1 − 마진) — 인디비 항공이 마감·미정이면 그룹 원가로 계산
  * 3) 둘 다 없으면 상담(가격 미정) 또는 마감
  */
 function publicDeparture(row: QuoteRow, p: Product, rule: PriceRule, bookableFrom: string): PublicDeparture {
@@ -168,8 +168,8 @@ export function findSheet(c: Catalog, sheetId: string) {
   return null;
 }
 /**
- * 예약한 원가표의 판매 유형(항공 포함 · 현지착). 판매 기간이 끝나 카탈로그에서 빠진 원가표도 찾는다.
- * 판매 유형만 돌려준다(원가·운임은 싣지 않는다). 원가표가 없으면 null.
+ * 예약한 여행상품의 판매 유형(항공 포함 · 현지착). 판매 기간이 끝나 카탈로그에서 빠진 여행상품도 찾는다.
+ * 판매 유형만 돌려준다(원가·운임은 싣지 않는다). 여행상품이 없으면 null.
  */
 export async function saleTypeOfSheet(c: Catalog, sheetId: string): Promise<SaleType | null> {
   if (!sheetId) return null;

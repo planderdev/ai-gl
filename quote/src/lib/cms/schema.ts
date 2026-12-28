@@ -99,7 +99,7 @@ export const COLLECTIONS: CollectionDef[] = [
     defaults: { status: "pending", payment_method: "card", payment_status: "pending", people: 1, refund_status: "none", status_logs: [] }, sortBy: { key: "created_at", dir: "desc" }, source: "admin/data/bookings.json",
     perRecord: true, legacySingle: true, exportable: true,
     sections: [
-      { title: "예약 정보", fields: [t("product_id", "상품(원가표) ID"), t("product_title", "상품명"), { name: "date", label: "출발일", type: "date" }, { name: "return_date", label: "귀국일", type: "date" }, n("people", "인원"), n("unit_price", "1인 요금"), n("total_price", "총 금액"), status(BOOKING_STATUS)] },
+      { title: "예약 정보", fields: [t("product_id", "상품(여행상품) ID"), t("product_title", "상품명"), { name: "date", label: "출발일", type: "date" }, { name: "return_date", label: "귀국일", type: "date" }, n("people", "인원"), n("unit_price", "1인 요금"), n("total_price", "총 금액"), status(BOOKING_STATUS)] },
       { title: "고객 정보", fields: [t("customer_name", "고객명"), t("customer_phone", "연락처"), t("customer_email", "이메일"), ta("companions", "동행자"), ta("request_note", "요청 사항")] },
       { title: "결제 정보", fields: [sel("payment_method", "결제 수단", [["card", "카드결제"], ["bank", "무통장입금"], ["onsite", "현장결제"], ["partial", "부분결제"]]), sel("payment_plan", "결제 구분", [["full", "전액"], ["deposit", "예약금"]]), sel("payment_status", "결제 상태", [["pending", "결제대기"], ["paid", "결제완료"], ["refunded", "환불완료"]]), n("payment_due", "결제 요청 금액"), n("payment_amount", "결제된 금액"), { name: "payment_date", label: "결제 일시", type: "datetime" }, n("deposit_amount", "예약금"), n("balance_amount", "잔금"), t("depositor_name", "입금자명"), t("bank_deadline", "입금 기한", { readonly: true }), t("pg_order_id", "PG 주문번호", { readonly: true }), t("pg_payment_key", "PG 결제키", { readonly: true }), t("pg_receipt_url", "영수증 URL", { readonly: true, full: true })] },
       { title: "취소 / 환불", fields: [ta("cancel_reason", "취소 사유"), { name: "cancel_date", label: "취소일", type: "date" }, sel("refund_status", "환불 상태", [["none", "없음"], ["requested", "요청"], ["done", "완료"]]), n("refund_amount", "환불 금액"), { name: "refund_date", label: "환불일", type: "date" }, ta("refund_memo", "환불 메모")] },
@@ -115,7 +115,7 @@ export const COLLECTIONS: CollectionDef[] = [
     defaults: { status: "new", contact_method: "phone" }, sortBy: { key: "created_at", dir: "desc" }, perRecord: true, exportable: true,
     sections: [
       { title: "문의자", fields: [t("name", "이름"), t("phone", "휴대폰"), sel("contact_method", "연락 방법", [["phone", "전화"], ["kakao", "카카오톡"]]), sel("status", "상태", [["new", "신규"], ["in_progress", "상담중"], ["confirmed", "출발 확정"], ["closed", "종료"], ["done", "상담완료(이전 값)"]])] },
-      { title: "문의 내용", fields: [t("region", "지역"), t("product_title", "관심 상품"), t("product_id", "상품(원가표) ID"), { name: "depart_date", label: "희망 출발일", type: "date" }, t("depart_text", "출발날짜(글)"), n("people", "인원"), ta("message", "문의 내용"), t("confirm_text", "출발 확정 내용"), b("revisit", "재방문 고객"), ta("admin_memo", "상담 메모")] },
+      { title: "문의 내용", fields: [t("region", "지역"), t("product_title", "관심 상품"), t("product_id", "상품(여행상품) ID"), { name: "depart_date", label: "희망 출발일", type: "date" }, t("depart_text", "출발날짜(글)"), n("people", "인원"), ta("message", "문의 내용"), t("confirm_text", "출발 확정 내용"), b("revisit", "재방문 고객"), ta("admin_memo", "상담 메모")] },
       { title: "동의 / 유입 경로", fields: [t("created_at", "접수 일시", { readonly: true }), t("privacy_consent_at", "개인정보 동의 일시", { readonly: true }), b("marketing_consent", "마케팅 수신 동의"), t("consent_version", "동의 문구 버전", { readonly: true }), t("consent_retention", "동의한 보유 기간 문구", { readonly: true, full: true }), t("utm_source", "utm_source", { readonly: true }), t("utm_medium", "utm_medium", { readonly: true }), t("utm_campaign", "utm_campaign", { readonly: true }), t("referrer", "유입 페이지", { readonly: true, full: true })] },
     ],
   },
@@ -177,7 +177,7 @@ export const COLLECTIONS: CollectionDef[] = [
     columns: [{ key: "name", label: "이름" }, { key: "slug", label: g === "regions" ? "지역 코드(슬러그)" : "슬러그" }, ...(g === "regions" ? [{ key: "country", label: "국가" }] : []), { key: "sort_order", label: "정렬", type: "number" as const }, { key: "is_active", label: "사용", type: "boolean" as const }],
     defaults: { sort_order: 1, is_active: 1 }, sortBy: { key: "sort_order", dir: "asc" }, source: "admin/data/taxonomy.json", sourceGroup: g,
     sections: [{ title: "정보", fields: [
-      t("name", "이름", g === "regions" ? { help: "단가 · 원가표의 지역 이름과 글자가 같아야 이어집니다. 쓰고 있는 지역의 이름을 바꾸면 그 지역의 상품 코드가 비게 됩니다." } : {}),
+      t("name", "이름", g === "regions" ? { help: "원가표 · 여행상품의 지역 이름과 글자가 같아야 이어집니다. 쓰고 있는 지역의 이름을 바꾸면 그 지역의 상품 코드가 비게 됩니다." } : {}),
       t("slug", g === "regions" ? "지역 코드(슬러그)" : "슬러그", g === "regions" ? { help: "상품 코드의 첫 자리에 들어갑니다. 공항 코드처럼 영문 3자로 적으세요(예: 다카마쓰 TAK). 영문 3자가 아닌 값(예: jeju · hokkaido)은 코드로 쓰지 않습니다. 다른 지역과 겹치지 않게 적으세요." } : {}),
       ...(g === "regions" ? [{ name: "country", label: "국가", type: "select" as const, options: [] as [string, string][], optionsFrom: "taxonomy-countries", help: "국가 관리에 등록한 국가에서 고릅니다." }] : []),
       n("sort_order", "정렬 순서"), sel("is_active", "사용 여부", [["1", "사용"], ["0", "미사용"]])] }],
@@ -226,7 +226,7 @@ COLLECTIONS.push({
     ] },
     // 읽는 곳은 `sgl/posters.ts` 의 `posterBookingOf`. 셋 중 하나라도 빠지면 그 포스터는 상담 문의만 받는다
     { title: "예약 받기(선택 — 비워 두면 상담 문의만)", fields: [
-      b("booking_on", "이 포스터로 예약 받기", { full: true, help: "켜고 아래 1인 요금과 출발일을 적으면 포스터 화면에 ‘예약하기’가 생깁니다. 금액은 원가표가 아니라 여기 적은 1인 요금 × 인원으로 계산되니, 포스터 그림의 금액과 같은지 확인한 뒤 켜세요. 인원 범위 · 온라인 예약 마감 일수 · 예약금 · 결제 수단 · 취소 규정은 고객 사이트 예약과 같은 설정을 씁니다." }),
+      b("booking_on", "이 포스터로 예약 받기", { full: true, help: "켜고 아래 1인 요금과 출발일을 적으면 포스터 화면에 ‘예약하기’가 생깁니다. 금액은 여행상품이 아니라 여기 적은 1인 요금 × 인원으로 계산되니, 포스터 그림의 금액과 같은지 확인한 뒤 켜세요. 인원 범위 · 온라인 예약 마감 일수 · 예약금 · 결제 수단 · 취소 규정은 고객 사이트 예약과 같은 설정을 씁니다." }),
       n("price", "1인 요금(원)", { help: "예: 1290000. 비우거나 0이면 예약을 받지 않습니다" }), n("nights", "숙박 일수(박)", { help: "예: 3. 귀국일(출발일 + 박 수) 계산에 씁니다. 비우면 귀국일을 적지 않습니다" }),
       list("departures", "출발일", "한 줄에 하나씩 2027-02-14 처럼 적습니다(60개까지). 지난 날짜와 온라인 예약 마감(출발 며칠 전 — 설정 › 고객 사이트)에 걸린 날짜는 고객 화면에서 빠집니다. 남은 출발일이 없으면 상담 문의만 받습니다."),
     ] },
@@ -317,7 +317,7 @@ COLLECTIONS.push(
 
 /**
  * 공통 기준 자료: 교통편(항공사 등 운송편 코드) · 유류할증료(항공사·노선·기간별 금액).
- * 원가표 계산이 읽지는 않는다 — 원가표의 월별 유택을 사람이 맞춰 볼 때 참고하는 자료다(`src/lib/surcharges/`).
+ * 여행상품 계산이 읽지는 않는다 — 여행상품의 월별 유택을 사람이 맞춰 볼 때 참고하는 자료다(`src/lib/surcharges/`).
  */
 export const CARRIER_KINDS = ["항공", "열차", "버스", "선박", "크루즈"];
 const CARRIER_EN: Record<string, string> = { RS: "Air Seoul", "7C": "Jeju Air", LJ: "Jin Air", TW: "T'way Air", KE: "Korean Air", OZ: "Asiana Airlines", BX: "Air Busan", ZE: "Eastar Jet" };
@@ -325,13 +325,13 @@ const SURCHARGE_USE: [string, string][] = [["active", "사용"], ["inactive", "�
 COLLECTIONS.push(
   {
     id: "carriers", label: "교통편", singular: "교통편", titleField: "name", searchFields: ["name", "code", "name_en", "kind", "partner"], statusField: "status", statusOptions: USE,
-    desc: "항공사·열차·버스·선박처럼 고객을 실어 나르는 운송편을 코드와 함께 적어 둡니다. 항공사는 원가표에 쓰는 두 자리 코드(예: 7C)와 같게 적으면 유류할증료 화면에 이름으로 나옵니다. 처음부터 들어 있는 항공사는 지울 수 없으니, 쓰지 않으면 상태를 ‘미사용’으로 바꾸세요.",
+    desc: "항공사·열차·버스·선박처럼 고객을 실어 나르는 운송편을 코드와 함께 적어 둡니다. 항공사는 여행상품에 쓰는 두 자리 코드(예: 7C)와 같게 적으면 유류할증료 화면에 이름으로 나옵니다. 처음부터 들어 있는 항공사는 지울 수 없으니, 쓰지 않으면 상태를 ‘미사용’으로 바꾸세요.",
     exportable: true,
     columns: [{ key: "name", label: "교통편명" }, { key: "code", label: "코드" }, { key: "kind", label: "구분" }, { key: "name_en", label: "영문명" }, { key: "route", label: "노선" }, { key: "partner", label: "거래처" }, { key: "status", label: "상태", type: "status" }, { key: "updated_at", label: "수정일", type: "date" }],
     defaults: { status: "active", kind: "항공", route: "국외" }, sortBy: { key: "code", dir: "asc" },
     seedItems: Object.entries(AIRLINES).map(([code, name]) => ({ id: `air-${code.toLowerCase()}`, code, name, kind: "항공", name_en: CARRIER_EN[code] ?? "", route: "국외", status: "active" })),
     sections: [
-      { title: "교통편", fields: [t("name", "교통편명"), t("code", "코드", { help: "항공사는 두 자리 코드(예: 7C). 원가표의 항공사 코드와 같게" }), sel("kind", "구분", CARRIER_KINDS.map((k) => [k, k])), sel("route", "노선", [["국외", "국외"], ["국내", "국내"]]), t("name_en", "영문명"), t("bsp_code", "BSP 코드", { help: "항공권 정산에 쓰는 세 자리 번호(있을 때만)" }), t("partner", "거래처", { help: "부가정보 › 거래처에 적은 이름과 같게" }), status(USE)] },
+      { title: "교통편", fields: [t("name", "교통편명"), t("code", "코드", { help: "항공사는 두 자리 코드(예: 7C). 여행상품의 항공사 코드와 같게" }), sel("kind", "구분", CARRIER_KINDS.map((k) => [k, k])), sel("route", "노선", [["국외", "국외"], ["국내", "국내"]]), t("name_en", "영문명"), t("bsp_code", "BSP 코드", { help: "항공권 정산에 쓰는 세 자리 번호(있을 때만)" }), t("partner", "거래처", { help: "부가정보 › 거래처에 적은 이름과 같게" }), status(USE)] },
       { title: "메모", fields: [ta("memo", "메모")] },
     ],
   },
@@ -342,7 +342,7 @@ COLLECTIONS.push(
     columns: [{ key: "airline", label: "항공사" }, { key: "region", label: "지역" }, { key: "origin", label: "출발 공항" }, { key: "arrive", label: "도착 공항(인)" }, { key: "leave", label: "귀국 출발 공항(아웃)" }, { key: "start_date", label: "적용 시작일", type: "date" }, { key: "end_date", label: "적용 종료일", type: "date" }, { key: "basis", label: "금액 기준" }, { key: "fuel_krw", label: "유류할증료(원)", type: "money" }, { key: "tax_krw", label: "택스(원)", type: "money" }, { key: "status", label: "상태", type: "status" }, { key: "memo", label: "비고" }],
     defaults: { status: "active", basis: "round", origin: "ICN" }, sortBy: { key: "start_date", dir: "desc" },
     sections: [
-      { title: "항공사 · 노선", fields: [t("airline", "항공사 코드", { help: "교통편의 코드(예: 7C). 원가표의 항공사 코드와 같게" }), t("region", "지역", { help: "예: 일본 · 다카마쓰" }), t("origin", "출발 공항", { help: "예: ICN. 비우면 그 항공사의 모든 출발지" }), t("arrive", "도착 공항(인)", { help: "예: TAK. 비우면 그 항공사의 모든 노선" }), t("leave", "귀국 출발 공항(아웃)", { help: "도착 공항과 같으면 비워 둡니다" })] },
+      { title: "항공사 · 노선", fields: [t("airline", "항공사 코드", { help: "교통편의 코드(예: 7C). 여행상품의 항공사 코드와 같게" }), t("region", "지역", { help: "예: 일본 · 다카마쓰" }), t("origin", "출발 공항", { help: "예: ICN. 비우면 그 항공사의 모든 출발지" }), t("arrive", "도착 공항(인)", { help: "예: TAK. 비우면 그 항공사의 모든 노선" }), t("leave", "귀국 출발 공항(아웃)", { help: "도착 공항과 같으면 비워 둡니다" })] },
       { title: "적용 기간 · 금액", fields: [{ name: "start_date", label: "적용 시작일", type: "date" }, { name: "end_date", label: "적용 종료일", type: "date", help: "비우면 종료일 없이 계속 적용" }, sel("basis", "금액 기준", [["round", "왕복"], ["oneway", "편도"]]), n("fuel_krw", "유류할증료(원)", { help: "1인 기준. 편도로 고르면 화면에서 두 배로 왕복 합계를 냅니다" }), n("tax_krw", "공항세 · 기타 택스(원)", { help: "1인 기준. 없으면 비워 둡니다" }), status(SURCHARGE_USE)] },
       { title: "메모", fields: [ta("memo", "비고", { help: "출처(항공사 공지 · 그룹 견적 날짜) 등" })] },
     ],
@@ -393,7 +393,7 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
   // 상품 코드(지역 → 항공 → 호텔 → 골프장 → 이동)의 빈 자리 표기. 읽는 곳은 `products/codes.ts` 의 `codeRule`. 칸 이름은 `pcode_` 로 시작하게 둔다(저장 API 가 형식을 본다)
   { id: "product-code", label: "상품 코드 설정", sections: [
     { title: "빈 자리 표기 — 구성에 없는 자리를 무엇으로 채울지", fields: [
-      t("pcode_no_air", "항공 미포함(현지착)", { help: "현지착 원가표의 항공 자리에 들어가는 글자입니다. 비우면 NON. 영문 · 숫자 1~4자(예: NON 또는 NO)." }),
+      t("pcode_no_air", "항공 미포함(현지착)", { help: "현지착 여행상품의 항공 자리에 들어가는 글자입니다. 비우면 NON. 영문 · 숫자 1~4자(예: NON 또는 NO)." }),
       t("pcode_no_hotel", "호텔 없음", { help: "호텔이 없는 구성의 호텔 자리. 비우면 00. 영문 · 숫자 1~4자." }),
       t("pcode_no_golf", "골프장 없음", { help: "골프 라운드가 없는 구성의 골프장 자리. 비우면 00. 영문 · 숫자 1~4자." }),
       t("pcode_no_vehicle", "이동(렌터카) 없음", { help: "차량 규칙이 없는 구성의 이동 자리. 비우면 00. 영문 · 숫자 1~4자." }),
@@ -406,7 +406,7 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
     { title: "회원 로그인(카카오)", fields: [b("member_login_open", "회원 로그인 공개", { full: true, help: "켜면 고객 사이트 머리줄에 ‘로그인’이 생기고 카카오 로그인으로 가입 · 로그인하고 마이페이지(/sgl/me — 예약 내역 · 문의 내역 · 내 정보)를 쓸 수 있습니다(/sgl/login). 꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 카카오 로그인 열쇠(환경 변수 KAKAO_REST_API_KEY)가 없으면 켜도 열리지 않습니다. 가입 화면의 문구와 개인정보 동의 문구를 확인한 뒤 켜세요. 가입한 회원은 고객 › 회원 목록에 쌓입니다." }),
       t("member_retention_text", "회원 정보 보유 기간(동의 문구)", { full: true, help: `가입 화면의 개인정보 동의 문구 가운데 ‘보유 기간’ 줄에 그대로 보이는 문장입니다. 회사 개인정보처리방침에 적힌 회원 정보 보유 기간을 그대로 적으세요(80자까지). 비워 두면 ‘${MEMBER_RETENTION_DEFAULT}’로 보입니다. 가입할 때 회원이 본 문장이 그 회원 기록에 남습니다.` })] },
     { title: "브랜드 · 상담 채널", fields: [t("sgl_brand_name", "브랜드명", { help: "비우면 SGL" }), t("sgl_tel", "고객센터 전화", { help: "비우면 1544-7567" }), t("sgl_hours", "상담 시간", { help: "비우면 평일 09:00~18:00" }), t("sgl_kakao_url", "카카오톡 채널 주소", { help: "https://pf.kakao.com/… 넣으면 상담 버튼이 생깁니다" }), t("sgl_instagram_url", "인스타그램 주소")] },
-    { title: "가격 노출", fields: [sel("sgl_price_mode", "판매가 기준", [["direct_first", "원가표의 실제 판매가 우선, 없으면 마진 판매가"], ["direct_only", "실제 판매가를 적은 날짜만 가격 공개"]]), n("sgl_price_margin", "마진 판매가에 쓸 마진(%)", { help: "비우면 원가표 마진 중 가장 높은 값" }), sel("sgl_price_round", "올림 단위(원)", [["1000", "1,000원"], ["10000", "10,000원"], ["100", "100원"]])] },
+    { title: "가격 노출", fields: [sel("sgl_price_mode", "판매가 기준", [["direct_first", "여행상품의 실제 판매가 우선, 없으면 마진 판매가"], ["direct_only", "실제 판매가를 적은 날짜만 가격 공개"]]), n("sgl_price_margin", "마진 판매가에 쓸 마진(%)", { help: "비우면 여행상품 마진 중 가장 높은 값" }), sel("sgl_price_round", "올림 단위(원)", [["1000", "1,000원"], ["10000", "10,000원"], ["100", "100원"]])] },
     { title: "예약 조건", fields: [n("sgl_min_people", "최소 인원", { help: "비우면 2명" }), n("sgl_max_people", "온라인 예약 최대 인원", { help: "비우면 8명 · 넘으면 상담으로 안내" }), n("sgl_booking_lead_days", "온라인 예약 마감(출발 며칠 전)", { help: "비우면 7일 · 그보다 임박한 출발일은 상담으로 안내" })] },
     { title: "사업자 정보(화면 아래)", fields: [t("sgl_company", "상호", { help: "비우면 주식회사 에스지엘" }), t("sgl_ceo", "대표자"), t("sgl_biz_no", "사업자등록번호"), t("sgl_tour_license", "관광사업 등록번호"), t("sgl_address", "주소", { full: true })] },
   ] },

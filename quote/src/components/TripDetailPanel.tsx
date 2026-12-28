@@ -133,7 +133,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
           </div>
         )}
 
-        {tab === "costs" && (!st || !totals ? <Empty>아직 정산이 없어 지급 항목이 없습니다. <Link href="/mng/settlements" className="font-bold text-[var(--admin-primary)] hover:underline">정산 현황</Link>에서 정산을 등록하면 원가표의 그 출발일 원가가 지급 항목으로 들어옵니다.</Empty> : !lines.length ? <Empty>이 정산에 지급 항목이 없습니다. {settleLink} 에서 넣습니다.</Empty> : (
+        {tab === "costs" && (!st || !totals ? <Empty>아직 정산이 없어 지급 항목이 없습니다. <Link href="/mng/settlements" className="font-bold text-[var(--admin-primary)] hover:underline">정산 현황</Link>에서 정산을 등록하면 여행상품의 그 출발일 원가가 지급 항목으로 들어옵니다.</Empty> : !lines.length ? <Empty>이 정산에 지급 항목이 없습니다. {settleLink} 에서 넣습니다.</Empty> : (
           <div className="space-y-3">
             <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-[var(--admin-text-muted)]">
               {showProfit && <span>총경비 <b className="tabular-nums text-[var(--admin-text-strong)]">{krw(totals.cost)}</b></span>}
@@ -172,7 +172,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
           </div>
         ))}
 
-        {tab === "arrange" && arrange && (arrange.reason ? <Empty>{arrange.reason === "cancelled" ? "취소된 예약이라 일정을 뽑지 않습니다." : arrange.reason === "nodate" ? "출발일이 없어 일정을 뽑을 수 없습니다." : "원가표와 이어져 있지 않아 일정을 알 수 없습니다. 예약 상세의 ‘상품(원가표) ID’를 채우면 날짜별 골프장 · 호텔이 나옵니다."}</Empty> : !arrange.rounds.length && !arrange.stays.length ? <Empty>원가표에 이 출발일의 골프 · 숙박 일정이 없습니다.</Empty> : (
+        {tab === "arrange" && arrange && (arrange.reason ? <Empty>{arrange.reason === "cancelled" ? "취소된 예약이라 일정을 뽑지 않습니다." : arrange.reason === "nodate" ? "출발일이 없어 일정을 뽑을 수 없습니다." : "여행상품과 이어져 있지 않아 일정을 알 수 없습니다. 예약 상세의 ‘상품(여행상품) ID’를 채우면 날짜별 골프장 · 호텔이 나옵니다."}</Empty> : !arrange.rounds.length && !arrange.stays.length ? <Empty>여행상품에 이 출발일의 골프 · 숙박 일정이 없습니다.</Empty> : (
           <div className="grid gap-5 xl:grid-cols-2">
             <div>
               <h3 className="mb-2 text-sm font-bold text-[var(--admin-text-strong)]">라운딩 <span className="font-medium text-[var(--admin-text-muted)]">{arrange.rounds.length}회</span></h3>
@@ -198,7 +198,7 @@ export default function TripDetailPanel({ d, tab, cat, query, showProfit }: { d:
                 </table>
               </div>
             </div>
-            <p className="text-xs text-[var(--admin-text-muted)] xl:col-span-2"><i className="ri-information-line" /> 원가표의 일정에 출발일을 대입한 값입니다. 수배 상태 · 티오프 시간 · 메모는 <Link href={hrefOf("/mng/bookings/rounds", { from: t.departDate, to: t.returnDate || t.departDate })} className="font-bold text-[var(--admin-primary)] hover:underline">라운딩·숙박 현황</Link>에서 바꿉니다.</p>
+            <p className="text-xs text-[var(--admin-text-muted)] xl:col-span-2"><i className="ri-information-line" /> 여행상품의 일정에 출발일을 대입한 값입니다. 수배 상태 · 티오프 시간 · 메모는 <Link href={hrefOf("/mng/bookings/rounds", { from: t.departDate, to: t.returnDate || t.departDate })} className="font-bold text-[var(--admin-primary)] hover:underline">라운딩·숙박 현황</Link>에서 바꿉니다.</p>
           </div>
         ))}
 

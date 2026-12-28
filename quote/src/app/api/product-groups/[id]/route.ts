@@ -13,7 +13,7 @@ export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/product
   if (!cur) return fail("not_found", 404);
   return json(await upsertGroup({ ...cur, ...r.data, id: cur.id }));
 });
-/** 하위 원가표는 지우지 않고 미분류로 돌린다 */
+/** 하위 여행상품은 지우지 않고 미분류로 돌린다 */
 export const DELETE = handle(async (_req: Request, ctx: RouteContext<"/api/product-groups/[id]">) => {
   const detached = await removeGroup(decodeId((await ctx.params).id));
   return json({ ok: true, detached });

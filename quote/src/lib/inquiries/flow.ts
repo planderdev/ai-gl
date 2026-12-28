@@ -197,7 +197,7 @@ export function fitDays(days: FlowDay[], want: number): FlowDay[] {
 }
 /** 처음 만드는 일정표(양식을 불러오기 전의 기본 줄). 항공 포함이면 첫날 · 마지막 날에 항공편 자리표를 넣는다. {골프} 는 날마다 넣는다 — 라운딩이 없는 날은 그 줄이 문서에서 빠진다 */
 export const defaultItinerary = (f: Pick<InquiryFlow, "departDate" | "returnDate" | "saleType">): FlowItinerary => defaultItineraryOf(Math.max(1, nightsOf(f) + 1), f.saleType !== "land");
-/** 아직 손대지 않은 일정표인가(기본 줄 그대로). 원가표를 불러올 때 판매 유형 · 박수에 맞는 기본 줄로 다시 만들어도 되는지 가린다 */
+/** 아직 손대지 않은 일정표인가(기본 줄 그대로). 여행상품을 불러올 때 판매 유형 · 박수에 맞는 기본 줄로 다시 만들어도 되는지 가린다 */
 export const isDefaultItinerary = (it: FlowItinerary) => [true, false].some((air) => JSON.stringify(it) === JSON.stringify(defaultItineraryOf(it.days.length, air)));
 function defaultItineraryOf(n: number, air: boolean): FlowItinerary {
   const days: FlowDay[] = Array.from({ length: n }, (_, i) => {

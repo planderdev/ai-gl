@@ -8,7 +8,7 @@ import { todayKst } from "@/lib/crawler/airseoul";
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * 거래처 지급 명세서 엑셀. ?name=거래처명&from=&to=&open=1(지급 전 항목만)&for=partner
- * - `for=partner`: **거래처 전달용** — 거래처에 보내 거래처 청구서와 맞춰 보는 명세서. 환율 · 원화 환산 · 비고 · 내부 원가표 이름을 싣지 않는다.
+ * - `for=partner`: **거래처 전달용** — 거래처에 보내 거래처 청구서와 맞춰 보는 명세서. 환율 · 원화 환산 · 비고 · 내부 여행상품 이름을 싣지 않는다.
  * - 그 밖(기본): **내부 확인용** — 송금 전에 우리 쪽에서 맞춰 보는 명세서. 거래처에 보내지 않는다.
  */
 export const GET = handle(async (req: Request) => {

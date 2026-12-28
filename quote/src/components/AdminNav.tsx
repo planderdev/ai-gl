@@ -20,16 +20,17 @@ const MENU: Group[] = [
   { key: "flow", label: "운영 흐름", icon: "ri-flow-chart", href: "/mng/flow" },
   // 업무 에이전트: 문의마다 지금 할 일(브리핑)과 AI 채팅. 묶음에 넣지 않고 대시보드 바로 아래에 둔다(하루를 여기서 시작한다)
   { key: "agent", label: "업무 에이전트", icon: "ri-compass-3-line", href: "/mng/agent" },
-  // 상품 = 원가표 기준 구조(국가 › 지역 › 상품군 › 원가표)와 그 단가·운임
+  // 상품 = 여행상품 기준 구조(국가 › 지역 › 상품군 › 여행상품)와, 여행상품이 쓰는 원가표(호텔 · 골프장 · 차량 · 항공 — 종류별 화면, 2026-12-28 사용자 지시)
   { key: "product", label: "상품/행사", icon: "ri-golf-ball-line", children: [
     { section: "상품" },
-    { label: "상품 구조 · 원가표", href: "/mng/products" }, { label: "새 원가표 만들기", href: "/mng/products/new" }, { label: "원가표 엑셀 가져오기", href: "/mng/products/new#import" }, { label: "입력표 빈 양식 받기", href: "/api/input-template", external: true },
-    { label: "전체 원가표 다운로드", href: "/api/export", external: true },
-    // 상품 코드를 만드는 기초데이터: 국가 → 지역 → 호텔 → 골프장 → 이동(차량) 순서로 등록한다(2026-12-08 회의). 호텔 · 골프장 · 차량의 등록은 아래 단가 화면
+    { label: "상품 구조 · 여행상품", href: "/mng/products" }, { label: "새 여행상품 만들기", href: "/mng/products/new" }, { label: "여행상품 엑셀 가져오기", href: "/mng/products/new#import" }, { label: "입력표 빈 양식 받기", href: "/api/input-template", external: true },
+    { label: "전체 여행상품 다운로드", href: "/api/export", external: true },
+    // 상품 코드를 만드는 기초데이터: 국가 → 지역 → 호텔 → 골프장 → 이동(차량) 순서로 등록한다(2026-12-08 회의). 호텔 · 골프장 · 차량의 등록은 아래 원가표 화면(종류별)
     { section: "기초데이터" },
     { label: "기초데이터 · 상품 코드", href: "/mng/products/codes" }, { label: "국가 관리", href: "/mng/cms/taxonomy-countries" }, { label: "지역 관리", href: "/mng/cms/taxonomy-regions" },
-    { section: "단가 · 운임" },
-    { label: "호텔·골프장·차량 단가", href: "/mng/masters" }, { label: "항공 운임·크롤러", href: "/mng/fares" }, { label: "차량 요금표(MK택시)", href: "/mng/vehicles" },
+    { section: "원가표" },
+    { label: "호텔 원가표", href: "/mng/masters/hotels" }, { label: "골프장 원가표", href: "/mng/masters/golf" }, { label: "차량 원가표", href: "/mng/masters/vehicles" }, { label: "항공 원가표", href: "/mng/fares" },
+    { label: "환율 · 마진 · 공휴일", href: "/mng/masters/settings" }, { label: "차량 요금표(MK택시)", href: "/mng/vehicles" },
   ] },
   // 문의(상담) → 예약 → 수배 → 정산 → 입금·미수 → 실적
   { key: "booking", label: "상담/예약", icon: "ri-calendar-check-line", children: [

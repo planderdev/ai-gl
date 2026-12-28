@@ -1,5 +1,5 @@
 /**
- * 기존 운영 사이트(sgl72.kr)의 상품을 상품군 + 원가표(현지착)로 옮긴다. 자료는 `scripts/data/sgl72-budget.json`(사람이 정리한 파일)에서 읽는다.
+ * 기존 운영 사이트(sgl72.kr)의 상품을 상품군 + 여행상품(현지착 — 예전 이름 ‘원가표’)으로 옮긴다. 자료는 `scripts/data/sgl72-budget.json`(사람이 정리한 파일)에서 읽는다.
  *
  *   npx tsx scripts/import-sgl72.ts --to http://localhost:3000                 # 미리 보기(아무것도 저장하지 않는다)
  *   npx tsx scripts/import-sgl72.ts --to https://ai-gl.vercel.app --apply      # 저장. 이미 있는 상품은 건너뛴다
@@ -7,7 +7,7 @@
  *
  * 열쇠는 환경 변수 CRAWLER_API_KEY, 없으면 `.data/.crawler-api-key` 파일에서 읽고 화면에 찍지 않는다.
  * - 날짜별 요금은 ‘실제 판매가’로 넣고, 요금이 없는 날은 표에서 뺀다(hidden) → 고객에게 자료에 있는 출발일만 보인다.
- * - 골프장을 정해 두지 않는다(원가표의 골프장 칸은 비우고 고객용 문구만 적는다). 골프 · 차량 원가가 비어 있으므로 관리자에 보이는 마진은 실제가 아니다 — 비고에 적어 둔다.
+ * - 골프장을 정해 두지 않는다(여행상품의 골프장 칸은 비우고 고객용 문구만 적는다). 골프 · 차량 원가가 비어 있으므로 관리자에 보이는 마진은 실제가 아니다 — 비고에 적어 둔다.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

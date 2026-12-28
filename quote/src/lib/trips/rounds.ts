@@ -6,8 +6,8 @@ import { arrangeOf } from "./labels";
 import type { Trip } from "./service";
 
 /**
- * 라운딩·숙박 현황 — 예약의 출발일을 원가표 일정에 대입해 날짜별 골프장·호텔을 뽑는다(읽기만).
- * 원가표와 이어지지 않은 예약은 일정을 알 수 없어 빠진다(unlinked 로 건수만 알려 준다).
+ * 라운딩·숙박 현황 — 예약의 출발일을 여행상품 일정에 대입해 날짜별 골프장·호텔을 뽑는다(읽기만).
+ * 여행상품과 이어지지 않은 예약은 일정을 알 수 없어 빠진다(unlinked 로 건수만 알려 준다).
  * 티오프 시간·메모·수배 상태는 담당자가 적는 값이라 따로 저장한다(라운딩은 컬렉션 `round-notes`, 숙박은 `stay-notes` — id 는 그 줄의 id).
  */
 export type TripLite = Pick<Trip, "key" | "code" | "href" | "customerName" | "people" | "productName" | "departDate" | "returnDate" | "status" | "requestNote">;
@@ -20,7 +20,7 @@ const nextDay = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); d.set
 export async function arrangementsOf(trips: Trip[]): Promise<{ rounds: RoundRow[]; stays: StayRow[]; unlinked: number }> {
   const cache = new Map<string, Promise<{ product: Product; ctx: QuoteContext } | null>>();
   const load = (id: string) => {
-    if (!cache.has(id)) cache.set(id, (async () => { const product = await products().get(id); return product ? { product, ctx: await buildContext(product) } : null; })().catch((e) => { console.error("[rounds] 원가표를 읽지 못했습니다", id, e); return null; }));
+    if (!cache.has(id)) cache.set(id, (async () => { const product = await products().get(id); return product ? { product, ctx: await buildContext(product) } : null; })().catch((e) => { console.error("[rounds] 여행상품을 읽지 못했습니다", id, e); return null; }));
     return cache.get(id)!;
   };
   const rounds: RoundRow[] = [], stays: StayRow[] = [];

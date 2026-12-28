@@ -86,7 +86,7 @@ export function flowChanges(before: Side, after: Side): string[] {
   const out: string[] = [];
   const t0 = quoteTotal(before), t1 = quoteTotal(after);
   if (t0 !== t1) out.push(`견적 총액 ${won(t0)} → ${won(t1)}`);
-  if (str(before.productId) !== str(after.productId)) out.push(str(after.productId) ? "원가표에서 불러옴" : "원가표 연결 지움");
+  if (str(before.productId) !== str(after.productId)) out.push(str(after.productId) ? "여행상품에서 불러옴" : "여행상품 연결 지움");
   for (const f of SCALARS) {
     if (str(before[f.key]) === str(after[f.key])) continue;
     out.push(f.hide ? `${f.label} 수정` : `${f.label} ${f.fmt ? f.fmt(before[f.key]) : shown(before[f.key])} → ${f.fmt ? f.fmt(after[f.key]) : shown(after[f.key])}`);

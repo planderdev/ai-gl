@@ -53,7 +53,7 @@ export default function SettlementBoard({ items, products, today, user, cancelle
   const allPicked = shownIds.length > 0 && shownIds.every((id) => picked.has(id));
   const pickedShown = shownIds.filter((id) => picked.has(id));
 
-  // 등록 창: 원가표·출발일·인원이 정해지면 그 날의 원가와 판매가를 미리 본다(지금 조건으로 받아 온 값만 쓴다)
+  // 등록 창: 여행상품·출발일·인원이 정해지면 그 날의 원가와 판매가를 미리 본다(지금 조건으로 받아 온 값만 쓴다)
   const pv = draft && draft.productId && /^\d{4}-\d{2}-\d{2}$/.test(draft.departDate) ? `${draft.productId}|${draft.departDate}|${Math.max(1, Math.round(num(draft.people)))}` : "";
   useEffect(() => {
     if (!pv) return;
@@ -171,7 +171,7 @@ export default function SettlementBoard({ items, products, today, user, cancelle
                   <td className="num whitespace-nowrap">{t.payLines ? <><span className={t.paidLines === t.payLines ? "text-[var(--admin-success)]" : ""}>{t.paidLines}/{t.payLines}</span>{t.unpaid > 0 && <span className="block text-xs text-[var(--admin-text-muted)]">미지급 {krw(t.unpaid)}</span>}</> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
                 </tr>
               ))}
-              {!shown.length && <tr><td colSpan={canProfit ? 17 : 9} className="py-10 text-center text-[var(--admin-text-muted)]">{rows.length ? "조건에 맞는 정산이 없습니다." : "아직 정산이 없습니다. 정산 등록을 눌러 원가표와 출발일을 고르면 그 날의 원가가 지급 항목으로 들어옵니다."}</td></tr>}
+              {!shown.length && <tr><td colSpan={canProfit ? 17 : 9} className="py-10 text-center text-[var(--admin-text-muted)]">{rows.length ? "조건에 맞는 정산이 없습니다." : "아직 정산이 없습니다. 정산 등록을 눌러 여행상품과 출발일을 고르면 그 날의 원가가 지급 항목으로 들어옵니다."}</td></tr>}
             </tbody>
             {shown.length > 0 && (
               <tfoot>
@@ -192,12 +192,12 @@ export default function SettlementBoard({ items, products, today, user, cancelle
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-4" onClick={() => setDraft(null)}>
           <form onSubmit={create} className="card my-6 w-full max-w-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between"><h3 className="text-base font-bold">정산 등록</h3><button type="button" className="btn-ghost" onClick={() => setDraft(null)}>닫기</button></div>
-            <p className="text-xs text-[var(--admin-text-muted)]">예약 한 건이 정산 한 건입니다. 원가표와 출발일을 고르면 그 날의 호텔·골프·차량·식비·항공 원가가 지급 항목으로 들어오고, 등록 뒤에 실제 금액으로 고칠 수 있습니다.</p>
+            <p className="text-xs text-[var(--admin-text-muted)]">예약 한 건이 정산 한 건입니다. 여행상품과 출발일을 고르면 그 날의 호텔·골프·차량·식비·항공 원가가 지급 항목으로 들어오고, 등록 뒤에 실제 금액으로 고칠 수 있습니다.</p>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="원가표" wide>
+              <Field label="여행상품" wide>
                 <select value={draft.productId} onChange={D("productId")} className="w-full">
                   {grouped.map(([g, list]) => <optgroup key={g} label={g}>{list.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.land ? "현지착" : "항공 포함"})</option>)}</optgroup>)}
-                  <option value="">원가표 없이 직접 등록</option>
+                  <option value="">여행상품 없이 직접 등록</option>
                 </select>
               </Field>
               {!draft.productId && <>
@@ -205,7 +205,7 @@ export default function SettlementBoard({ items, products, today, user, cancelle
                 <Field label="지역"><input value={draft.region} onChange={D("region")} className="w-full" placeholder="가고시마" /></Field>
                 <Field label="박수"><input type="number" min={0} max={60} value={draft.nights} onChange={D("nights")} className="w-full" /></Field>
               </>}
-              <Field label="출발일" hint={product ? `원가표 기간 ${product.dateFrom.slice(2)} ~ ${product.dateTo.slice(2)}` : undefined}><input type="date" required value={draft.departDate} onChange={D("departDate")} className="w-full" /></Field>
+              <Field label="출발일" hint={product ? `여행상품 기간 ${product.dateFrom.slice(2)} ~ ${product.dateTo.slice(2)}` : undefined}><input type="date" required value={draft.departDate} onChange={D("departDate")} className="w-full" /></Field>
               <Field label="인원"><input type="number" required min={1} max={999} value={draft.people} onChange={D("people")} className="w-full" /></Field>
               <Field label="예약자"><input required value={draft.customerName} onChange={D("customerName")} className="w-full" placeholder="대표 예약자 이름" /></Field>
               <Field label="담당자"><input list="stl-new-managers" value={draft.manager} onChange={D("manager")} className="w-full" /><datalist id="stl-new-managers">{managers.map((x) => <option key={x} value={x} />)}</datalist></Field>
@@ -216,8 +216,8 @@ export default function SettlementBoard({ items, products, today, user, cancelle
             {draft.productId && preview && (
               <div className="rounded-xl bg-[var(--admin-surface-muted)] p-3 text-sm">
                 <b>{draft.departDate} 출발 원가</b> · {draft.departDate} ~ {preview.returnDate}
-                <div className="mt-1 text-[var(--admin-text-muted)]">지급 항목 {preview.lineCount}줄{preview.cost != null && preview.costPerPerson != null && <> · 원가 합계 <b className="text-[var(--admin-text-strong)]">{krw(preview.cost)}원</b> (1인 {krw(preview.costPerPerson)}원)</>} · 원가표 판매가 1인 <b className="text-[var(--admin-text-strong)]">{preview.salePerPerson ? `${krw(preview.salePerPerson)}원` : "없음"}</b>{preview.salePerPerson > 0 && preview.cost != null && preview.costPerPerson != null && preview.cost > 0 ? ` · 예상 수익률 ${pct(1 - preview.costPerPerson / preview.salePerPerson)}` : ""}</div>
-                {!preview.inRange && <p className="mt-1 text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 원가표 출발 기간({preview.dateFrom} ~ {preview.dateTo}) 밖의 날짜입니다. 요금은 그 날짜 기준으로 계산하지만 맞는지 확인하세요.</p>}
+                <div className="mt-1 text-[var(--admin-text-muted)]">지급 항목 {preview.lineCount}줄{preview.cost != null && preview.costPerPerson != null && <> · 원가 합계 <b className="text-[var(--admin-text-strong)]">{krw(preview.cost)}원</b> (1인 {krw(preview.costPerPerson)}원)</>} · 여행상품 판매가 1인 <b className="text-[var(--admin-text-strong)]">{preview.salePerPerson ? `${krw(preview.salePerPerson)}원` : "없음"}</b>{preview.salePerPerson > 0 && preview.cost != null && preview.costPerPerson != null && preview.cost > 0 ? ` · 예상 수익률 ${pct(1 - preview.costPerPerson / preview.salePerPerson)}` : ""}</div>
+                {!preview.inRange && <p className="mt-1 text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 여행상품 출발 기간({preview.dateFrom} ~ {preview.dateTo}) 밖의 날짜입니다. 요금은 그 날짜 기준으로 계산하지만 맞는지 확인하세요.</p>}
                 {preview.airMissing && <p className="mt-1 text-[var(--admin-warning)]"><i className="ri-error-warning-line" /> 이 날짜의 항공 운임이 아직 없어 항공비는 0원으로 들어갑니다. 등록 뒤에 금액을 넣으세요.</p>}
               </div>
             )}

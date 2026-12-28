@@ -7,8 +7,8 @@ import { codeBoard } from "@/lib/products/codes-service";
 export const dynamic = "force-dynamic";
 
 /**
- * 기초데이터 · 상품 코드: 국가 → 지역 → 호텔 → 골프장 → 이동(차량) 순서로 코드를 등록하고, 그 코드로 만든 원가표별 상품 코드를 본다(2026-12-08 회의).
- * ?region= 으로 한 지역의 호텔 · 골프장 · 이동과 상품 코드만 본다. 단가(금액)는 싣지 않는다.
+ * 기초데이터 · 상품 코드: 국가 → 지역 → 호텔 → 골프장 → 이동(차량) 순서로 코드를 등록하고, 그 코드로 만든 여행상품별 상품 코드를 본다(2026-12-08 회의).
+ * ?region= 으로 한 지역의 호텔 · 골프장 · 이동과 상품 코드만 본다. 원가표(금액)는 싣지 않는다.
  */
 export default async function ProductCodesPage({ searchParams }: PageProps<"/mng/products/codes">) {
   const sp = await searchParams;
@@ -19,7 +19,7 @@ export default async function ProductCodesPage({ searchParams }: PageProps<"/mng
   const done = data.products.filter((p) => p.code.complete).length;
   const source: Record<CodeSlot, string> = {
     region: "지역 관리의 지역 코드 · 영문 3자",
-    air: `원가표의 항공사 코드 2자 · 현지착은 ${data.rule.noAir}`,
+    air: `여행상품의 항공사 코드 2자 · 현지착은 ${data.rule.noAir}`,
     hotel: `호텔 코드 2자 + 박수 2자리 · 없으면 ${data.rule.noHotel}`,
     golf: `골프장 코드 2자 · 없으면 ${data.rule.noGolf}`,
     vehicle: `차량 규칙 코드 2자 · 없으면 ${data.rule.noVehicle}`,
@@ -30,7 +30,7 @@ export default async function ProductCodesPage({ searchParams }: PageProps<"/mng
       <PageHead
         crumb="상품/행사 › 기초데이터"
         title="기초데이터 · 상품 코드"
-        desc={<>상품 코드는 <b>지역 → 항공 → 호텔 → 골프장 → 이동(렌터카)</b> 순서로, 등록해 둔 기초데이터의 코드를 이어 붙여 자동으로 만듭니다. 국가 → 지역 → 호텔 → 골프장 → 이동 순서로 코드를 적어 두면 원가표를 만들 때 코드가 저절로 붙습니다.</>}
+        desc={<>상품 코드는 <b>지역 → 항공 → 호텔 → 골프장 → 이동(렌터카)</b> 순서로, 등록해 둔 기초데이터의 코드를 이어 붙여 자동으로 만듭니다. 국가 → 지역 → 호텔 → 골프장 → 이동 순서로 코드를 적어 두면 여행상품을 만들 때 코드가 저절로 붙습니다.</>}
         stats={[
           { label: "지역 코드", value: `${data.regions.filter((r) => r.code).length} / ${data.regions.length}` },
           { label: "호텔 · 골프장 · 이동 코드", value: `${items.filter((x) => validCode(x.code)).length} / ${items.length}` },
@@ -55,10 +55,10 @@ export default async function ProductCodesPage({ searchParams }: PageProps<"/mng
             ))}
           </ol>
           <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--admin-text-muted)]">
-            <li>코드는 손으로 적지 않습니다. 원가표에서 고른 지역 · 항공사 · 호텔 · 골프장 · 차량의 코드로 만들어지고, 기초 코드를 고치면 그 코드를 쓰는 상품 코드도 함께 바뀝니다.</li>
+            <li>코드는 손으로 적지 않습니다. 여행상품에서 고른 지역 · 항공사 · 호텔 · 골프장 · 차량의 코드로 만들어지고, 기초 코드를 고치면 그 코드를 쓰는 상품 코드도 함께 바뀝니다.</li>
             <li><b>호텔 자리</b>는 호텔 코드 2자 + 박수 2자리입니다(사카이데 3박 → <b className="font-mono">SK03</b>). 호텔을 나눠 묵으면 호텔마다 <b>코드 앞글자 + 그 호텔 박수</b>를 숙박 순서대로 잇습니다(SK 2박 + JQ 1박 → <b className="font-mono">S2J1</b>).</li>
             <li><b>골프장 자리</b>는 골프장이 한 곳이면 그 코드 2자, 여러 곳이면 골프장마다 <b>코드 앞글자</b>를 라운드 순서대로 잇습니다(SH · EH · MG → <b className="font-mono">SEM</b>). 같은 골프장을 여러 번 쳐도 한 번만 들어갑니다.</li>
-            <li>박수는 호텔 자리에 들어가고, 그 밖의 옵션(홀수 · 기타 원가)은 코드에 넣지 않습니다. 구성과 박수가 같은 원가표는 코드가 같습니다.</li>
+            <li>박수는 호텔 자리에 들어가고, 그 밖의 옵션(홀수 · 기타 원가)은 코드에 넣지 않습니다. 구성과 박수가 같은 여행상품은 코드가 같습니다.</li>
             <li>현지착은 항공 자리에 <b className="font-mono">{data.rule.noAir}</b> 표기가 들어갑니다(기본 표기 NON 은 3자라 전체가 14자입니다). 호텔을 세 곳 이상 나눠 묵거나 골프장이 세 곳 이상이면 기준 길이를 넘고, 그때는 코드 옆에 글자 수가 표시됩니다(막지는 않습니다).</li>
             <li>코드를 아직 적지 않은 자리는 <span className="rounded bg-[var(--admin-warning-soft)] px-1 font-mono font-bold text-[var(--admin-warning)]">?</span> 로 보이고 그 상품 코드는 ‘미완성’으로 표시됩니다.</li>
           </ul>

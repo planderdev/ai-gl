@@ -130,8 +130,8 @@ export interface FlightLeg {
 }
 
 /**
- * 상위 상품(상품군) — 원가표 엑셀 파일 1개에 해당.
- * 국가 › 지역 › 상품군 › 원가표(Product, 시트) › 출발일별 행 순으로 내려간다.
+ * 상위 상품(상품군) — 여행상품 엑셀 파일 1개에 해당.
+ * 국가 › 지역 › 상품군 › 여행상품(Product, 시트) › 출발일별 행 순으로 내려간다.
  */
 export interface ProductGroup {
   id: string;
@@ -183,7 +183,7 @@ export interface Product {
   vehicleRuleId: string;
   extras?: ExtraCost[]; // 기타 원가(1인)
   note?: string; // 헤더 비고(추천 조합 등)
-  /** 고객 사이트에 보이는 문구(원가 계산 · 엑셀에는 쓰지 않는다). 비우면 원가표 구성에서 만든 문구만 보인다 */
+  /** 고객 사이트에 보이는 문구(원가 계산 · 엑셀에는 쓰지 않는다). 비우면 여행상품 구성에서 만든 문구만 보인다 */
   publicCourse?: string; // 골프장을 정해 두지 않은 일정의 골프장 문구. 예: 사카이데 · 고토히라 중 한 곳
   publicIncludes?: string[]; // 자동으로 만든 포함 사항 뒤에 더 적을 줄(조식 · 공항 송영 등)
   publicNotes?: string[]; // 알아 두실 점
@@ -391,7 +391,7 @@ export interface InquiryFlow {
   title: string; // 상품명
   agent: string; // 대리점(직판 등)
   manager: string; // 담당(연락처)
-  productId?: string; // 불러온 원가표
+  productId?: string; // 불러온 여행상품
   saleType: "" | "air" | "land";
   departDate: string;
   returnDate: string;
@@ -462,11 +462,11 @@ export interface SettlementLine {
   payRequestDate?: string; // 지급요청일
   payDate?: string; // 지급일자
   memo?: string;
-  source: "cost" | "manual"; // 원가표에서 가져온 줄 / 직접 넣은 줄
+  source: "cost" | "manual"; // 여행상품에서 가져온 줄 / 직접 넣은 줄
 }
 /**
  * 정산 한 건 = 예약(행사) 한 건. 판매금액에서 거래처별 지급액을 빼 수익을 낸다.
- * 흐름: 예약 결제 → 원가표에서 항목 가져오기 → 거래처별 지급 → 정산확정 → 마감.
+ * 흐름: 예약 결제 → 여행상품에서 항목 가져오기 → 거래처별 지급 → 정산확정 → 마감.
  */
 /** 고객 입금 한 건(계약금·잔금 등) */
 export interface SettlementReceipt {
@@ -480,7 +480,7 @@ export interface Settlement {
   id: string;
   code: string; // 정산번호(S-261201-01)
   bookingId?: string; // 고객 사이트 예약(cms-bookings)의 id
-  productId?: string; // 원가표
+  productId?: string; // 여행상품
   productName: string;
   region: string;
   customerName: string;

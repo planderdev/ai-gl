@@ -56,7 +56,7 @@ const Field = ({ label, children, wide, hint }: { label: string; children: React
  * 묶인 줄이 아직 지급완료가 아니면 내용(구분·거래처·내역·화폐·단가·수량·환율·원화합계)도 누구든 고칠 수 없다(결의서에 적힌 금액과 어긋난다) → 그 칸을 잠그고,
  *   인원·기준 환율을 바꿀 때 그 줄은 따라 바꾸지 않는다(비고·직후불은 그대로 고친다). 고치려면 결의서를 지운 뒤 고치고 다시 만든다.
  * suppliers: 지출거래처로 고를 수 있는 곳 = 부가정보 › 거래처에 등록된 거래중인 거래처. partnerActive: 등록된 거래처 이름 → 거래중인지.
- *   등록되지 않은 이름이 적힌 줄에는 ‘미등록’ 표시와 바로 등록하는 버튼이 붙는다(원가표에서 온 이름 · 예전에 적은 이름도 있어 저장을 막지는 않는다).
+ *   등록되지 않은 이름이 적힌 줄에는 ‘미등록’ 표시와 바로 등록하는 버튼이 붙는다(여행상품에서 온 이름 · 예전에 적은 이름도 있어 저장을 막지는 않는다).
  * canProfit: 총경비 · 수익 · 수익률과 구분별 경비 합계를 볼 수 있는지(`profit.view`). 없으면 그 요약을 보여 주지 않는다(줄 하나하나의 금액은 담당자도 적고 본다).
  * canPay: 이 계정의 역할로 줄을 지급완료로 바꾸거나 지급완료를 되돌릴 수 있는지(`line.pay`). 없으면 ‘지급완료’ 선택과 지급일자 칸, 저장된 값이 지급완료인 줄의 지급 칸을 잠근다(서버도 같은 검사를 한다).
  * 지급완료된 줄을 지우는 것도 지급완료를 되돌리는 일이라, canPay 가 없으면 그 줄의 ‘이 줄 지우기’와 그런 줄이 있는 정산의 ‘정산 삭제’도 잠근다.
@@ -133,10 +133,10 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
   const confirmStage = () => { if (t.payLines === 0 && !confirm("지급 항목이 한 줄도 없습니다. 그래도 확정할까요?")) return; if (confirm("정산을 확정할까요?\n확정하면 지급 항목의 금액·거래처를 고칠 수 없고, 입금과 지급 처리만 할 수 있습니다.")) save({ confirmed: true }, "정산을 확정했습니다"); };
   const closeStage = () => { const warn = [t.receivable > 0 ? `미수금 ${krw(t.receivable)}원` : "", t.unpaid > 0 ? `미지급 ${krw(t.unpaid)}원` : ""].filter(Boolean).join(", "); if (confirm(`${warn ? `아직 ${warn}이 남아 있습니다.\n` : ""}정산을 마감할까요? 마감하면 아무것도 고칠 수 없습니다(마감취소로 되돌릴 수 있습니다).`)) save({ closed: true }, "정산을 마감했습니다"); };
   async function reload() {
-    if (!confirm("원가표에서 지급 항목을 다시 가져올까요?\n원가표에서 온 줄은 지금 원가표 값으로 바뀌고(지급 상태는 유지), 직접 넣은 줄은 그대로 둡니다.")) return;
+    if (!confirm("여행상품에서 지급 항목을 다시 가져올까요?\n여행상품에서 온 줄은 지금 여행상품 값으로 바뀌고(지급 상태는 유지), 직접 넣은 줄은 그대로 둡니다.")) return;
     if (dirty && !(await save({}, "저장했습니다"))) return;
     const j = await call(`/api/settlements/${s.id}/reload-cost`, "POST");
-    if (j) accept(j, "원가표에서 다시 가져왔습니다");
+    if (j) accept(j, "여행상품에서 다시 가져왔습니다");
   }
   async function remove() {
     if (!confirm(`정산 ${s.code} 을 지울까요? 지급 항목과 입금 내역이 함께 지워지고 되돌릴 수 없습니다.`)) return;
@@ -184,7 +184,7 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
       <tr key={l.id} className={l.payStatus === "paid" && !income ? "bg-[color-mix(in_srgb,var(--admin-success-soft)_35%,transparent)]" : ""}>
         <td className="td !text-left" title={bodyNote}>
           {bodyOpen ? <select aria-label="구분" value={l.category} onChange={(e) => setLine(l.id, { category: e.target.value as SettlementCategory })} className="!h-7 !rounded-lg !px-1.5 !text-xs">{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select> : <span className="text-xs font-bold">{CATEGORY_LABEL[l.category]}</span>}
-          {l.source === "cost" && <i className="ri-links-line ml-1 text-[var(--admin-text-soft)]" title="원가표에서 가져온 줄" />}
+          {l.source === "cost" && <i className="ri-links-line ml-1 text-[var(--admin-text-soft)]" title="여행상품에서 가져온 줄" />}
         </td>
         <td className="td !text-left">{income ? <span className="text-[var(--admin-text-soft)]">-</span> : <select aria-label="직후불" disabled={closed} value={l.timing} onChange={(e) => setLine(l.id, { timing: e.target.value as PayTiming })} className="!h-7 !rounded-lg !px-1.5 !text-xs">{TIMINGS.map((x) => <option key={x} value={x}>{TIMING_LABEL[x]}</option>)}</select>}</td>
         <td className="td !text-left" title={bodyNote}>
@@ -227,7 +227,7 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
       <div className="flex flex-wrap items-center gap-2">
         <span className={STAGE_CHIP[stage]}>{STAGE_LABEL[stage]}</span>
         {!closed && <button type="button" className="admin-btn admin-btn--primary" disabled={busy || !dirty} onClick={() => save()}><i className="ri-save-line" /> {busy ? "처리 중…" : dirty ? "저장" : "저장됨"}</button>}
-        {open && hasProduct && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={reload} title="원가표의 그 출발일 원가로 지급 항목을 다시 만든다"><i className="ri-refresh-line" /> 원가 가져오기</button>}
+        {open && hasProduct && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={reload} title="여행상품의 그 출발일 원가로 지급 항목을 다시 만든다"><i className="ri-refresh-line" /> 원가 가져오기</button>}
         {canStage && open && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={confirmStage}><i className="ri-check-double-line" /> 정산확정</button>}
         {canStage && stage === "confirmed" && <><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("확정을 취소하고 다시 고칠 수 있게 할까요?") && save({ confirmed: false }, "확정을 취소했습니다")}>확정취소</button><button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={closeStage}><i className="ri-lock-line" /> 정산마감</button></>}
         {canStage && closed && <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={() => confirm("마감을 취소할까요? 정산확정 단계로 돌아갑니다.") && save({ closed: false }, "마감을 취소했습니다")}><i className="ri-lock-unlock-line" /> 마감취소</button>}
@@ -261,7 +261,7 @@ export default function SettlementEditor({ initial, suppliers, partnerActive = {
       <section className="admin-card">
         <div className="admin-card__head"><h2>기본 정보</h2><span className="admin-card__desc">{open ? "인원을 바꾸면 수량이 인원과 같던 줄도 함께 바뀝니다" : closed ? "마감된 정산입니다" : "확정된 정산 — 담당자·메모와 입금·지급 정보만 고칠 수 있습니다"}</span></div>
         <div className="admin-card__body grid gap-3 md:grid-cols-4">
-          <Field label="상품" wide>{s.productId ? <div className="flex h-[38px] items-center gap-2"><Link href={`/mng/products/${encodeURIComponent(s.productId)}`} className="truncate font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]" title="원가표 열기">{s.productName}</Link>{!hasProduct && <span className="admin-chip admin-chip--warning">원가표 삭제됨</span>}</div> : <input disabled={!open} value={s.productName} onChange={(e) => head("productName", e.target.value)} className="w-full" />}</Field>
+          <Field label="상품" wide>{s.productId ? <div className="flex h-[38px] items-center gap-2"><Link href={`/mng/products/${encodeURIComponent(s.productId)}`} className="truncate font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]" title="여행상품 열기">{s.productName}</Link>{!hasProduct && <span className="admin-chip admin-chip--warning">여행상품 삭제됨</span>}</div> : <input disabled={!open} value={s.productName} onChange={(e) => head("productName", e.target.value)} className="w-full" />}</Field>
           <Field label="지역"><input disabled={!open || !!s.productId} value={s.region} onChange={(e) => head("region", e.target.value)} className="w-full" /></Field>
           <Field label="예약자"><input disabled={!open} value={s.customerName} onChange={(e) => head("customerName", e.target.value)} className="w-full" /></Field>
           <Field label="출발일" hint={`도착 ${s.returnDate.slice(5)}`}><input type="date" disabled={!open} value={s.departDate} onChange={(e) => e.target.value && head("departDate", e.target.value)} className="w-full" /></Field>

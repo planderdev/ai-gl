@@ -20,7 +20,7 @@ export interface BookingView {
   logs: { label: string; at: string }[]; // 상태 변경 이력(오래된 것부터)
 }
 export interface TripArrange {
-  /** 일정을 못 뽑은 이유: 취소 · 출발일 없음 · 원가표와 이어지지 않음 */
+  /** 일정을 못 뽑은 이유: 취소 · 출발일 없음 · 여행상품과 이어지지 않음 */
   reason: "" | "cancelled" | "nodate" | "unlinked";
   /** arrange · arrangeDate: 라운딩·숙박 현황에서 적은 수배 상태와 바꾼 날(여기서는 보기만 한다) */
   rounds: (RoundRow & { teeOff: string; memo: string; arrange: ArrangeStatus; arrangeDate: string })[];
@@ -31,7 +31,7 @@ export interface TripDetail { trip: Trip; booking: BookingView | null; settlemen
 const s = (v: unknown) => (v == null ? "" : String(v).trim());
 const n = (v: unknown) => Number(v) || 0;
 
-/** arrange: 라운딩·숙박 탭을 열 때만 원가표에 출발일을 대입한다 */
+/** arrange: 라운딩·숙박 탭을 열 때만 여행상품에 출발일을 대입한다 */
 export async function tripDetail(trip: Trip, opts: { arrange?: boolean } = {}): Promise<TripDetail> {
   const c = collectionById("bookings")!;
   const [raw, settlement, arr] = await Promise.all([

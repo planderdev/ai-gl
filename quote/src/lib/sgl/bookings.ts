@@ -1,6 +1,6 @@
 /**
  * SGL 고객 사이트의 예약·결제·상담 접수. 예약은 관리자 예약관리(cms-bookings), 상담은 상담 문의(cms-inquiries)에 쌓인다.
- * 금액은 항상 서버가 다시 계산한다 — 원가표 예약은 카탈로그에서, 포스터 상품 예약은 포스터에 적은 1인 요금에서(화면에서 보낸 금액은 받지 않는다).
+ * 금액은 항상 서버가 다시 계산한다 — 여행상품 예약은 카탈로그에서, 포스터 상품 예약은 포스터에 적은 1인 요금에서(화면에서 보낸 금액은 받지 않는다).
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { nowLocal, type CmsItem } from "@/lib/cms/service";
@@ -49,11 +49,11 @@ const log = (b: SglBooking, status: string, label: string): SglBooking["status_l
 export class BookingError extends Error { constructor(public code: string, message: string) { super(message); } }
 
 /* ---------- 예약 ---------- */
-/** 예약할 대상에서 정해지는 값(상품 · 날짜 · 1인 요금). 원가표 예약은 카탈로그에서, 포스터 상품 예약은 포스터 기록에서 서버가 읽는다 */
+/** 예약할 대상에서 정해지는 값(상품 · 날짜 · 1인 요금). 여행상품 예약은 카탈로그에서, 포스터 상품 예약은 포스터 기록에서 서버가 읽는다 */
 interface BookingTarget { config: SglConfig; product_id: string; product_group_id: string; product_title: string; date: string; nights: number; unit: number; extra: Record<string, unknown> }
 async function bookingTarget(input: SglBookingInput): Promise<BookingTarget> {
   if (input.posterId) {
-    // 포스터 상품: ‘예약 받기’를 켜고 1인 요금 · 출발일을 적은 공개 포스터만. 금액은 포스터에 적은 1인 요금(원가표와 이어지지 않는다)
+    // 포스터 상품: ‘예약 받기’를 켜고 1인 요금 · 출발일을 적은 공개 포스터만. 금액은 포스터에 적은 1인 요금(여행상품과 이어지지 않는다)
     const [config, poster] = await Promise.all([loadConfig(), findPoster(input.posterId)]);
     if (!poster) throw new BookingError("not_found", "선택하신 상품을 찾을 수 없어요. 상품 화면에서 다시 선택해 주세요.");
     if (!poster.booking || !poster.booking.departures.includes(input.date)) throw new BookingError("not_bookable", "이 출발일은 온라인 예약을 받지 않아요. 상담으로 문의해 주세요.");

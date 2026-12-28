@@ -93,7 +93,7 @@ export interface PublicSheet {
   includes: string[];
   excludes: string[];
   note: string;
-  /** 알아 두실 점(원가표에 적은 줄) */
+  /** 알아 두실 점(여행상품에 적은 줄) */
   notes: string[];
   /** 1인 요금과 따로 내는 현지 케어비. 요금을 보여 주는 곳에는 함께 적는다 */
   careFee: CareFee | null;
@@ -159,7 +159,7 @@ export const cancelPolicy = (cfg: Pick<SglConfig, "cancel" | "notice">): string[
 
 /**
  * 담당자가 예약해 드리는 범위(안내 문구용). 현지착(항공 불포함)은 항공을 고객이 직접 준비하므로 항공을 뺀다.
- * 판매 유형을 모르면(원가표가 지워진 예약 · 관리자가 직접 넣은 예약) 빈 문자열 → 문구에서 범위를 적지 않는다.
+ * 판매 유형을 모르면(여행상품이 지워진 예약 · 관리자가 직접 넣은 예약) 빈 문자열 → 문구에서 범위를 적지 않는다.
  */
 export const arrangeScope = (type: SaleType | null | undefined) => (type === "air" ? "항공·골프장·숙소" : type === "land" ? "골프장·숙소" : "");
 

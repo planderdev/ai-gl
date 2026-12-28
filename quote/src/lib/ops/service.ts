@@ -11,12 +11,12 @@ import { listTrips, TRIP_STATUS_LABEL, type Trip } from "@/lib/trips/service";
 import { byUrgency, DEAL_STAGES, inquiryStage, isNow, tripStage, tripTask, type DealStage, type OpsFlow, type OpsItem } from "./flow";
 
 /**
- * 운영 흐름(서버 전용): 문의 · 진행 기록 · 예약 · 정산 · 원가표를 **읽기만** 해서 거래마다 지금 있는 단계에 놓는다.
+ * 운영 흐름(서버 전용): 문의 · 진행 기록 · 예약 · 정산 · 여행상품을 **읽기만** 해서 거래마다 지금 있는 단계에 놓는다.
  * 자리와 할 일은 `flow.ts`(순수 함수)와 업무 에이전트의 `guideOf` 가 정한다 — 여기서는 모으기만 한다.
  * 읽지 못한 자료는 `failed` 에 이름을 적고 그 부분을 비운다(0건으로 보이지 않게 화면이 알린다).
  * 현지 현금 수취 · 원가 · 수익 · 여권 정보는 읽지 않는다. 로그에는 이름 · 연락처를 적지 않는다.
  */
-const ENDING_DAYS = 30; // 출발 기간이 이만큼 안에 끝나는 원가표를 ‘곧 끝남’으로 올린다(구현하면서 정한 값)
+const ENDING_DAYS = 30; // 출발 기간이 이만큼 안에 끝나는 여행상품을 ‘곧 끝남’으로 올린다(구현하면서 정한 값)
 
 const tripSummary = (t: Trip) => [t.region || t.productName || "상품 미정", t.departDate ? `${mdLabel(t.departDate)} 출발` : "출발일 미정", t.people ? `${t.people}명` : ""].filter(Boolean).join(" · ");
 
@@ -24,7 +24,7 @@ export async function buildOpsFlow(today = todayKst()): Promise<OpsFlow> {
   const failed: string[] = [];
   const safe = <T,>(label: string, p: Promise<T>) => p.catch((e) => { console.error(`[ops] ${label}을(를) 읽지 못했습니다`, e instanceof Error ? e.message : e); failed.push(label); return null; });
   const [cases, trips, settlements, sheets, groups] = await Promise.all([
-    safe("문의 · 진행 기록", loadCases(today)), safe("예약", listTrips()), safe("정산", listSettlements()), safe("원가표", products().list()), safe("상품군", productGroups().list()),
+    safe("문의 · 진행 기록", loadCases(today)), safe("예약", listTrips()), safe("정산", listSettlements()), safe("여행상품", products().list()), safe("상품군", productGroups().list()),
   ]);
   const stageById = new Map<string, SettlementStage>((settlements ?? []).map((s) => [s.id, stageOf(s)]));
   const settlementOf = (t: Trip): SettlementStage | null => (t.settlementId ? stageById.get(t.settlementId) ?? null : null);

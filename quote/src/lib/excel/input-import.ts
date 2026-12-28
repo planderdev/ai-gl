@@ -2,14 +2,14 @@ import type ExcelJS from "exceljs";
 import type { ExtraCost, GolfCourse, GolfRatePeriod, Hotel, MoneyOrLabel, Product, ProductGroup, RowOverride, StaySpec, VehicleRule, Weekday, WeekdayRates } from "@/types";
 import { addDays, formatDate } from "@/lib/pricing/date";
 import { computeRow } from "@/lib/pricing/engine";
-import { DAILY_COLUMNS, GOLF_COLUMNS, GROUP_FIELDS, HOTEL_COLUMNS, HOTEL_DATE_HEAD, INPUT_MARK, SALE_TYPE_TEXT, SHEET_FIELDS, VEHICLE_COLUMNS, normLabel, type ColumnDef } from "./input-sheet";
+import { DAILY_COLUMNS, GOLF_COLUMNS, GROUP_FIELDS, HOTEL_COLUMNS, HOTEL_DATE_HEAD, isInputMark, SALE_TYPE_TEXT, SHEET_FIELDS, VEHICLE_COLUMNS, normLabel, type ColumnDef } from "./input-sheet";
 import { normName, slug, str } from "./import-util";
 
 /**
- * 원가표 입력표(.xlsx) → 상품군·원가표·단가.
+ * 여행상품 입력표(.xlsx) → 상품군·여행상품·원가표.
  * - 시트는 이름이 아니라 머리글 문구로 찾는다(시트 이름·열 순서를 바꿔도 읽힌다).
  * - 고칠 곳이 하나라도 있으면 InputIssues 를 던지고 아무것도 돌려주지 않는다 → 반쯤 저장되는 일이 없다.
- * - 이름이 같은 상품군·원가표·호텔·골프장·차량은 새로 만들지 않고 그것을 고친다.
+ * - 이름이 같은 상품군·여행상품·호텔·골프장·차량은 새로 만들지 않고 그것을 고친다.
  */
 export class InputIssues extends Error {
   constructor(public issues: string[]) { super("입력표에 고칠 곳이 있습니다"); this.name = "InputIssues"; }
@@ -71,7 +71,7 @@ function findTable(wb: ExcelJS.Workbook, cols: ColumnDef[], need: string[]): { w
 }
 const rowHasValue = (ws: ExcelJS.Worksheet, r: number, at: Record<string, number>) => Object.values(at).some((c) => text(ws.getCell(r, c).value) !== "");
 
-/** 이름으로 단가 찾기: 이번 파일에서 만든 것 → 같은 지역의 기존 것. 글자 그대로 같거나, 업종어(호텔·CC 등)를 뺀 이름이 같으면 같은 것으로 본다 */
+/** 이름으로 원가표 찾기: 이번 파일에서 만든 것 → 같은 지역의 기존 것. 글자 그대로 같거나, 업종어(호텔·CC 등)를 뺀 이름이 같으면 같은 것으로 본다 */
 function findByName<T extends { id: string; name: string; region: string }>(name: string, fresh: T[], existing: T[], region: string, exactOnly = false): T | null {
   const pool = [...fresh, ...existing.filter((x) => x.region === region && !fresh.some((f) => f.id === x.id))];
   return pool.find((x) => same(x.name, name)) ?? (exactOnly ? null : pool.find((x) => normName(x.name) !== "" && normName(x.name) === normName(name)) ?? null);
@@ -79,29 +79,29 @@ function findByName<T extends { id: string; name: string; region: string }>(name
 const newId = (prefix: string, name: string, region: string, taken: Set<string>) => { const base = `${prefix}-${slug(name)}`; return taken.has(base) ? `${base}-${slug(region)}` : base; };
 
 export function isInputWorkbook(wb: ExcelJS.Workbook): boolean {
-  return wb.worksheets.some((ws) => text(ws.getCell("A1").value).startsWith(INPUT_MARK));
+  return wb.worksheets.some((ws) => isInputMark(text(ws.getCell("A1").value)));
 }
 
 export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContext): InputImportResult {
   const issues: string[] = [], log: string[] = [];
   const { now, existing } = ctx;
-  const setup = wb.worksheets.find((ws) => text(ws.getCell("A1").value).startsWith(INPUT_MARK));
-  if (!setup) throw new InputIssues(["'1 원가표' 시트를 찾지 못했습니다(A1 이 '원가표 입력표' 로 시작해야 합니다)."]);
+  const setup = wb.worksheets.find((ws) => isInputMark(text(ws.getCell("A1").value)));
+  if (!setup) throw new InputIssues(["'1 여행상품' 시트를 찾지 못했습니다(A1 이 '여행상품 입력표' 로 시작해야 합니다)."]);
 
-  // ── 1 원가표: A열 항목 이름으로 줄을 찾는다 ──
+  // ── 1 여행상품: A열 항목 이름으로 줄을 찾는다 ──
   const rowOf = new Map<string, number>();
   for (let r = 1; r <= setup.rowCount; r++) { const k = normLabel(text(setup.getCell(r, 1).value)); if (k && !rowOf.has(k)) rowOf.set(k, r); }
   const cellAt = (label: string, col: number): CellV => { const r = rowOf.get(normLabel(label)); return r ? setup.getCell(r, col).value : null; };
-  for (const f of [...GROUP_FIELDS, ...SHEET_FIELDS]) if (f.required && !rowOf.has(normLabel(f.label))) issues.push(`'1 원가표' 시트에 "${f.label}" 줄이 없습니다. 항목 이름(A열)은 바꾸지 마세요.`);
+  for (const f of [...GROUP_FIELDS, ...SHEET_FIELDS]) if (f.required && !rowOf.has(normLabel(f.label))) issues.push(`'1 여행상품' 시트에 "${f.label}" 줄이 없습니다. 항목 이름(A열)은 바꾸지 마세요.`);
   if (issues.length) throw new InputIssues(issues);
 
   const groupName = text(cellAt("상품군 이름", 3)), country = text(cellAt("국가", 3)) || "일본", region = text(cellAt("지역", 3));
-  if (!groupName) issues.push("상품군 이름이 비어 있습니다('1 원가표' 시트 C열).");
-  if (!region) issues.push("지역이 비어 있습니다('1 원가표' 시트 C열).");
-  const nameRow = rowOf.get(normLabel("원가표 이름"))!;
+  if (!groupName) issues.push("상품군 이름이 비어 있습니다('1 여행상품' 시트 C열).");
+  if (!region) issues.push("지역이 비어 있습니다('1 여행상품' 시트 C열).");
+  const nameRow = rowOf.get(normLabel("여행상품 이름"))!;
   const sheetCols: number[] = [];
   for (let c = 3; c <= Math.max(setup.columnCount, 3); c++) if (text(setup.getCell(nameRow, c).value)) sheetCols.push(c);
-  if (!sheetCols.length) issues.push("원가표가 하나도 없습니다. '1 원가표' 시트의 원가표 이름 줄(C열부터)에 이름을 적으세요.");
+  if (!sheetCols.length) issues.push("여행상품이 하나도 없습니다. '1 여행상품' 시트의 여행상품 이름 줄(C열부터)에 이름을 적으세요.");
 
   // ── 2 호텔 / 3 일자별 요금 / 4 골프장 / 5 차량 ──
   const hotels: Hotel[] = [], courses: GolfCourse[] = [], vehicles: VehicleRule[] = [];
@@ -213,7 +213,7 @@ export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContex
     const sheet = text(dt.ws.getCell(r, dt.at.sheet).value), dv = dt.ws.getCell(r, dt.at.date).value;
     if (!sheet && !text(dv)) { continue; }
     const where = `'${dt.ws.name}' ${r}행`;
-    if (!sheet) { issues.push(`${where}: 원가표 이름이 비어 있습니다.`); continue; }
+    if (!sheet) { issues.push(`${where}: 여행상품 이름이 비어 있습니다.`); continue; }
     const date = dateOfCell(dv);
     if (!date) { issues.push(`${where}: 출발일 "${text(dv)}" 을 날짜로 읽지 못했습니다(예: 2026-12-01).`); continue; }
     const get = (k: string): CellV => (dt.at[k] != null ? dt.ws.getCell(r, dt.at[k]).value : null);
@@ -238,7 +238,7 @@ export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContex
     dailyBySheet.set(key, [...(dailyBySheet.get(key) ?? []), { r, date, ov, groupFare: moneyOf(get("groupFare")), groupTax: moneyOf(get("groupTax")) }]);
   }
 
-  // ── 원가표 조립 ──
+  // ── 여행상품 조립 ──
   const curGroup = existing.groups.find((g) => same(g.name, groupName)) ?? null;
   const groupId = curGroup?.id ?? `grp-${slug(groupName)}`;
   const takenProductIds = new Set(existing.products.map((p) => p.id));
@@ -246,10 +246,10 @@ export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContex
   const names = new Set<string>();
   for (const col of sheetCols) {
     const get = (label: string) => cellAt(label, col);
-    const name = text(get("원가표 이름"));
-    const at = `원가표 '${name}'`;
+    const name = text(get("여행상품 이름"));
+    const at = `여행상품 '${name}'`;
     const err = (m: string) => issues.push(`${at}: ${m}`);
-    if ([...names].some((n) => same(n, name))) { err("같은 이름의 원가표가 이 파일에 두 번 있습니다."); continue; }
+    if ([...names].some((n) => same(n, name))) { err("같은 이름의 여행상품이 이 파일에 두 번 있습니다."); continue; }
     names.add(name);
     for (const f of SHEET_FIELDS) if (f.required && !text(get(f.label))) err(`"${f.label}" 이 비어 있습니다.`);
 
@@ -278,7 +278,7 @@ export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContex
       const m = seg.match(/^(.*?)\s*(\d+)\s*박$/);
       if (!m) { err(`숙박 구성 "${seg}" 은 "호텔명 N박" 으로 적습니다.`); continue; }
       const h = findByName(m[1].trim(), hotels, existing.hotels, region);
-      if (!h) { err(`숙박 구성의 호텔 '${m[1].trim()}' 을 찾지 못했습니다. '2 호텔' 시트에 요금을 적거나 '참고 등록된 단가' 시트의 이름을 쓰세요.`); continue; }
+      if (!h) { err(`숙박 구성의 호텔 '${m[1].trim()}' 을 찾지 못했습니다. '2 호텔' 시트에 요금을 적거나 '참고 등록된 원가표' 시트의 이름을 쓰세요.`); continue; }
       stays.push({ hotelId: h.id, nights: Number(m[2]) });
     }
     const stayNights = stays.reduce((a, s) => a + s.nights, 0);
@@ -294,7 +294,7 @@ export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContex
       const m = c ? null : seg.match(/^(.*)\(([^()]+)\)$/);
       if (m) { c = findByName(m[1].trim(), courses, existing.courses, region); if (c) style = m[2].trim(); }
       if (!c) c = findByName(seg, courses, existing.courses, region);
-      if (!c) { err(`골프 구성의 골프장 '${seg}' 을 찾지 못했습니다. '4 골프장 요금' 시트에 요금을 적거나 '참고 등록된 단가' 시트의 이름을 쓰세요.`); continue; }
+      if (!c) { err(`골프 구성의 골프장 '${seg}' 을 찾지 못했습니다. '4 골프장 요금' 시트에 요금을 적거나 '참고 등록된 원가표' 시트의 이름을 쓰세요.`); continue; }
       if (style && !c.periods.some((p) => p.style === style)) log.push(`※ ${at}: '${c.name}' 에 ${style} 요금 줄이 없어 기본 요금으로 계산됩니다.`);
       golfCourseIds.push(c.id); golfStyles.push(style);
     }
@@ -305,7 +305,7 @@ export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContex
     // 차량·기타 원가
     const vehicleName = text(get("차량 규칙"));
     const vehicle = vehicleName ? [...vehicles, ...existing.vehicles.filter((x) => x.region === region)].find((x) => same(x.name, vehicleName)) ?? null : null;
-    if (vehicleName && !vehicle) err(`차량 규칙 '${vehicleName}' 을 찾지 못했습니다. '5 차량' 시트에 금액을 적거나 '참고 등록된 단가' 시트의 이름을 쓰세요.`);
+    if (vehicleName && !vehicle) err(`차량 규칙 '${vehicleName}' 을 찾지 못했습니다. '5 차량' 시트에 금액을 적거나 '참고 등록된 원가표' 시트의 이름을 쓰세요.`);
     const extras: ExtraCost[] = [];
     for (const seg of text(get("기타 원가")).split(/\s*(?:\+|;|\n)\s*/).filter(Boolean)) {
       const m = seg.match(/^(.*?)\s*([\d,]+(?:\.\d+)?)\s*(원|엔|¥|₩)?$/);
@@ -349,12 +349,12 @@ export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContex
       createdAt: cur?.createdAt ?? now, updatedAt: now,
     });
   }
-  for (const [sheet, rows] of dailyBySheet) if (![...names].some((n) => same(n, sheet))) issues.push(`'6 날짜별 입력' ${rows[0].r}행: 원가표 '${sheet}' 가 '1 원가표' 시트에 없습니다.`);
+  for (const [sheet, rows] of dailyBySheet) if (![...names].some((n) => same(n, sheet))) issues.push(`'6 날짜별 입력' ${rows[0].r}행: 여행상품 '${sheet}' 가 '1 여행상품' 시트에 없습니다.`);
   if (issues.length) throw new InputIssues([...new Set(issues)]);
 
   const group: ProductGroup = { ...(curGroup ?? { id: groupId, createdAt: now }), name: groupName, country, region, airline: curGroup?.airline ?? products[0]?.airline, fileName: curGroup?.fileName ?? ctx.fileName, updatedAt: now } as ProductGroup;
 
-  // ── 확인용 요약: 원가표별 구성과 첫 출발일 원가 ──
+  // ── 확인용 요약: 여행상품별 구성과 첫 출발일 원가 ──
   const hotelsById = new Map([...existing.hotels, ...hotels].map((h) => [h.id, h]));
   const coursesById = new Map([...existing.courses, ...courses].map((c) => [c.id, c]));
   const vehiclesById = new Map([...existing.vehicles, ...vehicles].map((v) => [v.id, v]));
@@ -365,9 +365,9 @@ export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContex
     const row = computeRow(p, qctx, first);
     const cost = p.saleType === "land" && typeof row.costIndiv === "number" ? ` → 원가합 ${won(row.costIndiv)}` : " (항공은 수집된 운임으로 따로 더해집니다)";
     const was = existing.products.some((x) => x.id === p.id);
-    log.push(`원가표 '${p.name}' ${was ? "갱신" : "새로 등록"} · ${SALE_TYPE_TEXT[p.saleType ?? "air"]} · ${p.nights}박 · 출발일 ${p.dateFrom}~${p.dateTo} · 날짜별 입력 ${Object.keys(p.overrides).length}일`);
+    log.push(`여행상품 '${p.name}' ${was ? "갱신" : "새로 등록"} · ${SALE_TYPE_TEXT[p.saleType ?? "air"]} · ${p.nights}박 · 출발일 ${p.dateFrom}~${p.dateTo} · 날짜별 입력 ${Object.keys(p.overrides).length}일`);
     log.push(`  첫 출발일 ${first}: 호텔 ${row.hotelJpy.toLocaleString("ko-KR")}엔 · 골프 ${row.golfJpy.toLocaleString("ko-KR")}엔 · 차량 ${won(row.vehicleKrw)}${row.extrasKrw ? ` · 기타 ${won(row.extrasKrw)}` : ""}${cost}`);
   }
-  log.unshift(`상품군 '${group.name}' (${group.country} › ${group.region}) ${curGroup ? "갱신" : "새로 등록"} · 원가표 ${products.length}개`);
+  log.unshift(`상품군 '${group.name}' (${group.country} › ${group.region}) ${curGroup ? "갱신" : "새로 등록"} · 여행상품 ${products.length}개`);
   return { group, products, hotels, courses, vehicles, log };
 }

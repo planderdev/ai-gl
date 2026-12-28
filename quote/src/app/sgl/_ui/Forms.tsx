@@ -53,7 +53,7 @@ const MemberNote = ({ me, what }: { me?: FormMember; what: "예약" | "문의" }
 /* ---------- 예약 ---------- */
 /**
  * scope: 담당자가 확인하는 수배 범위(`arrangeScope(판매 유형)` — 현지착은 항공이 빠진다). 동의 문구에 들어가므로 바꾸면 `SGL_CONSENT_VERSION` 을 올린다.
- * 예약 대상은 원가표(sheetId) 아니면 포스터 상품(posterId) 하나. 포스터 상품은 판매 유형을 모르므로 scope 를 비워 ‘예약 내용을 확인해’로 보인다(이미 있던 문구라 버전은 그대로).
+ * 예약 대상은 여행상품(sheetId) 아니면 포스터 상품(posterId) 하나. 포스터 상품은 판매 유형을 모르므로 scope 를 비워 ‘예약 내용을 확인해’로 보인다(이미 있던 문구라 버전은 그대로).
  */
 export function BookForm({ sheetId = "", posterId = "", date, people, tel, cancelSummary, scope, me = null }: { sheetId?: string; posterId?: string; date: string; people: number; tel: string; cancelSummary: string[]; scope: string; me?: FormMember }) {
   const [v, setV] = useState({ name: me?.name ?? "", phone: me?.phone ?? "", email: "", companions: "", request: "", website: "" });

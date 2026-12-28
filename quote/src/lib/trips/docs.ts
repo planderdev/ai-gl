@@ -15,9 +15,9 @@ import { listTrips, type Trip } from "./service";
 /**
  * 예약 문서(예약 확정서 · 여행 일정표) — 행사 한 건을 고객에게 보낼 문서 내용으로 바꾼다(읽기만, 저장하지 않는다).
  * - 고객에게 나가는 문서다. 금액은 행사(Trip)의 판매·입금·미수만 쓰고, 정산의 지급 줄·원가·마진은 읽지 않는다.
- * - 일정은 `arrangementsOf()`(원가표에 출발일 대입)와 `round-notes`(티오프·메모)에서 온다. 원가표와 이어지지 않은 행사는 일정·포함 사항이 비어 있다.
+ * - 일정은 `arrangementsOf()`(여행상품에 출발일 대입)와 `round-notes`(티오프·메모)에서 온다. 여행상품과 이어지지 않은 행사는 일정·포함 사항이 비어 있다.
  * - 귀국일 줄: 항공 포함 상품은 오는 편이 실리고, 현지착 상품은 항공편이 없으므로 ‘귀국’이라고만 적는다(편명·시간은 비운다).
- * - 상품명은 고객이 본 이름을 쓴다: 예약의 상품명 → 상품군의 고객용 이름 · 일정(고객 사이트와 같은 표기) → 행사의 상품명. 원가표(시트) 이름은 내부용이라 그대로 쓰지 않는다.
+ * - 상품명은 고객이 본 이름을 쓴다: 예약의 상품명 → 상품군의 고객용 이름 · 일정(고객 사이트와 같은 표기) → 행사의 상품명. 여행상품(시트) 이름은 내부용이라 그대로 쓰지 않는다.
  * - 회사·연락처·계좌·안내 문구는 설정(고객 사이트와 같은 값)에서만 가져오고, 설정에 없는 값은 빈칸으로 둔다.
  */
 export interface DocFlight { label: "가는 편" | "오는 편"; date: string; flightNo: string; airline: string; from: string; to: string; dep: string; arr: string }
@@ -27,7 +27,7 @@ export interface DocDay { n: number; date: string; events: DocEvent[]; stay: str
 export interface DocStay { hotel: string; checkIn: string; checkOut: string; nights: number }
 export interface TripDoc {
   trip: Pick<Trip, "key" | "code" | "href" | "bookingId" | "settlementId" | "settlementCode" | "customerName" | "people" | "productName" | "region" | "departDate" | "returnDate" | "nights" | "status" | "saleAmount" | "paidAmount" | "receivable">;
-  /** 원가표와 이어져 일정을 만들 수 있었는가 */
+  /** 여행상품과 이어져 일정을 만들 수 있었는가 */
   linked: boolean;
   outline: Pick<PublicSheet, "saleType" | "includes" | "excludes" | "note"> | null;
   flights: DocFlight[];
@@ -106,7 +106,7 @@ export async function tripDocument(key: string, opt: { today: string; memo?: boo
       days.push({ n, date: d, events, stay: arr.stays.find((s) => s.checkIn <= d && d < s.checkOut)?.hotelName ?? "" });
     }
   } else if (t.status !== "cancelled" && t.departDate && t.returnDate >= t.departDate) {
-    // 원가표와 이어지지 않은 행사: 날짜만 채우고 일정 칸은 비워 둔다
+    // 여행상품과 이어지지 않은 행사: 날짜만 채우고 일정 칸은 비워 둔다
     for (let n = 1, d = t.departDate; d <= t.returnDate && n <= MAX_DAYS; n++, d = addDays(d, 1)) days.push({ n, date: d, events: [], stay: "" });
   }
 

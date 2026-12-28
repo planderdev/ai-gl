@@ -13,7 +13,7 @@ type Cfg = Pick<SglConfig, "minPax" | "maxPax" | "tel" | "deposit" | "partial" |
 /** 포함 사항 문구에 맞는 아이콘 */
 const includeIcon = (text: string): IconName => (/항공/.test(text) ? "flight" : /숙박/.test(text) ? "bed" : /그린피/.test(text) ? "flag" : /차량|셔틀|송영/.test(text) ? "car" : /온천|입욕/.test(text) ? "hot" : /식/.test(text) ? "meal" : "check");
 
-/** 원가표의 일자별 홀수·숙박·항공편을 일차별 일정으로 푼다 */
+/** 여행상품의 일자별 홀수·숙박·항공편을 일차별 일정으로 푼다 */
 function itinerary(sheet: PublicSheet) {
   const nightsAt = sheet.stays.flatMap((s) => Array<string>(s.nights).fill(s.hotel));
   const air = sheet.saleType === "air";

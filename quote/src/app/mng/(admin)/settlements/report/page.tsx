@@ -77,9 +77,9 @@ export default async function SettlementReportPage({ searchParams }: PageProps<"
         <a href="/api/settlements/export" download className="admin-btn admin-btn--light ml-auto"><i className="ri-file-excel-2-line" /> 엑셀 내려받기</a>
       </div>
       <SummaryTable title="출발 월별" hint="출발일이 속한 달 기준" first="출발 월" rows={summarize(list, (s) => s.departDate.slice(0, 7))} total={total} label={(k) => `${k.slice(2, 4)}년 ${Number(k.slice(5, 7))}월`} />
-      <SummaryTable title="지역별" hint="원가표의 지역" first="지역" rows={summarize(list, (s) => s.region || "미지정")} total={total} />
+      <SummaryTable title="지역별" hint="여행상품의 지역" first="지역" rows={summarize(list, (s) => s.region || "미지정")} total={total} />
       <SummaryTable title="담당자별" hint="정산에 적은 담당자" first="담당자" rows={summarize(list, (s) => s.manager || "미지정")} total={total} />
-      <SummaryTable title="상품별" hint="원가표(상품) 기준" first="상품" rows={summarize(list, (s) => s.productName || "상품명 없음").sort((a, b) => b.profit - a.profit)} total={total} />
+      <SummaryTable title="상품별" hint="여행상품(상품) 기준" first="상품" rows={summarize(list, (s) => s.productName || "상품명 없음").sort((a, b) => b.profit - a.profit)} total={total} />
     </>
   );
 }

@@ -5,13 +5,13 @@ import type { Product } from "@/types";
  *
  * 규칙: **지역 → 항공 → 호텔 → 골프장 → 이동(렌터카)** 순서로, 등록해 둔 기초데이터의 코드를 이어 붙인다.
  * 자리별 글자 수는 지역 3 · 항공 2 · 호텔 4 · 골프장 2 · 이동 2 = 13자(예: `TAK` `RS` `SK03` `SG` `MV`).
- * - 담당자가 코드를 손으로 적지 않는다: 원가표에서 고른 지역 · 항공사 · 호텔 · 골프장 · 차량의 코드로 만든다.
- * - 지역 코드는 지역 관리의 슬러그(공항 코드처럼 **영문 3자**, 예: 다카마쓰 TAK), 항공은 원가표의 항공사 코드.
+ * - 담당자가 코드를 손으로 적지 않는다: 여행상품에서 고른 지역 · 항공사 · 호텔 · 골프장 · 차량의 코드로 만든다.
+ * - 지역 코드는 지역 관리의 슬러그(공항 코드처럼 **영문 3자**, 예: 다카마쓰 TAK), 항공은 여행상품의 항공사 코드.
  * - 호텔 · 골프장 · 이동의 기초 코드는 **영문 · 숫자 2자**로 고정한다.
  * - 호텔 자리 = 호텔 코드 2자 + 박수 2자리(사카이데 3박 → `SK03`). 호텔을 나눠 묵으면 호텔마다 코드 앞글자 + 그 호텔 박수를
  *   숙박 순서대로 잇는다(SK 2박 + JQ 1박 → `S2J1`).
  * - 골프장 자리 = 골프장이 한 곳이면 그 코드 2자, 여러 곳이면 골프장마다 코드 앞글자를 라운드 순서대로 잇는다(SH · EH · MG → `SEM`).
- * - 박수는 호텔 자리에 들어간다. 그 밖의 옵션(홀수 · 기타 원가)은 코드에 넣지 않는다 — 구성과 박수가 같은 원가표는 코드가 같다.
+ * - 박수는 호텔 자리에 들어간다. 그 밖의 옵션(홀수 · 기타 원가)은 코드에 넣지 않는다 — 구성과 박수가 같은 여행상품은 코드가 같다.
  * - 항공 미포함(현지착)과 구성에 없는 자리(호텔 · 골프장 · 이동 없음)는 설정 › 상품 코드의 표기로 채운다(기본 NON · 00).
  * - 코드는 저장하지 않고 읽을 때마다 이 함수로 만든다. 기초 코드를 고치면 그 코드를 쓰는 상품 코드가 함께 바뀐다.
  */
@@ -82,7 +82,7 @@ const two = (n: number) => String(n).padStart(2, "0");
 const sameInitial = (codes: string[]) => { const c = codes.filter(Boolean).map((x) => x[0]); return new Set(c).size < c.length; };
 
 /**
- * 원가표 한 장의 상품 코드.
+ * 여행상품 한 장의 상품 코드.
  * - 호텔 한 곳: 호텔 코드 2자 + 박수 2자리. 나눠 묵기: 호텔마다 코드 앞글자 + 그 호텔 박수(이어서 묵는 같은 호텔은 한 번으로 합친다).
  * - 골프장 한 곳: 그 코드 2자. 여러 곳: 골프장마다 코드 앞글자(같은 골프장을 여러 번 쳐도 한 번만, 처음 나온 순서대로).
  * 빠진 코드가 있으면 그 자리를 `?` 로 두고 complete 를 false 로 돌려준다 — 미완성 코드를 완성된 것처럼 내보내지 않는다.
@@ -140,7 +140,7 @@ export function productCode(p: CodeInput, base: CodeBase): ProductCode {
   else { const v = find(base.vehicles, p.vehicleRuleId); push("vehicle", v.code || HOLE.repeat(ITEM_LEN), v.name, v.code ? {} : { lack: [v.name] }); }
 
   const code = parts.map((x) => x.text).join("");
-  // 현지착 표기(NON)가 항공사 코드(2자)보다 긴 만큼은 기준 길이에 더해 준다 — 현지착 원가표를 모두 ‘길다’고 알리지 않게
+  // 현지착 표기(NON)가 항공사 코드(2자)보다 긴 만큼은 기준 길이에 더해 준다 — 현지착 여행상품을 모두 ‘길다’고 알리지 않게
   const limit = CODE_MAX + (land ? Math.max(0, base.rule.noAir.length - 2) : 0);
   return { code, complete: !missing.length, parts, missing, over: code.length > limit };
 }
@@ -170,10 +170,10 @@ export function initialClashes(list: CodeItem[]): Map<string, string[]> {
 /** 기초데이터 · 상품 코드 화면(`/mng/products/codes`)이 받는 값. 만드는 곳은 `codes-service.ts` 의 `codeBoard` — 이름과 코드만 싣고 단가 · 원가는 싣지 않는다 */
 export type MasterKind = "hotel" | "golf" | "vehicle";
 export const KIND_LABEL: Record<MasterKind, string> = { hotel: "호텔", golf: "골프장", vehicle: "이동(차량 · 렌터카)" };
-/** registered = 지역 관리에 등록된 지역. false 면 단가 · 원가표에서만 쓰이는 이름이라 먼저 등록해야 코드가 붙는다 */
+/** registered = 지역 관리에 등록된 지역. false 면 원가표 · 여행상품에서만 쓰이는 이름이라 먼저 등록해야 코드가 붙는다 */
 /**
- * near — 단가 · 원가표가 쓰는 이름이 지역 관리에 없는데, 한 글자만 다른 이름으로 등록된(그리고 아무 데도 쓰이지 않는) 지역이 있을 때 그 지역.
- * 예: 단가는 ‘다카마쓰’, 지역 관리는 ‘다카마츠’. 화면이 ‘같은 지역이면 잇기’를 권한다.
+ * near — 원가표 · 여행상품이 쓰는 이름이 지역 관리에 없는데, 한 글자만 다른 이름으로 등록된(그리고 아무 데도 쓰이지 않는) 지역이 있을 때 그 지역.
+ * 예: 원가표는 ‘다카마쓰’, 지역 관리는 ‘다카마츠’. 화면이 ‘같은 지역이면 잇기’를 권한다.
  */
 export interface BoardRegion { id: string | null; name: string; country: string; slug: string; code: string; registered: boolean; active: boolean; hotels: number; courses: number; vehicles: number; products: number; coded: number; items: number; near?: { id: string; name: string; code: string } }
 /** 두 이름이 한 글자만 다른가(글자 하나가 바뀌었거나 하나가 더 있거나 — 세 글자 이상일 때만). 표기 차이(쓰/츠)로 갈린 같은 지역을 찾는 데만 쓴다 */
@@ -187,7 +187,7 @@ export function nearName(a: string, b: string): boolean {
   return short.length === long.length ? short.slice(i + 1).join("") === long.slice(i + 1).join("") : rest(i, 1);
 }
 /**
- * used = 이 항목을 쓰는 원가표 수(쓰는 원가표마다 이 항목의 코드 또는 앞글자가 상품 코드에 들어간다),
+ * used = 이 항목을 쓰는 여행상품 수(쓰는 여행상품마다 이 항목의 코드 또는 앞글자가 상품 코드에 들어간다),
  * shared = 같은 지역에서 코드가 통째로 같은 항목, clash = 코드는 다르지만 앞글자가 같은 항목(호텔 · 골프장만 — 이동은 코드 2자가 통째로 들어가 해당 없다)
  */
 export interface BoardItem extends CodeItem { used: number; shared: string[]; clash: string[] }

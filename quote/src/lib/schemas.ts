@@ -198,7 +198,7 @@ export const ownInquirySchema = z.object({
   ...utm,
 });
 export type OwnInquiryInput = z.infer<typeof ownInquirySchema>;
-/** 예약 대상은 원가표(sheetId) 아니면 포스터 상품(posterId) 하나다(포스터 상품은 ‘예약 받기’를 켠 것만 — 금액은 서버가 포스터 기록에서 다시 계산한다) */
+/** 예약 대상은 여행상품(sheetId) 아니면 포스터 상품(posterId) 하나다(포스터 상품은 ‘예약 받기’를 켠 것만 — 금액은 서버가 포스터 기록에서 다시 계산한다) */
 export const sglBookingSchema = z.object({
   sheetId: z.string().max(200).default(""),
   posterId: z.string().max(200).default(""),
@@ -346,7 +346,7 @@ export const voucherPatchSchema = voucherBase.partial();
 export const voucherStatusSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500), action: z.enum(["submit", "approve", "unapprove", "reject", "pay", "unpay"]), date: date.optional() });
 export const voucherFromLinesSchema = z.object({ lines: z.array(z.object({ settlementId: z.string().min(1), lineId: z.string().min(1) })).min(1).max(2000), date: date.optional() });
 
-/** 유류할증료 기준 금액을 원가표 유택에 반영(부가정보 › 유류할증료) */
+/** 유류할증료 기준 금액을 여행상품 유택에 반영(부가정보 › 유류할증료) */
 export const surchargeApplySchema = z.object({ items: z.array(z.object({ productId: z.string().min(1), month: z.string().regex(/^\d{4}-\d{2}$/), from: money, expect: z.number().int().positive() })).min(1).max(500) });
 
 /** 환불 현황 › 이 금액으로 확정. 금액은 서버가 다시 계산하고, expect(화면에서 본 환불 예정액)는 지금 계산과 같은지 견주는 데만 쓴다 */

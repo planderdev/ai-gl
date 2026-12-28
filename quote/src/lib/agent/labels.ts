@@ -15,7 +15,7 @@ export function agentSettings(s: Record<string, unknown>): AgentSettings {
 export interface AgentStatus { on: boolean; keyed: boolean; ready: boolean; model: string; sendText: boolean; usedToday: number; dailyMax: number; note: string }
 
 export type ActionKind = "stage" | "quote-product" | "issue-quote" | "pay-request" | "pay-paid" | "arrange" | "memo" | "new-inquiry";
-export const ACTION_LABEL: Record<ActionKind, string> = { stage: "단계 넘기기", "quote-product": "원가표로 견적 채우기", "issue-quote": "견적서 발행", "pay-request": "결제 요청", "pay-paid": "입금 확인", arrange: "수배 체크", memo: "비고에 메모", "new-inquiry": "새 문의 등록" };
+export const ACTION_LABEL: Record<ActionKind, string> = { stage: "단계 넘기기", "quote-product": "여행상품으로 견적 채우기", "issue-quote": "견적서 발행", "pay-request": "결제 요청", "pay-paid": "입금 확인", arrange: "수배 체크", memo: "비고에 메모", "new-inquiry": "새 문의 등록" };
 /** 승인 카드 한 장. action 은 승인할 때 서버로 그대로 보내는 값(서버가 처음부터 다시 검사한다 — 화면 · AI 가 만든 값을 믿지 않는다) */
 export interface Proposal { id: string; kind: ActionKind; ref?: string; action: Record<string, unknown>; title: string; lines: string[]; warn?: string }
 /** 문의 번호(Q…) → 화면에 보일 이름 · 요약. AI 에게는 번호만 주고 이름은 화면이 이 표로 붙인다 */

@@ -54,7 +54,7 @@ export default async function BookingDocPage({ params, searchParams }: PageProps
           </>}
         />
         {!cancelled && kind === "confirm" && t.status !== "confirmed" && <p className={warn}><i className="ri-error-warning-line" /> 아직 ‘{TRIP_STATUS_LABEL[t.status]}’ 상태라 문서 제목이 ‘예약 확인서’로 나옵니다. {arrangeScope(d.outline?.saleType) || "골프장·숙소"} 예약까지 끝나 상태를 ‘예약확정’으로 바꾸면 ‘예약 확정서’가 됩니다.</p>}
-        {!cancelled && !d.linked && <p className={warn}><i className="ri-error-warning-line" /> 원가표와 이어지지 않은 예약이라 일정과 포함·불포함 사항을 채우지 못했습니다(빈칸으로 나옵니다). {t.bookingId ? <>예약의 <Link href={t.href} className="font-bold underline">상품(원가표) ID</Link>를 채우면 나타납니다.</> : "원가표에서 만든 정산이면 자동으로 채워집니다."}</p>}
+        {!cancelled && !d.linked && <p className={warn}><i className="ri-error-warning-line" /> 여행상품과 이어지지 않은 예약이라 일정과 포함·불포함 사항을 채우지 못했습니다(빈칸으로 나옵니다). {t.bookingId ? <>예약의 <Link href={t.href} className="font-bold underline">상품(여행상품) ID</Link>를 채우면 나타납니다.</> : "여행상품에서 만든 정산이면 자동으로 채워집니다."}</p>}
         {!cancelled && d.linked && !t.departDate && <p className={warn}><i className="ri-error-warning-line" /> 출발일이 없어 일정을 만들지 못했습니다.</p>}
         {!cancelled && kind === "confirm" && d.missing.length > 0 && <p className={note}><i className="ri-information-line" /> 설정이 비어 있어 문서에 빈칸으로 나가는 항목이 있습니다 — {d.missing.join(" / ")}. <Link href="/mng/cms/settings/payment" className="font-bold underline">결제 설정 열기</Link></p>}
         {!cancelled && kind === "itinerary" && d.hasMemo && <p className={note}><i className="ri-information-line" /> {memo ? "라운딩 현황에 적은 메모가 일정표에 함께 나갑니다. 수배용 메모처럼 고객에게 보이지 않아야 하는 내용이면 빼고 인쇄하세요." : "라운딩 메모를 빼고 보는 중입니다."} <Link href={here(kind, !memo)} className="font-bold underline">{memo ? "메모 빼기" : "메모 넣기"}</Link></p>}

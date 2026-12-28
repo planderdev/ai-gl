@@ -338,20 +338,20 @@ export async function removeFlow(id: string) {
   if (failed.length) throw failed[0];
 }
 
-/* ── 원가표에서 불러오기 ── */
+/* ── 여행상품에서 불러오기 ── */
 export type ProductDraft = Pick<InquiryFlow, "title" | "saleType" | "departDate" | "returnDate" | "people" | "flights" | "stays" | "rounds" | "priceLines" | "includes" | "excludes"> & { productId: string; arrangeAir: FlowArrange; notes: string[] };
 /**
- * 원가표(시트) + 출발일 + 인원 → 견적에 넣을 값(저장하지 않는다 — 화면이 받아서 채운 뒤 담당자가 저장한다).
- * 금액은 원가표에 적은 판매가(1인)만 쓴다. 판매가가 없는 날짜는 0으로 두고 알린다(원가 · 마진으로 값을 지어내지 않는다). 원가 · 운임은 내보내지 않는다.
+ * 여행상품(시트) + 출발일 + 인원 → 견적에 넣을 값(저장하지 않는다 — 화면이 받아서 채운 뒤 담당자가 저장한다).
+ * 금액은 여행상품에 적은 판매가(1인)만 쓴다. 판매가가 없는 날짜는 0으로 두고 알린다(원가 · 마진으로 값을 지어내지 않는다). 원가 · 운임은 내보내지 않는다.
  */
 export async function productDraft(productId: string, date: string, people: number): Promise<ProductDraft> {
   const p = await products().get(productId);
-  if (!p) throw new FlowError("원가표를 찾지 못했습니다", 404);
+  if (!p) throw new FlowError("여행상품을 찾지 못했습니다", 404);
   const [ctx, allHotels, allCourses, group] = await Promise.all([buildContext(p), hotels().list(), golfCourses().list(), p.groupId ? productGroups().get(p.groupId).catch(() => null) : null]);
   const row = computeRow(p, ctx, date);
   const o = publicOutline(p, { hotelsById: new Map(allHotels.map((h) => [h.id, h])), coursesById: new Map(allCourses.map((c) => [c.id, c])) });
   const notes: string[] = [];
-  if (date < p.dateFrom || date > p.dateTo) notes.push(`원가표 기간(${p.dateFrom} ~ ${p.dateTo}) 밖의 날짜입니다. 요금 · 일정을 확인하세요.`);
+  if (date < p.dateFrom || date > p.dateTo) notes.push(`여행상품 기간(${p.dateFrom} ~ ${p.dateTo}) 밖의 날짜입니다. 요금 · 일정을 확인하세요.`);
   const back = addDays(date, p.nights);
   const air = o.saleType === "air";
   const leg = (label: "out" | "in", d: string, l: typeof p.outbound) => ({ id: rowId("fl"), label, airline: airlineName(p.airline), flightNo: l.flightNo, date: d, dep: l.dep, from: airportName(l.origin), to: airportName(l.destination), arrDate: d, arr: l.arr });
@@ -365,7 +365,7 @@ export async function productDraft(productId: string, date: string, people: numb
   }
   const rounds = row.breakdown.golfRounds.filter((r) => r.holes > 0).map((r) => ({ id: rowId("rd"), course: publicCourseName(p, r), date: r.date, teeOff: "", holes: r.holes, memo: "" }));
   const price = row.salePriceKrw ?? 0;
-  if (!price) notes.push("이 출발일은 원가표에 판매가가 없습니다. 판매요금의 금액을 직접 넣으세요.");
+  if (!price) notes.push("이 출발일은 여행상품에 판매가가 없습니다. 판매요금의 금액을 직접 넣으세요.");
   if (o.careFee) notes.push(`${careFeeText(o.careFee)}. 판매요금에는 넣지 않았습니다.`);
   return {
     productId: p.id, title: group ? `${publicTitleOf(group)} · ${o.label}` : p.name, saleType: o.saleType, departDate: date, returnDate: back, people,
@@ -374,7 +374,7 @@ export async function productDraft(productId: string, date: string, people: numb
     includes: o.includes, excludes: o.excludes, arrangeAir: air ? "none" : "na", notes,
   };
 }
-/** 불러올 수 있는 원가표 목록(이름 · 지역 · 기간만) */
+/** 불러올 수 있는 여행상품 목록(이름 · 지역 · 기간만) */
 export async function productOptions(): Promise<{ id: string; name: string; group: string; region: string; saleType: string; from: string; to: string; nights: number }[]> {
   const [list, groups] = await Promise.all([products().list(), productGroups().list()]);
   const g = new Map(groups.map((x) => [x.id, x.name]));
