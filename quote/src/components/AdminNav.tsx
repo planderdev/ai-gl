@@ -62,7 +62,7 @@ const MENU: Group[] = [
     { label: "전체 상품", href: "/mng/cms/products" }, { label: "골프장 등록", href: "/mng/cms/products/new?type=golf_course" }, { label: "패키지 등록", href: "/mng/cms/products/new?type=travel_package" },
     { label: "호텔 관리", href: "/mng/cms/hotels" }, { label: "테마 관리", href: "/mng/cms/taxonomy-themes" }, { label: "배지 관리", href: "/mng/cms/taxonomy-badges" },
     { section: "이벤트 · VIP" },
-    { label: "이벤트 목록", href: "/mng/cms/events" }, { label: "이벤트 등록", href: "/mng/cms/events/new" }, { label: "VIP 사전신청", href: "/mng/cms/vip-applications" }, { label: "VIP 혜택 공개", href: "/mng/cms/vip-benefits" }, { label: "VIP 랜딩페이지", href: "/sgl-vip", external: true, newTab: true },
+    { label: "이벤트 목록", href: "/mng/cms/events" }, { label: "이벤트 등록", href: "/mng/cms/events/new" }, { label: "VIP 가입 신청", href: "/mng/cms/vip-applications" }, { label: "VIP 혜택 공개", href: "/mng/cms/vip-benefits" }, { label: "VIP 랜딩페이지", href: "/sgl-vip", external: true, newTab: true },
     { section: "콘텐츠" },
     { label: "공지사항", href: "/mng/cms/notices" }, { label: "FAQ", href: "/mng/cms/faqs" }, { label: "배너관리", href: "/mng/cms/banners" },
   ] },

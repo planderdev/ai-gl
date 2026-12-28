@@ -11,7 +11,7 @@ import { setVipStatus } from "@/lib/sgl-vip/contact";
 const body = z.object({ action: z.enum(["contacted", "undo"]), ids: z.array(z.string().trim().min(1).max(80)).min(1).max(200) });
 export const maxDuration = 120;
 export const POST = handle(async (req: Request) => {
-  await requireSession("VIP 사전신청의 상태를 한꺼번에 바꾸는 일은");
+  await requireSession("VIP 가입 신청의 상태를 한꺼번에 바꾸는 일은");
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("요청이 맞지 않습니다. 화면을 새로 고친 뒤 다시 눌러 주세요.", 422);
   const result = await setVipStatus(parsed.data.action, parsed.data.ids);

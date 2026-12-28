@@ -17,7 +17,7 @@ export interface AlertDef {
 }
 export const ALERTS: AlertDef[] = [
   { key: "inquiries", label: "새 문의", what: "아직 상담을 시작하지 않은 신규 문의", unit: "건", icon: "ri-customer-service-2-line", href: "/mng/inquiries?status=new" },
-  { key: "vip", label: "VIP 신청", what: "아직 안내하지 않은 신규 VIP 사전신청", unit: "건", icon: "ri-vip-crown-line", href: "/mng/cms/vip-applications?status=new" },
+  { key: "vip", label: "VIP 신청", what: "아직 안내하지 않은 신규 VIP 가입 신청", unit: "건", icon: "ri-vip-crown-line", href: "/mng/cms/vip-applications?status=new" },
   { key: "bookings", label: "예약 대기", what: "결제(입금 확인)를 기다리는 예약", unit: "건", icon: "ri-calendar-check-line", href: "/mng/bookings/status?status=pending" },
   { key: "vouchers", label: "결재", what: "결재를 기다리는 지출결의서", unit: "장", icon: "ri-file-paper-2-line", href: "/mng/expenses?status=submitted", perm: "voucher.approve" },
 ];

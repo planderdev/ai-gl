@@ -21,6 +21,8 @@ export interface VipMatch {
   /** 회원 이름과 신청자 이름이 같은가(띄어쓰기 · 대소문자 무시) */
   sameName: boolean;
   createdAt: string;
+  /** 가입 신청한 때. 비어 있으면 사전신청만 한 신청이다 */
+  joinedAt: string;
   status: string;
   statusLabel: string;
   regions: string[];
@@ -52,6 +54,7 @@ export async function vipMatchesOf(member: Record<string, unknown>): Promise<Vip
       name: String(it.name ?? ""),
       sameName: !!me && plain(it.name) === me,
       createdAt: String(it.created_at ?? ""),
+      joinedAt: String(it.join_applied_at ?? ""),
       status: String(it.status ?? ""),
       statusLabel: optionLabel(c, "status", it.status),
       regions: Array.isArray(it.regions) ? it.regions.map(String) : [],

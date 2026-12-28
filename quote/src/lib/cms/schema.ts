@@ -134,7 +134,7 @@ export const COLLECTIONS: CollectionDef[] = [
   },
   {
     id: MEMBER_COLLECTION, label: "회원 목록", singular: "회원", titleField: "name", searchFields: ["name", "phone", "nickname"], statusField: "grade", statusOptions: MEMBER_GRADES,
-    desc: "고객 사이트에 카카오 로그인으로 가입한 회원입니다. 회원은 고객이 직접 가입해야 생기고 여기서 새로 등록하지 않습니다. 연회비 입금을 확인한 회원은 등급을 VIP 로 바꾸세요(회원의 마이페이지에 VIP 회원으로 보입니다). 회원 한 명의 화면에는 같은 휴대폰 번호로 접수된 VIP 사전신청이 함께 보입니다(등급은 저절로 바뀌지 않습니다). 회원 한 명의 화면 아래에서 그 회원이 마이페이지에 담은 예약 · 문의를 보고 예약을 담아 줄 수 있습니다. 회원을 지우면 마이페이지에 담은 목록도 함께 지워지고(예약 · 문의 기록은 남습니다) 그 회원은 다음 로그인 때 다시 가입 화면을 거칩니다(카카오 계정과의 연결은 회원이 직접 탈퇴해야 끊어집니다). 고객 목록과는 따로 관리됩니다.",
+    desc: "고객 사이트에 카카오 로그인으로 가입한 회원입니다. 회원은 고객이 직접 가입해야 생기고 여기서 새로 등록하지 않습니다. 연회비 입금을 확인한 회원은 등급을 VIP 로 바꾸세요(회원의 마이페이지에 VIP 회원으로 보입니다). 회원 한 명의 화면에는 같은 휴대폰 번호로 접수된 VIP 가입 신청이 함께 보입니다(등급은 저절로 바뀌지 않습니다). 회원 한 명의 화면 아래에서 그 회원이 마이페이지에 담은 예약 · 문의를 보고 예약을 담아 줄 수 있습니다. 회원을 지우면 마이페이지에 담은 목록도 함께 지워지고(예약 · 문의 기록은 남습니다) 그 회원은 다음 로그인 때 다시 가입 화면을 거칩니다(카카오 계정과의 연결은 회원이 직접 탈퇴해야 끊어집니다). 고객 목록과는 따로 관리됩니다.",
     columns: [{ key: "name", label: "이름" }, { key: "phone", label: "휴대폰" }, { key: "grade", label: "등급" }, { key: "status", label: "상태", type: "status" }, { key: "nickname", label: "카카오 닉네임" }, { key: "created_at", label: "가입일", type: "date" }, { key: "last_login_at", label: "마지막 로그인", type: "date" }],
     defaults: { status: "active", grade: "normal" }, sortBy: { key: "created_at", dir: "desc" }, perRecord: true, exportable: true, noCreate: true,
     sections: [
@@ -186,10 +186,10 @@ export const COLLECTIONS: CollectionDef[] = [
 
 COLLECTIONS.push(
   {
-    id: "vip-applications", label: "VIP 사전신청", singular: "사전신청", titleField: "name", searchFields: ["name", "phone", "instagram"],
-    desc: "SGL VIP 랜딩페이지(/sgl-vip)로 접수된 사전신청과 가입 신청입니다. ‘가입 신청’ 칸에 날짜가 있으면 가입 신청까지 한 분이고, 비어 있으면 사전신청만 한 분입니다. 같은 휴대폰 번호는 한 건만 남습니다 — 사전신청한 번호로 가입 신청이 들어오면 그 줄에 날짜가 적히고 상태가 ‘신규’로 돌아와 맨 위로 올라옵니다(가입완료는 그대로). 신청자가 고객 사이트에 회원으로 가입하면 고객 › 회원 목록의 그 회원 화면에 같은 번호의 사전신청이 보이고, 사전신청 한 건의 화면에도 같은 번호로 가입한 회원이 보입니다(등급 · 상태는 저절로 바뀌지 않습니다).",
+    id: "vip-applications", label: "VIP 가입 신청", singular: "신청", titleField: "name", searchFields: ["name", "phone", "instagram"],
+    desc: "SGL VIP 랜딩페이지(/sgl-vip)로 접수된 가입 신청입니다. 가입 신청으로 바꾸기 전(2026-12-28 까지)에 들어온 사전신청도 함께 있습니다 — ‘가입 신청일시’가 비어 있으면 사전신청만 한 분(또는 담당자가 직접 등록한 신청)입니다. 같은 휴대폰 번호는 한 건만 남습니다 — 사전신청한 번호로 가입 신청이 들어오면 그 줄에 날짜가 적히고 상태가 ‘신규’로 돌아와 맨 위로 올라옵니다(가입완료는 그대로). 신청자가 고객 사이트에 회원으로 가입하면 고객 › 회원 목록의 그 회원 화면에 같은 번호의 신청이 보이고, 신청 한 건의 화면에도 같은 번호로 가입한 회원이 보입니다(등급 · 상태는 저절로 바뀌지 않습니다).",
     statusField: "status", statusOptions: [["new", "신규"], ["contacted", "안내완료"], ["joined", "가입완료"], ["cancelled", "취소"]],
-    columns: [{ key: "name", label: "이름" }, { key: "phone", label: "휴대폰" }, { key: "instagram", label: "인스타그램" }, { key: "regions", label: "관심 여행지" }, { key: "used_sgl_before", label: "SGL 이용", type: "boolean" }, { key: "marketing_consent", label: "마케팅 동의", type: "boolean" }, { key: "status", label: "상태", type: "status" }, { key: "utm_source", label: "유입" }, { key: "join_applied_at", label: "가입 신청", type: "date" }, { key: "created_at", label: "첫 신청일시", type: "date" }],
+    columns: [{ key: "name", label: "이름" }, { key: "phone", label: "휴대폰" }, { key: "instagram", label: "인스타그램" }, { key: "regions", label: "관심 여행지" }, { key: "used_sgl_before", label: "SGL 이용", type: "boolean" }, { key: "marketing_consent", label: "마케팅 동의", type: "boolean" }, { key: "status", label: "상태", type: "status" }, { key: "utm_source", label: "유입" }, { key: "join_applied_at", label: "가입 신청일시", type: "date" }, { key: "created_at", label: "첫 신청일시", type: "date" }],
     defaults: { status: "new", regions: [], used_sgl_before: false, marketing_consent: false }, sortBy: { key: "join_applied_at", dir: "desc", or: "created_at" }, perRecord: true, exportable: true,
     sections: [
       { title: "신청자", fields: [t("name", "이름"), t("phone", "휴대폰"), t("instagram", "인스타그램 ID"), list("regions", "관심 여행지"), b("used_sgl_before", "SGL 1번 이상 이용"), sel("status", "상태", [["new", "신규"], ["contacted", "안내완료"], ["joined", "가입완료"], ["cancelled", "취소"]]), ta("admin_memo", "운영 메모")] },

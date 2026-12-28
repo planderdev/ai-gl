@@ -16,14 +16,14 @@ export default function VipMemberPanel({ applicantName, lookup }: { applicantNam
       <div className="admin-card__head">
         <div>
           <h2><i className="ri-user-follow-line" /> 가입한 회원</h2>
-          <p className="admin-card__desc">이 사전신청의 휴대폰 번호와 같은 번호로 고객 사이트에 가입한 회원을 찾아 보여 줍니다. 회원의 번호는 본인이 직접 적은 값이라(본인 인증 없음) <b>같은 사람인지는 담당자가 확인</b>합니다. 회원 등급과 이 사전신청의 상태는 저절로 바뀌지 않습니다.</p>
+          <p className="admin-card__desc">이 신청의 휴대폰 번호와 같은 번호로 고객 사이트에 가입한 회원을 찾아 보여 줍니다. 회원의 번호는 본인이 직접 적은 값이라(본인 인증 없음) <b>같은 사람인지는 담당자가 확인</b>합니다. 회원 등급과 이 신청의 상태는 저절로 바뀌지 않습니다.</p>
         </div>
       </div>
       <div className="admin-card__body space-y-3 text-sm">
         {lookup === null ? (
           <p className="text-[var(--admin-danger)]" role="status">회원 목록을 읽지 못했습니다. 잠시 뒤 화면을 다시 열어 주세요.</p>
         ) : !lookup.phoneOk ? (
-          <p className="text-[var(--admin-text-muted)]">이 사전신청의 휴대폰 번호가 비어 있거나 휴대폰 번호 형식이 아니어서 찾지 않았습니다. 번호를 고쳐 저장하면 다시 찾습니다. 그 전에는 {listLink}에서 이름으로 찾아보세요.</p>
+          <p className="text-[var(--admin-text-muted)]">이 신청의 휴대폰 번호가 비어 있거나 휴대폰 번호 형식이 아니어서 찾지 않았습니다. 번호를 고쳐 저장하면 다시 찾습니다. 그 전에는 {listLink}에서 이름으로 찾아보세요.</p>
         ) : matches.length === 0 ? (
           <p className="text-[var(--admin-text-muted)]">같은 휴대폰 번호로 가입한 회원이 아직 없습니다. 가입할 때 다른 번호를 적었을 수 있으니 필요하면 {listLink}에서 이름으로 찾아보세요.</p>
         ) : (
