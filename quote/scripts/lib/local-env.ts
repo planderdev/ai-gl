@@ -37,3 +37,23 @@ export function loadBlobToken(): boolean {
   process.env.BLOB_READ_WRITE_TOKEN ||= pickEnv(findLocal(".env.vercel.local"), "BLOB_READ_WRITE_TOKEN") ?? "";
   return !!process.env.BLOB_READ_WRITE_TOKEN;
 }
+
+/**
+ * 대시보드에서 복사한 접속 주소를 읽는다. 비밀번호 자리가 비었거나 `[YOUR-PASSWORD]` 같은 자리 표시면 `needsPassword`.
+ * 형식이 틀리면 이유(문장)를 던진다. 주소 · 비밀번호는 어디에도 찍지 않는다.
+ */
+export function readStoreUrl(raw: string): { url: URL; needsPassword: boolean } {
+  let url: URL;
+  try { url = new URL(raw.trim()); } catch { throw new Error("주소의 형식이 올바르지 않습니다(postgresql://… 로 시작합니다)."); }
+  if (!/^postgres(ql)?:$/.test(url.protocol)) throw new Error("postgresql:// 로 시작하는 주소가 아닙니다.");
+  if (!url.hostname || !url.username) throw new Error("주소에 사용자 이름이나 호스트가 없습니다. 대시보드의 주소를 처음부터 끝까지 복사합니다.");
+  let pw = url.password;
+  try { pw = decodeURIComponent(pw); } catch { /* 그대로 둔다 */ }
+  return { url, needsPassword: !pw || /^\[.*\]$/.test(pw) };
+}
+/** 비밀번호를 주소에 끼워 넣는다 — 특수 문자는 주소에서 깨지지 않게 바꿔 적는다(%XX) */
+export function withStorePassword(url: URL, password: string): string {
+  const next = new URL(url.href);
+  next.password = encodeURIComponent(password);
+  return next.href;
+}

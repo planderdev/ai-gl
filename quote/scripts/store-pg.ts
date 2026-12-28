@@ -1,7 +1,7 @@
 /**
  * 데이터 저장소를 Vercel Blob(JSON 파일)에서 Postgres(Supabase)로 옮기고 · 맞춰 보고 · 되돌리는 명령.
  *
- *   npm run -s store:pg -- set-url                          # 접속 주소를 받아 이 PC 에만 적어 둔다(화면에 보이지 않게 받는다)
+ *   npm run -s store:pg -- set-url                          # 복사한 접속 주소와 비밀번호를 받아 이 PC 에만 적어 둔다(화면에 보이지 않게 받는다)
  *   npm run -s store:pg -- init      [--schema S]            # 테이블 만들기(이미 있으면 그대로)
  *   npm run -s store:pg -- copy-in   [--schema S] [--replace]  # Blob → Postgres (Blob 은 읽기만)
  *   npm run -s store:pg -- verify    [--schema S]            # Blob 과 Postgres 를 건마다 견준다(읽기만)
@@ -22,7 +22,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { JsonFiles } from "../src/lib/store/pg-migrate";
-import { STORE_URL_FILE, loadBlobToken, loadStoreUrl, quoteDir } from "./lib/local-env";
+import { STORE_URL_FILE, loadBlobToken, loadStoreUrl, quoteDir, readStoreUrl, withStorePassword } from "./lib/local-env";
 
 const say = (s = "") => process.stderr.write(`${s}\n`);
 class Stop extends Error {}
@@ -64,9 +64,10 @@ async function legacyNames(): Promise<Set<string>> {
 }
 
 /** 한 줄을 화면에 보이지 않게 받는다(파이프면 한 줄 읽는다) */
+let piped: string[] | null = null;
 async function askHidden(question: string): Promise<string> {
   const { stdin } = process;
-  if (!stdin.isTTY) { let all = ""; for await (const c of stdin) all += c; return all.split(/\r?\n/)[0] ?? ""; }
+  if (!stdin.isTTY) { if (!piped) { let all = ""; for await (const c of stdin) all += c; piped = all.split(/\r?\n/); } return piped.shift() ?? ""; }
   process.stderr.write(question);
   return new Promise((resolve) => {
     let buf = "";
@@ -84,25 +85,41 @@ async function askHidden(question: string): Promise<string> {
   });
 }
 
+/** 연결 오류를 한 줄 안내로(주소 · 비밀번호는 싣지 않는다) */
+function connectHint(e: unknown): string {
+  const code = String((e as { code?: string })?.code ?? ""), msg = String((e as Error)?.message ?? "");
+  if (code === "28P01" || /password authentication failed/i.test(msg)) return "비밀번호가 맞지 않습니다";
+  if (/tenant or user not found/i.test(msg)) return "이 주소의 서버에 그 프로젝트가 없습니다 — 대시보드의 Transaction pooler 주소를 다시 복사합니다";
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "호스트를 찾지 못했습니다 — 주소를 다시 복사합니다";
+  if (code === "ETIMEDOUT" || code === "ECONNREFUSED" || /timeout/i.test(msg)) return "서버에 닿지 못했습니다(시간 초과 · 거절) — 직접 연결 주소가 아니라 pooler 주소인지 봅니다";
+  return `오류 ${code || (e as Error)?.name || "알 수 없음"}`;
+}
+
 async function setUrl() {
-  say("Supabase 대시보드 › 프로젝트 ai-gl › Connect › Transaction pooler 의 주소를 붙여 넣습니다.");
-  say("([YOUR-PASSWORD] 자리는 데이터베이스 비밀번호로 바꿉니다. 붙여 넣은 글자는 화면에 보이지 않습니다.)");
+  say("① Supabase 대시보드 › 프로젝트 ai-gl › 위쪽 Connect › Transaction pooler 의 주소를 복사해 그대로 붙여 넣습니다.");
+  say("   ([YOUR-PASSWORD] 자리는 고치지 않아도 됩니다 — 비밀번호는 다음 칸에서 따로 받습니다. 붙여 넣은 글자는 화면에 보이지 않습니다.)");
   const raw = (await askHidden("  접속 주소: ")).trim();
   if (!raw) throw new Stop("받은 값이 없습니다. 바뀐 것이 없습니다.");
-  let url: URL;
-  try { url = new URL(raw); } catch { throw new Stop("주소의 형식이 올바르지 않습니다(postgresql://… 로 시작합니다)."); }
-  if (!/^postgres(ql)?:$/.test(url.protocol)) throw new Stop("postgresql:// 로 시작하는 주소가 아닙니다.");
-  if (/\[.*\]/.test(decodeURIComponent(url.password)) || !url.password) throw new Stop("비밀번호 자리([YOUR-PASSWORD])가 그대로입니다. 데이터베이스 비밀번호로 바꿔 넣습니다.");
+  let parsed: ReturnType<typeof readStoreUrl>;
+  try { parsed = readStoreUrl(raw); } catch (e) { throw new Stop((e as Error).message); }
+  const { url } = parsed;
+  let value = raw;
+  if (parsed.needsPassword) {
+    say("② 데이터베이스 비밀번호를 넣습니다(Database › Settings 의 Reset database password 로 정한 값). 화면에 보이지 않습니다.");
+    const pw = await askHidden("  비밀번호: ");
+    if (!pw) throw new Stop("비밀번호를 받지 못했습니다. 바뀐 것이 없습니다.");
+    value = withStorePassword(url, pw);
+  }
   const pooler = url.hostname.endsWith(".pooler.supabase.com");
   if (!pooler) say("  알림: 풀러 주소(….pooler.supabase.com)가 아닙니다. 직접 연결 주소는 IPv6 전용이라 이 PC 나 Vercel 에서 닿지 않을 수 있습니다.");
   else if (url.port !== "6543") say("  알림: 포트가 6543(Transaction pooler)이 아닙니다. 리허설은 되지만 운영(Vercel)에는 6543 주소를 씁니다.");
-  process.env.STORE_DATABASE_URL = raw;
+  process.env.STORE_DATABASE_URL = value;
   const { pgSql, pgEnd } = await import("../src/lib/store/pg");
   try { await (await pgSql()).query("select 1"); }
-  catch (e) { throw new Stop(`연결하지 못했습니다(${(e as { code?: string }).code ?? (e as Error).name}). 주소 · 비밀번호를 확인합니다. 적어 두지 않았습니다.`); }
+  catch (e) { throw new Stop(`연결하지 못했습니다: ${connectHint(e)}. 적어 두지 않았습니다 — 같은 명령을 다시 돌립니다.`); }
   finally { await pgEnd(); }
   const file = path.join(quoteDir, STORE_URL_FILE);
-  writeFileSync(file, `# 데이터베이스 접속 주소(비밀번호 포함) — 이 PC 에만 둔다. 저장소에 올리지 않는다(.gitignore 의 .env*)\nSTORE_DATABASE_URL=${raw}\n`, { mode: 0o600 });
+  writeFileSync(file, `# 데이터베이스 접속 주소(비밀번호 포함) — 이 PC 에만 둔다. 저장소에 올리지 않는다(.gitignore 의 .env*)\nSTORE_DATABASE_URL=${value}\n`, { mode: 0o600 });
   say(`  연결 확인. ${path.relative(process.cwd(), file) || file} 에 적어 두었습니다.`);
 }
 

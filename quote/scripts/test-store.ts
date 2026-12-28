@@ -16,7 +16,7 @@ import type { RecordCollection } from "../src/lib/store/collection";
 import { PgCollection, pgReadDoc, pgWriteDoc, type CollectionKind, type Sql } from "../src/lib/store/pg-collection";
 import { diffSnapshots, initSchema, loadSnapshot, readBlobSnapshot, readPgSnapshot, writeMeta, writeSnapshotToBlob, type JsonFiles } from "../src/lib/store/pg-migrate";
 import { schemaSql } from "../src/lib/store/pg-schema";
-import { loadStoreUrl } from "./lib/local-env";
+import { loadStoreUrl, readStoreUrl, withStorePassword } from "./lib/local-env";
 
 type Item = { id: string; [k: string]: unknown };
 const REAL = process.env.STORE_TEST_REAL === "1";
@@ -223,6 +223,28 @@ describe("저장 위치 고르기(STORE_DRIVER)", () => {
       if (keep.d === undefined) delete process.env.STORE_DRIVER; else process.env.STORE_DRIVER = keep.d;
       if (keep.b === undefined) delete process.env.BLOB_READ_WRITE_TOKEN; else process.env.BLOB_READ_WRITE_TOKEN = keep.b;
     }
+  });
+});
+
+describe("접속 주소 읽기(set-url)", () => {
+  const COPIED = "postgresql://postgres.abcdefghijklmnop:[YOUR-PASSWORD]@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres";
+  test("대시보드에서 복사한 그대로면 비밀번호를 따로 받는다", () => {
+    const r = readStoreUrl(`  ${COPIED}\n`);
+    assert.equal(r.needsPassword, true);
+    assert.deepEqual([r.url.username, r.url.hostname, r.url.port, r.url.pathname], ["postgres.abcdefghijklmnop", "aws-0-ap-northeast-2.pooler.supabase.com", "6543", "/postgres"]);
+    assert.equal(readStoreUrl("postgres://u@h:5432/db").needsPassword, true);
+    assert.equal(readStoreUrl("postgresql://u:real-pw@h:6543/db").needsPassword, false);
+  });
+  test("특수 문자가 든 비밀번호도 드라이버가 같은 글자로 읽는다", async () => {
+    const { parse } = await import("pg-connection-string");
+    for (const pw of ["abcDEF123", "p@ss:w/rd?#[x]&=+ %41%zz", "한글 비밀번호!*'()~", "a\\b\"c$d`e"]) {
+      const got = parse(withStorePassword(readStoreUrl(COPIED).url, pw));
+      assert.deepEqual([got.password, got.user, got.host, got.port, got.database], [pw, "postgres.abcdefghijklmnop", "aws-0-ap-northeast-2.pooler.supabase.com", "6543", "postgres"], pw);
+    }
+  });
+  test("주소가 아니면 이유를 말한다", () => {
+    assert.throws(() => readStoreUrl("https://example.com/x"), /postgresql:\/\//);
+    assert.throws(() => readStoreUrl("그냥 글자"), /형식/);
   });
 });
 

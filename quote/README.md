@@ -750,7 +750,7 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 - 환경 변수: `STORE_DRIVER`, `STORE_DATABASE_URL`(없으면 `POSTGRES_URL` — 데이터베이스 비밀번호가 들어 있어 저장소 · 문서 · 화면에 적지 않고 로그에도 찍지 않는다. 사용자가 넣는다), 선택 `STORE_PG_SCHEMA`(기본 `aigl`) · `STORE_PG_POOL_MAX` · `STORE_PG_CA`.
 - 옮기고 · 맞춰 보고 · 되돌리는 명령(`scripts/store-pg.ts`, 논리는 `src/lib/store/pg-migrate.ts` — 화면에는 컬렉션 이름과 건수만 찍고 건의 내용 · id 는 찍지 않는다):
 ```bash
-npm run -s store:pg -- set-url                           # 접속 주소를 화면에 보이지 않게 받아 quote/.env.store.local 에 적는다(이 PC 에만 — .gitignore 의 .env*)
+npm run -s store:pg -- set-url                           # 대시보드에서 복사한 주소(그대로)와 데이터베이스 비밀번호를 화면에 보이지 않게 받아 연결을 확인하고 quote/.env.store.local 에 적는다(이 PC 에만 — .gitignore 의 .env*)
 npm run -s store:pg -- copy-in  --schema aigl_rehearsal  # Blob → Postgres (Blob 은 읽기만 한다)
 npm run -s store:pg -- verify   --schema aigl_rehearsal  # Blob 과 Postgres 를 건마다 글자 그대로 견준다
 npm run -s store:pg -- adapters --schema aigl_rehearsal  # 앱이 쓰는 두 구현(Blob · Postgres)으로 읽은 목록이 순서까지 같은지
