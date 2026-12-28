@@ -132,6 +132,19 @@ function WeekdayMasterEditor<T extends { id: string; name: string; region: strin
 export const HotelEditor = ({ items, region, regions }: { items: Hotel[]; region?: string; regions: string[] }) => <WeekdayMasterEditor items={items} region={region} regions={regions} calendar api="/api/hotels" kind="hotel" ratesKey="nightlyRates" unit="엔/1인 1박" title="호텔 (1인 1박 단가, 엔)" hint="숙박일마다 일자별 요금 → 없으면 요일 단가를 더해 호텔 ¥" />;
 export const VehicleEditor = ({ items, region, regions }: { items: VehicleRule[]; region?: string; regions: string[] }) => <WeekdayMasterEditor items={items} region={region} regions={regions} api="/api/vehicle-rules" kind="vehicle" ratesKey="feesByWeekday" unit="원/1인" title="차량+지원비 (출발 요일별, 원)" hint="출발일 요일 기준 1인 금액" />;
 
+/** 좁은 자리에서만 보이는 칸 이름(넓은 자리에서는 표의 머리글이 대신한다) */
+const NarrowLabel = ({ children }: { children: React.ReactNode }) => <span className="mb-0.5 block text-[11px] leading-4 text-neutral-500 @3xl:hidden">{children}</span>;
+const yen = (n?: number | null) => n?.toLocaleString() ?? "-";
+const PRICE_LABEL = { weekday: "주중", weekend: "주말", holiday: "연휴" } as const;
+/** 목록에 보이는 기간 한 줄(첫 기간 — 위에 있는 기간이 먼저 적용된다) */
+const periodText = (c: GolfCourse) => { const p0 = c.periods[0]; return p0 ? `${p0.style ? `[${p0.style}] ` : ""}${p0.from}~${p0.to}${c.periods.length > 1 ? ` 외 ${c.periods.length - 1}` : ""}` : "-"; };
+
+/**
+ * 골프장 요금표. 표가 놓인 자리의 폭(컨테이너 쿼리 — 화면 폭이 아니라 사이드바를 뺀 실제 자리)에 따라 모양이 바뀐다(2026-12-28 사용자 지시 “휴대폰 폭 골프장 표 가로 넘침”):
+ * - 목록: 42rem 이상이면 9칸 표, 그보다 좁으면 이름 아래에 지역 · 기간 · 요금을 줄로 적는다(칸을 숨길 뿐 표는 그대로다).
+ * - 편집: 48rem 이상이면 기간 표(한 줄에 한 기간), 그보다 좁으면 기간마다 카드(칸 이름 + 입력)로 쌓는다. 같은 입력을 CSS 로만 다시 놓는다(입력을 두 벌 만들지 않는다).
+ * 입력 칸의 고유 폭(약 170px)이 표 · 격자를 밀어 화면보다 넓어지지 않게, 좁은 모양에서는 칸을 w-full · minmax(0, …) 로 둔다.
+ */
 export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; region?: string; regions: string[] }) {
   const { run, msg } = useSave();
   const [drafts, setDrafts] = useState<Record<string, GolfCourse>>(() => Object.fromEntries(items.map((i) => [i.id, i])));
@@ -141,42 +154,51 @@ export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; re
   const list = [...items.map((i) => drafts[i.id] ?? i), ...(drafts["__new"] ? [drafts["__new"]] : [])];
   return (
     <section className="card space-y-2">
-      <div className="flex items-baseline gap-3"><h2 className="font-bold">골프장 요금표 (1인 그린피, 엔)</h2><span className="text-xs text-neutral-500">플레이 날짜가 속한 기간의 평일/주말/연휴(일본 공휴일) 단가 × 홀수/18 · 스타일을 적은 행은 원가표 라운드가 그 스타일을 골랐을 때만 적용</span><span className="ml-auto text-xs text-neutral-500">{msg}</span><button className="btn-ghost" onClick={() => { setDrafts({ ...drafts, __new: blank }); setOpen("__new"); }}>+ 골프장</button></div>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:flex-nowrap"><h2 className="font-bold">골프장 요금표 (1인 그린피, 엔)</h2><span className="order-last basis-full text-xs text-neutral-500 md:order-none md:basis-auto">플레이 날짜가 속한 기간의 평일/주말/연휴(일본 공휴일) 단가 × 홀수/18 · 스타일을 적은 행은 원가표 라운드가 그 스타일을 골랐을 때만 적용</span><span className="ml-auto text-xs text-neutral-500">{msg}</span><button className="btn-ghost shrink-0" onClick={() => { setDrafts({ ...drafts, __new: blank }); setOpen("__new"); }}>+ 골프장</button></div>
       <datalist id="golf-styles"><option value="셀프플레이" /><option value="캐디포함" /></datalist>
+      <div className="@container">
       <table className="w-full text-sm">
-        <thead><tr className="text-left text-xs text-neutral-500"><th>골프장</th><th>지역</th><th>TEL</th><th>홀</th><th>기간</th><th className="text-right">주중</th><th className="text-right">주말</th><th className="text-right">연휴</th><th></th></tr></thead>
+        <thead className="hidden @2xl:table-header-group"><tr className="text-left text-xs text-neutral-500"><th>골프장</th><th>지역</th><th>TEL</th><th>홀</th><th>기간</th><th className="text-right">주중</th><th className="text-right">주말</th><th className="text-right">연휴</th><th></th></tr></thead>
         <tbody>
           {list.map((c) => { const key = c.id || "__new"; const p0 = c.periods[0]; const isOpen = open === key; return (
             <tr key={key} className="border-t border-neutral-100 align-top">
               <td colSpan={isOpen ? 9 : 1} className="py-1.5">
-                {!isOpen ? <><button className="font-medium hover:underline" onClick={() => setOpen(key)}>{c.name}</button>{c.code ? <span className="ml-1.5 rounded border border-neutral-200 px-1 font-mono text-[11px] font-bold text-neutral-600" title="상품 코드에 들어가는 골프장 코드">{c.code}</span> : null}</> : (
+                {!isOpen ? <><button className="text-left font-medium hover:underline" onClick={() => setOpen(key)}>{c.name}</button>{c.code ? <span className="ml-1.5 rounded border border-neutral-200 px-1 font-mono text-[11px] font-bold text-neutral-600" title="상품 코드에 들어가는 골프장 코드">{c.code}</span> : null}
+                  <div className="mt-1 space-y-0.5 text-xs text-neutral-500 @2xl:hidden">
+                    <div>{[c.region, c.tel, `${c.holes}홀`].filter(Boolean).join(" · ")}</div>
+                    <div>{periodText(c)}</div>
+                    <div className="tabular-nums text-neutral-800">주중 {yen(p0?.weekday)} · 주말 {yen(p0?.weekend)} · 연휴 {yen(p0?.holiday)}</div>
+                  </div></> : (
                   <div className="space-y-2 rounded bg-neutral-50 p-2">
-                    <div className="grid gap-2 md:grid-cols-[1.4fr_64px_1fr_1fr_0.6fr_1fr_1.2fr]">
-                      <input value={c.name} placeholder="골프장명" onChange={(e) => upd(key, { name: e.target.value })} />
-                      <div>{c.id
+                    <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-[minmax(0,1.4fr)_64px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
+                      <input value={c.name} placeholder="골프장명" aria-label="골프장명" onChange={(e) => upd(key, { name: e.target.value })} className="col-span-2 min-w-0 @3xl:col-span-1" />
+                      <div className="min-w-0">{c.id
                         ? <AutoCodeBox kind="golf" id={c.id} saved={items.find((i) => i.id === c.id)?.code ?? ""} value={c.code ?? ""} title="골프장 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자). 다 적으면 코드만 바로 저장됩니다" onChange={(v) => upd(key, { code: v })} />
                         : <CodeBox value={c.code ?? ""} title="골프장 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자)" onChange={(v) => upd(key, { code: v })} />}</div>
-                      <div><RegionSelect value={c.region} regions={regions} onChange={(v) => upd(key, { region: v })} /></div>
-                      <input value={c.tel ?? ""} placeholder="TEL" onChange={(e) => upd(key, { tel: e.target.value })} />
-                      <input type="number" value={c.holes} onChange={(e) => upd(key, { holes: Number(e.target.value) })} />
-                      <input value={c.playStyle} onChange={(e) => upd(key, { playStyle: e.target.value })} />
-                      <input value={c.notes ?? ""} placeholder="기타사항" onChange={(e) => upd(key, { notes: e.target.value })} />
+                      <div className="min-w-0"><RegionSelect value={c.region} regions={regions} onChange={(v) => upd(key, { region: v })} /></div>
+                      <input value={c.tel ?? ""} placeholder="TEL" aria-label="TEL" onChange={(e) => upd(key, { tel: e.target.value })} className="min-w-0" />
+                      <input type="number" value={c.holes} aria-label="홀 수" title="홀 수" onChange={(e) => upd(key, { holes: Number(e.target.value) })} className="min-w-0" />
+                      <input value={c.playStyle} aria-label="플레이 방식" title="플레이 방식" onChange={(e) => upd(key, { playStyle: e.target.value })} className="min-w-0" />
+                      <input value={c.notes ?? ""} placeholder="기타사항" aria-label="기타사항" onChange={(e) => upd(key, { notes: e.target.value })} className="min-w-0" />
                     </div>
-                    <table className="w-full text-xs"><thead><tr className="text-neutral-500"><th>라벨</th><th>스타일</th><th>부터</th><th>까지</th><th>주중</th><th>주말</th><th>연휴</th><th></th></tr></thead><tbody>
+                    <table className="block w-full text-xs @3xl:table"><thead className="hidden @3xl:table-header-group"><tr className="text-neutral-500"><th>라벨</th><th>스타일</th><th>부터</th><th>까지</th><th>주중</th><th>주말</th><th>연휴</th><th></th></tr></thead><tbody className="flex flex-col gap-2 @3xl:table-row-group">
                       {c.periods.map((p, i) => (
-                        <tr key={i}>
-                          <td><input value={p.label ?? ""} onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} className="w-full" /></td>
-                          <td><input value={p.style ?? ""} placeholder="기본" list="golf-styles" onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, style: e.target.value || undefined } : x) })} className="w-24" /></td>
-                          <td><input type="date" value={p.from} onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, from: e.target.value } : x) })} /></td>
-                          <td><input type="date" value={p.to} onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, to: e.target.value } : x) })} /></td>
-                          {(["weekday", "weekend", "holiday"] as const).map((k) => <td key={k}><input type="number" value={p[k] ?? ""} onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, [k]: e.target.value === "" ? null : Number(e.target.value) } : x) })} className="w-24" /></td>)}
-                          <td className="whitespace-nowrap">
-                            {i > 0 && <button title="위로 — 위에 있는 기간이 먼저 적용됩니다" className="mr-1 text-neutral-400 hover:text-[var(--admin-primary)]" onClick={() => upd(key, { periods: c.periods.map((x, j) => (j === i - 1 ? p : j === i ? c.periods[i - 1] : x)) })}>▲</button>}
-                            <button title="삭제" className="text-neutral-400 hover:text-red-600" onClick={() => upd(key, { periods: c.periods.filter((_, j) => j !== i) })}>✕</button>
+                        <tr key={i} className="grid grid-cols-6 gap-x-1.5 gap-y-1 rounded border border-neutral-200 bg-white p-2 @3xl:table-row @3xl:rounded-none @3xl:border-0 @3xl:bg-transparent">
+                          <td className="col-span-3"><NarrowLabel>라벨</NarrowLabel><input value={p.label ?? ""} aria-label="라벨" onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} className="w-full" /></td>
+                          <td className="col-span-3"><NarrowLabel>스타일</NarrowLabel><input value={p.style ?? ""} placeholder="기본" aria-label="스타일" list="golf-styles" onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, style: e.target.value || undefined } : x) })} className="w-full @3xl:w-24" /></td>
+                          <td className="col-span-6 @sm:col-span-3"><NarrowLabel>부터</NarrowLabel><input type="date" value={p.from} aria-label="부터" onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, from: e.target.value } : x) })} className="w-full @3xl:w-auto" /></td>
+                          <td className="col-span-6 @sm:col-span-3"><NarrowLabel>까지</NarrowLabel><input type="date" value={p.to} aria-label="까지" onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, to: e.target.value } : x) })} className="w-full @3xl:w-auto" /></td>
+                          {(["weekday", "weekend", "holiday"] as const).map((k) => <td key={k} className="col-span-2"><NarrowLabel>{PRICE_LABEL[k]}</NarrowLabel><input type="number" value={p[k] ?? ""} aria-label={PRICE_LABEL[k]} onChange={(e) => upd(key, { periods: c.periods.map((x, j) => j === i ? { ...x, [k]: e.target.value === "" ? null : Number(e.target.value) } : x) })} className="w-full @3xl:w-24" /></td>)}
+                          <td className="order-first col-span-6 flex items-center justify-between whitespace-nowrap @3xl:table-cell">
+                            <span className="text-[11px] font-semibold text-neutral-500 @3xl:hidden">기간 {i + 1}</span>
+                            <span>
+                              {i > 0 && <button title="위로 — 위에 있는 기간이 먼저 적용됩니다" aria-label="위로" className="mr-1 px-2 py-1 text-sm text-neutral-400 hover:text-[var(--admin-primary)] @3xl:p-0 @3xl:text-xs" onClick={() => upd(key, { periods: c.periods.map((x, j) => (j === i - 1 ? p : j === i ? c.periods[i - 1] : x)) })}>▲</button>}
+                              <button title="삭제" aria-label="기간 삭제" className="px-2 py-1 text-sm text-neutral-400 hover:text-red-600 @3xl:p-0 @3xl:text-xs" onClick={() => upd(key, { periods: c.periods.filter((_, j) => j !== i) })}>✕</button>
+                            </span>
                           </td>
                         </tr>))}
                     </tbody></table>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button className="btn-ghost" onClick={() => upd(key, { periods: [...c.periods, { from: p0?.to ?? "", to: p0?.to ?? "", weekday: p0?.weekday ?? 0, weekend: p0?.weekend ?? 0, holiday: p0?.holiday ?? 0 }] })}>+ 기간</button>
                       <button className="btn" onClick={() => run(() => post("/api/golf-courses", { ...c, id: c.id || undefined })).then(() => { setOpen(null); if (key === "__new") setDrafts((d) => { const n = { ...d }; delete n.__new; return n; }); })}>저장</button>
                       {c.id && <button className="btn-ghost" onClick={() => confirm(`${c.name} 삭제?`) && run(() => post(`/api/golf-courses/${c.id}`, undefined, "DELETE"))}>삭제</button>}
@@ -184,10 +206,11 @@ export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; re
                     </div>
                   </div>)}
               </td>
-              {!isOpen && <><td>{c.region}</td><td className="text-xs">{c.tel}</td><td>{c.holes}</td><td className="text-xs">{p0 ? `${p0.style ? `[${p0.style}] ` : ""}${p0.from}~${p0.to}${c.periods.length > 1 ? ` 외 ${c.periods.length - 1}` : ""}` : "-"}</td><td className="text-right">{p0?.weekday?.toLocaleString() ?? "-"}</td><td className="text-right">{p0?.weekend?.toLocaleString() ?? "-"}</td><td className="text-right">{p0?.holiday?.toLocaleString() ?? "-"}</td><td className="text-right"><button className="text-xs text-neutral-500 hover:underline" onClick={() => setOpen(key)}>편집</button></td></>}
+              {!isOpen && <><td className="hidden @2xl:table-cell">{c.region}</td><td className="hidden text-xs @2xl:table-cell">{c.tel}</td><td className="hidden @2xl:table-cell">{c.holes}</td><td className="hidden text-xs @2xl:table-cell">{periodText(c)}</td><td className="hidden pl-2 text-right tabular-nums @2xl:table-cell">{yen(p0?.weekday)}</td><td className="hidden pl-2 text-right tabular-nums @2xl:table-cell">{yen(p0?.weekend)}</td><td className="hidden pl-2 text-right tabular-nums @2xl:table-cell">{yen(p0?.holiday)}</td><td className="whitespace-nowrap py-1.5 pl-2 text-right @2xl:py-0"><button className="text-xs text-neutral-500 hover:underline" onClick={() => setOpen(key)}>편집</button></td></>}
             </tr>); })}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
