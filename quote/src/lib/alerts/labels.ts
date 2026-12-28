@@ -1,10 +1,10 @@
 import type { Permission } from "@/lib/auth/roles";
 
 /**
- * 머리줄 알림 — 지금 누군가 손대야 하는 일 세 가지. 화면(클라이언트)과 서버가 함께 쓰므로 저장소를 읽는 모듈을 가져오지 않는다.
- * 새로 알릴 일이 생기면 여기에 더하고 `service.ts` 의 `alertCounts` 에서 센다.
+ * 머리줄 알림 — 지금 누군가 손대야 하는 일. 화면(클라이언트)과 서버가 함께 쓰므로 저장소를 읽는 모듈을 가져오지 않는다.
+ * 새로 알릴 일이 생기면 여기에 더하고 `service.ts` 의 `count` 에서 센다.
  */
-export const ALERT_KEYS = ["inquiries", "bookings", "vouchers"] as const;
+export const ALERT_KEYS = ["inquiries", "vip", "bookings", "vouchers"] as const;
 export type AlertKey = (typeof ALERT_KEYS)[number];
 export interface AlertDef {
   key: AlertKey;
@@ -17,6 +17,7 @@ export interface AlertDef {
 }
 export const ALERTS: AlertDef[] = [
   { key: "inquiries", label: "새 문의", what: "아직 상담을 시작하지 않은 신규 문의", unit: "건", icon: "ri-customer-service-2-line", href: "/mng/inquiries?status=new" },
+  { key: "vip", label: "VIP 신청", what: "아직 안내하지 않은 신규 VIP 사전신청", unit: "건", icon: "ri-vip-crown-line", href: "/mng/cms/vip-applications?status=new" },
   { key: "bookings", label: "예약 대기", what: "결제(입금 확인)를 기다리는 예약", unit: "건", icon: "ri-calendar-check-line", href: "/mng/bookings/status?status=pending" },
   { key: "vouchers", label: "결재", what: "결재를 기다리는 지출결의서", unit: "장", icon: "ri-file-paper-2-line", href: "/mng/expenses?status=submitted", perm: "voucher.approve" },
 ];

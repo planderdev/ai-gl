@@ -4,11 +4,15 @@ import { listTrips } from "@/lib/trips/service";
 import { pendingBookings, pendingHref } from "@/lib/trips/dashboard";
 import { todayKst } from "@/lib/crawler/airseoul";
 import { canActor, type Actor } from "@/lib/auth/roles";
+import { collectionById } from "@/lib/cms/schema";
+import { listItems } from "@/lib/cms/service";
+import { VIP_APPLICATION_COLLECTION } from "@/lib/members/vip-match";
 import { ALERTS, type AlertItem, type AlertKey } from "./labels";
 
 /**
  * 머리줄 알림 건수(읽기만). 모든 화면의 머리줄이 주기적으로 물어보므로 인스턴스 메모리에 잠깐(60초) 담아 둔다.
  * 건수와 눌렀을 때 열리는 목록이 어긋나지 않게, 예약은 목록과 같은 기간(예약일 기준 최근 1년)으로 센다.
+ * VIP 사전신청은 눌러서 열리는 목록 화면과 같은 함수(`listItems`)에 같은 상태를 넣어 센다.
  * 그 기간과 주소는 첫 화면 ‘오늘의 할 일’과 함께 쓴다(`trips/dashboard.ts` 의 `pendingBookings` · `pendingHref`).
  */
 const TTL_MS = 60_000;
@@ -17,8 +21,9 @@ const g = globalThis as unknown as { __aiglAlerts?: Counts };
 
 async function count(): Promise<Counts> {
   const today = todayKst();
-  const [inquiries, trips, vouchers] = await Promise.all([
+  const [inquiries, vip, trips, vouchers] = await Promise.all([
     listInquiries().catch((e) => { console.error("[alerts] 문의를 읽지 못했습니다", e); return null; }),
+    listItems(collectionById(VIP_APPLICATION_COLLECTION)!, { status: "new" }).catch((e) => { console.error("[alerts] VIP 사전신청을 읽지 못했습니다", e); return null; }),
     listTrips().catch((e) => { console.error("[alerts] 예약을 읽지 못했습니다", e); return null; }),
     listVouchers().catch((e) => { console.error("[alerts] 결의서를 읽지 못했습니다", e); return null; }),
   ]);
@@ -26,6 +31,7 @@ async function count(): Promise<Counts> {
     at: Date.now(),
     n: {
       inquiries: inquiries ? inquiries.filter((q) => q.status === "new").length : null,
+      vip: vip ? vip.length : null,
       bookings: trips ? pendingBookings(trips, today).length : null,
       vouchers: vouchers ? vouchers.filter((v) => v.status === "submitted").length : null,
     },

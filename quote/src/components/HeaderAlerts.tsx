@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ALERTS, type AlertItem, type AlertKey } from "@/lib/alerts/labels";
 
 /**
- * 머리줄 알림: 새 문의 · 예약 대기 · 결재. 숫자를 누르면 그 건만 걸러진 화면으로 간다.
+ * 머리줄 알림: 새 문의 · VIP 신청 · 예약 대기 · 결재. 숫자를 누르면 그 건만 걸러진 화면으로 간다.
  * 화면을 막지 않도록 뜬 뒤에 건수를 받아 오고, 창을 보고 있을 때만 3분마다(화면을 옮기거나 창으로 돌아오면 1분이 지났을 때) 다시 받는다.
  */
 const EVERY_MS = 180_000, STALE_MS = 60_000;
