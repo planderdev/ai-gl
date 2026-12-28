@@ -44,13 +44,13 @@ function sheetName(wb: ExcelJS.Workbook, name: string) {
 }
 const extrasHeader = (p: Product) => (p.extras ?? []).map((e) => e.label).join("\n+ ") || "기타 원가";
 
-/** 상품 유형에 맞는 원가표 시트를 더한다 */
+/** 상품 유형에 맞는 여행상품 시트를 더한다 */
 export function addProductSheet(wb: ExcelJS.Workbook, input: ExportSheetInput) {
   return input.product.saleType === "land" ? addLandSheet(wb, input) : addCostSheet(wb, input);
 }
 
 /**
- * 항공 포함 원가표 시트 — 원본 엑셀과 동일한 열 배치·수식(H=SUM(C,E) … U=Q/0.8). 환율은 B4 셀 참조.
+ * 항공 포함 여행상품 시트 — 원본 엑셀과 동일한 열 배치·수식(H=SUM(C,E) … U=Q/0.8). 환율은 B4 셀 참조.
  * 기타 원가가 있는 상품만 차량 열 뒤에 "기타 원가" 열이 하나 끼어든다.
  */
 export function addCostSheet(wb: ExcelJS.Workbook, { product: p, rows, hotel }: ExportSheetInput) {
@@ -154,7 +154,7 @@ export function addCostSheet(wb: ExcelJS.Workbook, { product: p, rows, hotel }: 
 }
 
 /**
- * 현지착(항공 제외) 원가표 시트 — 1108 마쓰야마 원가표와 같은 배치.
+ * 현지착(항공 제외) 여행상품 시트 — 1108 마쓰야마 엑셀(예전 이름 ‘원가표’ 파일)과 같은 배치.
  * A날짜 B요일 C출발편 D귀국편 E항공(인디비, 빈칸) F호텔₩ G호텔¥ H골프₩ I골프¥ J차량 K…기타 원가 | 원가합 | 수익 N% | 판매가 | 메모
  * 원가합 = SUM(항공,호텔,골프,차량,기타) 이라 E열에 항공료를 넣으면 항공 포함 원가가 된다. 환율은 4행 셀 참조.
  * 오른쪽에는 라운드별 골프 요금(기준표 + 출발일별 금액)을 덧붙인다.
@@ -278,7 +278,7 @@ export function addLandSheet(wb: ExcelJS.Workbook, { product: p, rows, hotel, ho
   return ws;
 }
 
-/** 호텔 요금표 시트 — 왼쪽: 숙박일별 호텔 단가, 오른쪽: 출발일별 1~N박 단가와 합계(원가표의 호텔 ¥) */
+/** 호텔 요금표 시트 — 왼쪽: 숙박일별 호텔 단가, 오른쪽: 출발일별 1~N박 단가와 합계(여행상품의 호텔 ¥) */
 export function addHotelSheet(wb: ExcelJS.Workbook, p: Product, hotels: Hotel[], title = "호텔 요금표") {
   const stays = staysOf(p);
   const byId = new Map(hotels.map((h) => [h.id, h]));

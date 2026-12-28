@@ -31,7 +31,7 @@ export interface SectionRule {
   /** 직접 고를 때: 상품(상품군) id, 고른 순서 */
   picks: string[];
 }
-/** 조건(테마) 하나: 원가표(일정)가 그 조건에 드는지. price 는 견줄 1인 요금 */
+/** 조건(테마) 하나: 여행상품(일정)가 그 조건에 드는지. price 는 견줄 1인 요금 */
 export interface SectionCondition { key: string; test: (s: PublicSheet, price: number | null) => boolean }
 /** sheetId 가 있으면 카드가 그 일정의 요금을 보여 주고 그 일정으로 열린다(조건에 드는 일정이 상품의 일부일 때) */
 export interface SectionItem { pkg: PublicPackage; sheetId?: string }

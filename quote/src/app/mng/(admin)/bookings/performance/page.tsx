@@ -77,7 +77,7 @@ export default async function BookingPerformancePage({ searchParams }: PageProps
       </div>
       <Table title="월별" hint={`${meta[2]}이 속한 달`} first="월" rows={summarizeTrips(list, (t) => dateOf(t, basis).slice(0, 7))} total={total} basis={basis} label={monthLabel} />
       <div className="grid gap-4 xl:grid-cols-2">
-        <Table title="지역별" hint="원가표의 지역" first="지역" rows={summarizeTrips(list, (t) => t.region || "미지정")} total={total} basis={basis} />
+        <Table title="지역별" hint="여행상품의 지역" first="지역" rows={summarizeTrips(list, (t) => t.region || "미지정")} total={total} basis={basis} />
         <Table title="접수 경로별" hint="예약이 들어온 곳" first="접수 경로" rows={summarizeTrips(list, (t) => t.channel)} total={total} basis={basis} />
       </div>
       <Table title="상품별" hint="판매금액 많은 순 · 위 20개" first="상품" rows={summarizeTrips(list, (t) => t.productName || "상품명 없음").sort((a, b) => (basis === "cancel" ? b.cancelSale - a.cancelSale : b.sale - a.sale)).slice(0, 20)} total={total} basis={basis} />

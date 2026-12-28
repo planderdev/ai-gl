@@ -26,7 +26,7 @@ export default async function SettlementsPage() {
       <PageHead
         crumb="상담/예약"
         title="정산 현황"
-        desc="예약 한 건마다 고객에게 받은 돈(판매·입금)과 호텔·골프장·차량·식비·항공으로 나갈 돈(지급 항목)을 맞춰 수익을 봅니다. 정산을 등록하면 원가표의 그 출발일 원가가 지급 항목으로 들어오고, 결제된 고객 사이트 예약은 자동으로 정산이 만들어집니다."
+        desc="예약 한 건마다 고객에게 받은 돈(판매·입금)과 호텔·골프장·차량·식비·항공으로 나갈 돈(지급 항목)을 맞춰 수익을 봅니다. 정산을 등록하면 여행상품의 그 출발일 원가가 지급 항목으로 들어오고, 결제된 고객 사이트 예약은 자동으로 정산이 만들어집니다."
         stats={[
           { label: `정산 ${items.length}건 (정산중 · 확정 · 마감)`, value: `${items.filter((s) => !s.confirmed && !s.closed).length} · ${items.filter((s) => s.confirmed && !s.closed).length} · ${items.filter((s) => s.closed).length}` },
           { label: "판매금액", value: krw(g.sale) },

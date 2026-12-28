@@ -33,21 +33,21 @@ function Row({ item }: { item: OpsItem }) {
 }
 
 function ProductBody({ p }: { p: OpsProductData | null }) {
-  if (!p) return <p className="px-1 py-4 text-sm text-[var(--admin-text-muted)]">원가표를 읽지 못했습니다. 잠시 뒤 새로 고쳐 보세요.</p>;
+  if (!p) return <p className="px-1 py-4 text-sm text-[var(--admin-text-muted)]">여행상품을 읽지 못했습니다. 잠시 뒤 새로 고쳐 보세요.</p>;
   return (
     <div className="space-y-3">
       <dl className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-        {[["판매 중인 원가표", `${p.selling}장`, "출발 기간이 남은 원가표"], ["전체 원가표", `${p.sheets}장`, `상품군 ${p.groups}개`], ["곧 끝남", `${p.ending.length}장`, "30일 안에 출발 기간 종료"], ["기간 지남", `${p.ended}장`, "출발 기간이 끝난 원가표"]].map(([label, value, sub]) => (
+        {[["판매 중인 여행상품", `${p.selling}장`, "출발 기간이 남은 여행상품"], ["전체 여행상품", `${p.sheets}장`, `상품군 ${p.groups}개`], ["곧 끝남", `${p.ending.length}장`, "30일 안에 출발 기간 종료"], ["기간 지남", `${p.ended}장`, "출발 기간이 끝난 여행상품"]].map(([label, value, sub]) => (
           <div key={label} className="rounded-xl bg-[var(--admin-surface-muted)] px-2 py-2.5"><dt className="text-xs font-bold text-[var(--admin-text-muted)]">{label}</dt><dd className="text-lg font-extrabold tabular-nums text-[var(--admin-text-strong)]">{value}</dd><dd className="text-[11px] text-[var(--admin-text-soft)]">{sub}</dd></div>
         ))}
       </dl>
       {p.ending.length > 0 ? (
         <ul className="divide-y divide-[var(--admin-border)] rounded-xl border border-[var(--admin-border)]">
           {p.ending.map((x) => (
-            <li key={x.id}><Link href={`/mng/products/${encodeURIComponent(x.id)}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm hover:bg-[var(--admin-surface-muted)]"><span className="admin-chip admin-chip--warning">곧 끝남</span><b className="font-semibold text-[var(--admin-text-strong)]">출발 기간 늘리기 · 새 시즌 원가표 만들기</b><span className="text-[var(--admin-text-muted)]">{x.dateTo} 까지</span><span className="ml-auto text-[13px]"><span className="font-semibold">{x.name}</span> <span className="text-[var(--admin-text-muted)]">· {x.region}</span></span></Link></li>
+            <li key={x.id}><Link href={`/mng/products/${encodeURIComponent(x.id)}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm hover:bg-[var(--admin-surface-muted)]"><span className="admin-chip admin-chip--warning">곧 끝남</span><b className="font-semibold text-[var(--admin-text-strong)]">출발 기간 늘리기 · 새 시즌 여행상품 만들기</b><span className="text-[var(--admin-text-muted)]">{x.dateTo} 까지</span><span className="ml-auto text-[13px]"><span className="font-semibold">{x.name}</span> <span className="text-[var(--admin-text-muted)]">· {x.region}</span></span></Link></li>
           ))}
         </ul>
-      ) : <p className="text-sm text-[var(--admin-text-muted)]"><i className="ri-checkbox-circle-line" /> {p.sheets ? "출발 기간이 곧 끝나는 원가표가 없습니다." : "아직 원가표가 없습니다. 새 원가표를 만들거나 기존 엑셀을 가져오세요."}</p>}
+      ) : <p className="text-sm text-[var(--admin-text-muted)]"><i className="ri-checkbox-circle-line" /> {p.sheets ? "출발 기간이 곧 끝나는 여행상품이 없습니다." : "아직 여행상품이 없습니다. 새 여행상품을 만들거나 기존 엑셀을 가져오세요."}</p>}
     </div>
   );
 }

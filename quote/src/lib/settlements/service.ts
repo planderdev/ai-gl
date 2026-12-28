@@ -36,7 +36,7 @@ function nextCode(all: Settlement[], departDate: string) {
   return `${head}${String(Math.max(0, ...used) + 1).padStart(2, "0")}`;
 }
 
-/** 원가표의 그 출발일 원가를 정산 항목으로 */
+/** 여행상품의 그 출발일 원가를 정산 항목으로 */
 async function costOf(productId: string, departDate: string, people: number) {
   const product = await products().get(productId);
   if (!product) return null;
@@ -77,7 +77,7 @@ export interface SettlementInput {
   departDate: string;
   nights?: number;
   people: number;
-  saleAmount?: number; // 총 판매금액. 비우면 원가표의 1인 판매가 × 인원
+  saleAmount?: number; // 총 판매금액. 비우면 여행상품의 1인 판매가 × 인원
   paidAmount?: number; // 이미 받은 금액이 있으면 입금 내역 한 줄로 넣는다
   paidDate?: string;
   exchangeRate?: number;
@@ -88,7 +88,7 @@ export interface SettlementInput {
 export async function createSettlement(input: SettlementInput): Promise<Settlement> {
   const all = await store().list();
   const cost = input.productId ? await costOf(input.productId, input.departDate, input.people) : null;
-  if (input.productId && !cost) throw new SettlementError("원가표를 찾지 못했습니다");
+  if (input.productId && !cost) throw new SettlementError("여행상품을 찾지 못했습니다");
   const nights = cost?.product.nights ?? input.nights ?? 0;
   const now = nowIso();
   const receipts: SettlementReceipt[] = input.paidAmount ? [{ id: input.bookingId ? `rc_bk_${input.bookingId}` : newId("rc"), date: input.paidDate ?? now.slice(0, 10), amount: input.paidAmount, ...(input.bookingId ? { memo: "고객 사이트 결제" } : {}) }] : [];
@@ -243,7 +243,7 @@ export async function setStage(ids: string[], action: "confirm" | "unconfirm" | 
 }
 
 /**
- * 원가표에서 항목을 다시 가져온다(정산중일 때만). 직접 넣은 줄은 그대로 두고, 원가에서 온 줄만 새로 만든다.
+ * 여행상품에서 항목을 다시 가져온다(정산중일 때만). 직접 넣은 줄은 그대로 두고, 원가에서 온 줄만 새로 만든다.
  * 구분·거래처·내역이 같은 줄은 **줄 id** 와 지급 정보(상태·날짜·직후불·비고)를 이어받는다(id 가 바뀌면 지출결의서의 묶음이 끊긴다).
  * 같은 줄이 여러 개면 결의서에 묶인 줄부터, 그다음 지급완료된 줄부터 순서대로 하나씩 짝짓는다. 지출결의서에 묶인 줄이 새 원가에 없으면 409 로 거절한다.
  * 묶인 줄(아직 지급완료가 아닌)이 새 원가 값으로 내용(단가·수량·환율·원화합계)이 바뀌게 되어도 409 로 거절한다(결의서 금액과 어긋난다 — 누구든).
@@ -253,9 +253,9 @@ export async function reloadCost(id: string, actor?: Actor | null): Promise<Sett
   const cur = await getSettlement(id);
   if (!cur) return null;
   if (cur.confirmed || cur.closed) throw new SettlementError("확정·마감된 정산은 원가를 다시 가져올 수 없습니다.");
-  if (!cur.productId) throw new SettlementError("원가표와 연결되지 않은 정산입니다.");
+  if (!cur.productId) throw new SettlementError("여행상품과 연결되지 않은 정산입니다.");
   const cost = await costOf(cur.productId, cur.departDate, cur.people);
-  if (!cost) throw new SettlementError("원가표를 찾지 못했습니다");
+  if (!cost) throw new SettlementError("여행상품을 찾지 못했습니다");
   const key = (l: SettlementLine) => [l.category, l.supplier, l.item].join("|");
   const linked = await linkedCodeOf(id, cur.lines);
   const old = new Map<string, SettlementLine[]>();
@@ -341,9 +341,9 @@ export async function payLines(refs: { settlementId: string; lineId: string }[],
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 /**
  * 결제된 고객 사이트 예약을 정산으로 만든다(이미 만든 예약은 입금액만 맞춘다).
- * 예약 상태가 결제완료·예약확정이고, 고객 사이트(sgl-web)에서 들어왔거나 원가표와 이어진 예약만.
- * 예약관리에 손으로 넣은 예약(사이트 상품 기준)은 원가표가 없으므로 정산 등록에서 직접 만든다.
- * 고객 사이트 예약인데 원가표가 지워졌으면 항목 없이 만든다. 취소된 예약의 id 도 함께 돌려준다(화면 표시용).
+ * 예약 상태가 결제완료·예약확정이고, 고객 사이트(sgl-web)에서 들어왔거나 여행상품과 이어진 예약만.
+ * 예약관리에 손으로 넣은 예약(사이트 상품 기준)은 여행상품이 없으므로 정산 등록에서 직접 만든다.
+ * 고객 사이트 예약인데 여행상품이 지워졌으면 항목 없이 만든다. 취소된 예약의 id 도 함께 돌려준다(화면 표시용).
  */
 export async function syncPaidBookings(): Promise<{ created: number; cancelled: string[] }> {
   const list = await bookings().list().catch((e) => { console.error("[settlements] 예약을 읽지 못했습니다", e); return [] as SglBooking[]; });

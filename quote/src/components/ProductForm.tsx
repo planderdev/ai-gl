@@ -13,7 +13,7 @@ const Section = ({ icon, title, hint, children }: { icon: string; title: string;
   </fieldset>
 );
 
-/** codeBase = 상품 코드를 만드는 기초 코드(지역 · 호텔 · 골프장 · 이동 · 빈 자리 표기), regions = 고를 수 있는 지역(지역 관리에 등록된 지역 + 단가에서 쓰는 지역) */
+/** codeBase = 상품 코드를 만드는 기초 코드(지역 · 호텔 · 골프장 · 이동 · 빈 자리 표기), regions = 고를 수 있는 지역(지역 관리에 등록된 지역 + 원가표에서 쓰는 지역) */
 type Props = { product?: Product; groups: ProductGroup[]; hotels: Hotel[]; courses: GolfCourse[]; vehicles: VehicleRule[]; defaults: { exchangeRate: number; margins: number[] }; codeBase: CodeBase; regions: string[] };
 type Stay = { hotelId: string; nights: number };
 type Round = { courseId: string; style: string };
@@ -92,15 +92,15 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
 
   return (
     <form onSubmit={submit} className="card space-y-4">
-      <Section icon="ri-node-tree" title="위치" hint="국가 › 지역 › 상품군 › 원가표">
+      <Section icon="ri-node-tree" title="위치" hint="국가 › 지역 › 상품군 › 여행상품">
         <div className="grid gap-3 md:grid-cols-4">
-          <Field label="상품군(상위 상품)" hint="원가표 엑셀 파일 단위 묶음">
+          <Field label="상품군(상위 상품)" hint="여행상품 엑셀 파일 단위 묶음">
             <select value={f.groupId} onChange={(e) => { const g = groups.find((x) => x.id === e.target.value); setF({ ...f, groupId: e.target.value, region: g?.region ?? f.region, airline: g?.airline ?? f.airline }); }} className="w-full">
               <option value="">미분류</option>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.region} › {g.name}</option>)}
             </select>
           </Field>
-          <Field label="원가표 이름(시트명)"><input required value={f.name} onChange={set("name")} className="w-full" placeholder="다카마쓰 사카이데 그랜드호텔 3박 36홀" /></Field>
+          <Field label="여행상품 이름(시트명)"><input required value={f.name} onChange={set("name")} className="w-full" placeholder="다카마쓰 사카이데 그랜드호텔 3박 36홀" /></Field>
           <Field label="지역" hint="지역 관리에 등록한 지역에서 고릅니다"><select value={f.region} onChange={set("region")} className="w-full">{regionOptions.map((r) => <option key={r} value={r}>{r}</option>)}</select></Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="판매 유형"><select value={f.saleType} onChange={set("saleType")} className="w-full"><option value="air">항공 포함</option><option value="land">현지착</option></select></Field>
@@ -202,7 +202,7 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
         </div>
       </Section>
       {err && <p className="text-sm text-red-600">{err}</p>}
-      <div className="flex gap-2"><button className="btn" disabled={busy}>{product ? "저장" : "원가표 만들기"}</button>{product && <span className="self-center text-xs text-neutral-500">날짜별 그룹가·판매가·수동조정은 아래 표에서 셀을 직접 편집하세요.</span>}</div>
+      <div className="flex gap-2"><button className="btn" disabled={busy}>{product ? "저장" : "여행상품 만들기"}</button>{product && <span className="self-center text-xs text-neutral-500">날짜별 그룹가·판매가·수동조정은 아래 표에서 셀을 직접 편집하세요.</span>}</div>
     </form>
   );
 }

@@ -6,7 +6,7 @@ import { buildRouteIndex, computeQuote, missingFares, staysOf } from "@/lib/pric
 import { airlineName } from "@/lib/format";
 
 export const products = () => collection<Product>("products");
-/** 상위 상품(상품군) — 원가표 파일 단위 */
+/** 상위 상품(상품군) — 여행상품 파일 단위 */
 export const productGroups = () => collection<ProductGroup>("product-groups");
 
 export async function buildContext(p: Product): Promise<QuoteContext> {
@@ -81,7 +81,7 @@ export async function sheetInput(id: string) {
   return { product: q.product, rows: q.rows, hotel: q.ctx.hotel, hotels: [...(q.ctx.hotelsById?.values() ?? [])], courses: q.ctx.courses, group };
 }
 
-/** 상품군 삭제: 하위 원가표는 지우지 않고 미분류로 돌린다 */
+/** 상품군 삭제: 하위 여행상품은 지우지 않고 미분류로 돌린다 */
 export async function removeGroup(id: string) {
   const children = (await products().list()).filter((p) => p.groupId === id);
   if (children.length) await products().upsertMany(children.map((p) => ({ ...p, groupId: undefined, updatedAt: nowIso() })));
@@ -89,12 +89,12 @@ export async function removeGroup(id: string) {
   return children.length;
 }
 
-/** 상품군 안에서 원가표를 늘어놓는 순서: 박수 → 홀수 → 이름 */
+/** 상품군 안에서 여행상품을 늘어놓는 순서: 박수 → 홀수 → 이름 */
 export const sortSheets = (list: Product[]) => [...list].sort((a, b) => a.nights - b.nights || a.golfPlan.reduce((x, y) => x + y, 0) - b.golfPlan.reduce((x, y) => x + y, 0) || a.name.localeCompare(b.name, "ko"));
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9가-힣]+/g, "-").replace(/^-|-$/g, "");
 /**
- * 상품군이 없는 원가표를 지역·호텔·항공편이 같은 것끼리 묶어 상품군을 만든다(원가표 파일 한 개에 해당하는 단위).
+ * 상품군이 없는 여행상품을 지역·호텔·항공편이 같은 것끼리 묶어 상품군을 만든다(여행상품 파일 한 개에 해당하는 단위).
  * 상품군 id 는 엑셀 가져오기와 같은 규칙(grp-이름-항공사)이라 같은 파일을 다시 가져와도 같은 상품군에 붙는다.
  */
 export async function autoGroup() {

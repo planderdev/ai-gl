@@ -10,8 +10,8 @@ import { cleanCode, cleanRegionCode, codeProblem, codeRule, initialClashes, near
  * 상품 코드의 기초데이터를 읽고 고치는 서버 모듈(저장소를 읽으므로 클라이언트 컴포넌트에서 가져오지 않는다 — 계산은 `codes.ts`).
  * 등록 순서는 국가 → 지역 → 호텔 → 골프장 → 이동(차량)이다(2026-12-08 회의 결정).
  * - 국가 · 지역은 CMS 의 국가 관리 · 지역 관리(`taxonomy-countries` · `taxonomy-regions`)를 그대로 쓴다. 지역의 슬러그가 지역 코드다(영문 3자).
- * - 호텔 · 골프장 · 차량 규칙은 단가 기록(`hotels` · `golf-courses` · `vehicle-rules`)의 `code` 칸에 둔다(영문 · 숫자 2자).
- * 원가표의 지역은 글자 값이라 지역 관리의 **이름**으로 잇는다 — 등록된 지역의 이름은 `linkRegion`(표기만 다른 미사용 지역을 잇는 일) 말고는 여기서 바꾸지 않는다.
+ * - 호텔 · 골프장 · 차량 규칙은 원가표 기록(`hotels` · `golf-courses` · `vehicle-rules`)의 `code` 칸에 둔다(영문 · 숫자 2자).
+ * 여행상품의 지역은 글자 값이라 지역 관리의 **이름**으로 잇는다 — 등록된 지역의 이름은 `linkRegion`(표기만 다른 미사용 지역을 잇는 일) 말고는 여기서 바꾸지 않는다.
  */
 export class CodeInputError extends Error {}
 const REGIONS = "taxonomy-regions", COUNTRIES = "taxonomy-countries";
@@ -30,7 +30,7 @@ export async function listCountries(): Promise<{ id: string; name: string; activ
   if (!c) return [];
   return (await listItems(c)).map((it) => ({ id: it.id, name: s(it.name), active: isActive(it) })).filter((r) => r.name);
 }
-/** 등록된 지역 이름(사용 중인 것). 단가 · 원가표 화면의 지역 선택지로 쓴다 */
+/** 등록된 지역 이름(사용 중인 것). 원가표 · 여행상품 화면의 지역 선택지로 쓴다 */
 export const regionNames = async () => (await listRegions()).filter((r) => r.active).map((r) => r.name);
 
 const slim = (x: { id: string; name: string; region: string; code?: string }): CodeItem => ({ id: x.id, name: x.name, region: x.region, ...(x.code ? { code: x.code } : {}) });
@@ -76,7 +76,7 @@ export async function codeBoard(): Promise<CodeBoardData> {
   return { rule, countries: countries.map((c) => ({ name: c.name, active: c.active })), regions: rows, hotels: bh, courses: bg, vehicles: bv, products: prods };
 }
 
-/** 원가표 id → 상품 코드. 상품 구조 화면 · 조회 API 가 쓴다 */
+/** 여행상품 id → 상품 코드. 상품 구조 화면 · 조회 API 가 쓴다 */
 export async function productCodes(list?: Product[]): Promise<Map<string, ProductCode>> {
   const [base, all] = await Promise.all([loadCodeBase(), list ? Promise.resolve(list) : products().list()]);
   return new Map(all.map((p) => [p.id, productCode(p, base)]));
@@ -84,7 +84,7 @@ export async function productCodes(list?: Product[]): Promise<Map<string, Produc
 
 /**
  * 지역을 등록하거나(이름 · 국가 · 코드) 등록된 지역의 국가 · 코드를 고친다.
- * 이름과 코드는 지역끼리 겹칠 수 없다. 등록된 지역의 이름은 바꾸지 않는다(단가 · 원가표가 이름으로 이어져 있다).
+ * 이름과 코드는 지역끼리 겹칠 수 없다. 등록된 지역의 이름은 바꾸지 않는다(원가표 · 여행상품이 이름으로 이어져 있다).
  * 코드는 영문 3자다. 코드를 비운 채 저장하면 코드 형식이 아닌 예전 슬러그(예: hokkaido)는 건드리지 않는다.
  */
 export async function saveRegion(input: { id?: string; name?: string; country: string; code: string }): Promise<RegionRow> {
@@ -113,8 +113,8 @@ export async function saveRegion(input: { id?: string; name?: string; country: s
 }
 
 /**
- * 표기만 다르게 등록된 지역을 단가 · 원가표가 쓰는 이름에 잇는다(예: 지역 관리 ‘다카마츠’ → 단가의 ‘다카마쓰’).
- * 등록된 지역의 이름을 바꾸는 유일한 길이라 좁게 연다: 등록된 이름은 아무 데도 쓰이지 않아야 하고, 새 이름은 단가 · 원가표가 쓰는
+ * 표기만 다르게 등록된 지역을 원가표 · 여행상품이 쓰는 이름에 잇는다(예: 지역 관리 ‘다카마츠’ → 원가표의 ‘다카마쓰’).
+ * 등록된 지역의 이름을 바꾸는 유일한 길이라 좁게 연다: 등록된 이름은 아무 데도 쓰이지 않아야 하고, 새 이름은 원가표 · 여행상품이 쓰는
  * 미등록 이름이어야 하며, 두 이름은 한 글자만 달라야 한다. 국가 · 코드는 그대로 둔다.
  */
 export async function linkRegion(input: { id: string; name: string }): Promise<RegionRow> {
@@ -123,9 +123,9 @@ export async function linkRegion(input: { id: string; name: string }): Promise<R
   if (!cur) throw new CodeInputError("없는 지역입니다. 화면을 새로 고친 뒤 다시 해 주세요.");
   const name = s(input.name);
   const inUse = new Set([...h, ...g, ...v, ...list].map((x) => x.region.trim()).filter(Boolean));
-  if (!inUse.has(name)) throw new CodeInputError(`‘${name}’는 단가 · 원가표가 쓰는 지역 이름이 아닙니다`);
+  if (!inUse.has(name)) throw new CodeInputError(`‘${name}’는 원가표 · 여행상품이 쓰는 지역 이름이 아닙니다`);
   if (regions.some((r) => r.name === name)) throw new CodeInputError(`‘${name}’ 지역이 이미 있습니다`);
-  if (inUse.has(cur.name)) throw new CodeInputError(`‘${cur.name}’ 지역은 단가 · 원가표가 쓰고 있어 이름을 바꿀 수 없습니다`);
+  if (inUse.has(cur.name)) throw new CodeInputError(`‘${cur.name}’ 지역은 원가표 · 여행상품이 쓰고 있어 이름을 바꿀 수 없습니다`);
   if (!nearName(cur.name, name)) throw new CodeInputError(`‘${cur.name}’와 ‘${name}’는 이름이 많이 달라 여기서 잇지 않습니다. 같은 지역이면 지역 관리에서 이름을 고쳐 주세요.`);
   const saved = await updateItem(REGIONS, cur.id, { name });
   if (!saved) throw new CodeInputError("지역을 저장하지 못했습니다");
@@ -146,7 +146,7 @@ export async function setMasterCode(kind: MasterKind, id: string, value: string)
 }
 
 /**
- * 단가 저장 API(호텔 · 골프장 · 차량)가 받은 코드를 정리한다.
+ * 원가표 저장 API(호텔 · 골프장 · 차량)가 받은 코드를 정리한다.
  * 요청에 code 가 없으면(undefined) 지금 값을 지킨다 — 코드를 모르는 화면 · 오래 열어 둔 화면의 저장이 코드를 지우지 않게. 빈 문자열이면 지운다.
  */
 export async function resolveCode(kind: MasterKind, id: string | undefined, given: string | undefined): Promise<string | undefined> {

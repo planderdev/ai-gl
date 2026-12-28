@@ -13,7 +13,7 @@ export interface Theme {
   sub: string;
   /** 지역 테마만: 검색 칸의 여행지와 같은 값 */
   region?: string;
-  /** 원가표(일정) 하나가 이 테마에 드는지. price 는 견줄 1인 요금(날짜를 골랐으면 그 날의 요금) */
+  /** 여행상품(일정) 하나가 이 테마에 드는지. price 는 견줄 1인 요금(날짜를 골랐으면 그 날의 요금) */
   test: (s: PublicSheet, price: number | null) => boolean;
 }
 

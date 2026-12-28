@@ -40,13 +40,13 @@ export default async function Dashboard({ searchParams }: PageProps<"/mng">) {
   // 미수 현황 · 정산 목록과 같은 순서로 센다: 결제된 예약을 정산으로 맞춘 뒤 읽는다(‘오늘의 할 일’의 미수 건수가 미수 현황 목록과 같아지게)
   await syncPaidBookings().catch(() => null);
   const [sheets, fareList, reqList, hotelList, golfList, vehicleList, groupList, cmsProducts, cmsBookings, cmsCustomers, cmsEvents, noticeList, inquiryList, settlementList, tripList, voucherList, depositList] = await Promise.all([
-    safe("원가표", products().list()), safe("항공 운임", fares().list()), safe("크롤링 요청", fareRequests().list()), safe("호텔", hotels().list()), safe("골프장", golfCourses().list()), safe("차량 규칙", vehicleRules().list()), safe("상품군", productGroups().list()),
+    safe("여행상품", products().list()), safe("항공 운임", fares().list()), safe("크롤링 요청", fareRequests().list()), safe("호텔", hotels().list()), safe("골프장", golfCourses().list()), safe("차량 규칙", vehicleRules().list()), safe("상품군", productGroups().list()),
     cms("products", "상품"), cms("bookings", "예약"), cms("customers", "고객"), cms("events", "이벤트"), cms("staff-notices", "사내 공지"),
     safe("문의", listInquiries()), safe("정산", listSettlements()), safe("예약 현황", listTrips()), safe("지출결의서", listVouchers()), safe("은행 입금", listDeposits()),
   ]);
   const list = sheets ?? [], allFares = fareList ?? [], groups = groupList ?? [];
   const groupName = new Map(groups.map((x) => [x.id, x.name]));
-  const quotes = (await Promise.all(list.map((p) => safe("원가표 계산", quoteProduct(p.id))))).filter((q): q is NonNullable<typeof q> => !!q);
+  const quotes = (await Promise.all(list.map((p) => safe("여행상품 계산", quoteProduct(p.id))))).filter((q): q is NonNullable<typeof q> => !!q);
   const pending = (reqList ?? []).filter((r) => r.status === "pending" || r.status === "in_progress");
   const inquiries = inquiryList ?? [], settlements = settlementList ?? [], trips = tripList ?? [], staffNotices = noticeList ?? [];
   const settled = sumOf("전체", settlements);
@@ -93,7 +93,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/mng">) {
           { label: "이번 달 출발", value: `${thisMonthDepart.reduce((a, t) => a + t.people, 0)}명 · ${thisMonthDepart.length}건` },
           { label: "남은 미수금", value: krw(receivableAll) },
         ]}
-        actions={<><Link href="/mng/flow" className="admin-btn admin-btn--primary"><i className="ri-flow-chart" /> 운영 흐름</Link><Link href="/mng/cms/bookings/new" className="admin-btn admin-btn--light"><i className="ri-add-line" /> 예약 등록</Link><Link href="/mng/inquiries" className="admin-btn admin-btn--light"><i className="ri-customer-service-2-line" /> 문의관리</Link><Link href="/mng/products/new" className="admin-btn admin-btn--light"><i className="ri-golf-ball-line" /> 새 원가표</Link></>}
+        actions={<><Link href="/mng/flow" className="admin-btn admin-btn--primary"><i className="ri-flow-chart" /> 운영 흐름</Link><Link href="/mng/cms/bookings/new" className="admin-btn admin-btn--light"><i className="ri-add-line" /> 예약 등록</Link><Link href="/mng/inquiries" className="admin-btn admin-btn--light"><i className="ri-customer-service-2-line" /> 문의관리</Link><Link href="/mng/products/new" className="admin-btn admin-btn--light"><i className="ri-golf-ball-line" /> 새 여행상품</Link></>}
       />
       {failed.length > 0 && <p role="status" className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-4 py-3 text-sm text-[var(--admin-text-muted)]"><i className="ri-error-warning-line mr-1 text-[var(--admin-warning)]" aria-hidden />지금 읽지 못한 자료가 있습니다: <b className="text-[var(--admin-text-strong)]">{failed.join(" · ")}</b>. 그 자료에서 나오는 숫자와 표는 비어 있습니다. 잠시 뒤 새로 고쳐 보세요.</p>}
       {/* 운영 흐름 띠: 상품 등록부터 정산서까지 단계별 건수(화면이 뜬 뒤에 건수만 따로 읽는다) */}
@@ -212,10 +212,10 @@ export default async function Dashboard({ searchParams }: PageProps<"/mng">) {
         ))}
       </div>
       <section className="admin-card">
-        <div className="admin-card__head"><div><h2>상품 · 원가표</h2><p className="admin-card__desc">상품군 {groupList ? `${groups.length}개` : NA} · 원가표 {sheets ? `${list.length}장` : NA} · 항공 운임 {fareList ? `${allFares.length.toLocaleString()}건` : NA}(미수집 {missing}) · 호텔 {hotelList?.length ?? NA} · 골프장 {golfList?.length ?? NA} · 차량 규칙 {vehicleList?.length ?? NA}. 이름을 누르면 날짜별 요금표를 편집할 수 있습니다.</p></div><div className="flex gap-1.5"><a href="/api/export" className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-file-excel-2-line" /> 전체 원가표</a><Link href="/mng/products" className="admin-btn admin-btn--light admin-btn--xs">상품 구조 보기</Link></div></div>
+        <div className="admin-card__head"><div><h2>상품 · 여행상품</h2><p className="admin-card__desc">상품군 {groupList ? `${groups.length}개` : NA} · 여행상품 {sheets ? `${list.length}장` : NA} · 항공 운임 {fareList ? `${allFares.length.toLocaleString()}건` : NA}(미수집 {missing}) · 호텔 {hotelList?.length ?? NA} · 골프장 {golfList?.length ?? NA} · 차량 규칙 {vehicleList?.length ?? NA}. 이름을 누르면 날짜별 요금표를 편집할 수 있습니다.</p></div><div className="flex gap-1.5"><a href="/api/export" className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-file-excel-2-line" /> 전체 여행상품</a><Link href="/mng/products" className="admin-btn admin-btn--light admin-btn--xs">상품 구조 보기</Link></div></div>
         <div className="admin-card__body admin-card__body--flush overflow-x-auto">
           <table className="admin-table">
-            <thead><tr><th>원가표</th><th>지역 › 상품군</th><th>일정</th><th>골프</th><th>출발 기간</th><th className="num">행</th><th className="num">운임 미수집</th><th className="num">환율</th><th></th></tr></thead>
+            <thead><tr><th>여행상품</th><th>지역 › 상품군</th><th>일정</th><th>골프</th><th>출발 기간</th><th className="num">행</th><th className="num">운임 미수집</th><th className="num">환율</th><th></th></tr></thead>
             <tbody>
               {quotes.map((q) => (
                 <tr key={q.product.id}>
@@ -230,8 +230,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/mng">) {
                   <td className="num"><a className="admin-btn admin-btn--light admin-btn--xs" href={`/api/products/${q.product.id}/export`}><i className="ri-download-2-line" /> .xlsx</a></td>
                 </tr>
               ))}
-              {!sheets && <tr><td colSpan={9} className="py-8 text-center text-[var(--admin-text-muted)]">원가표를 읽지 못했습니다. 잠시 뒤 새로 고쳐 보세요.</td></tr>}
-              {!!sheets && !list.length && <tr><td colSpan={9} className="py-8 text-center text-[var(--admin-text-muted)]">상품이 없습니다. 기존 원가표 엑셀을 <Link href="/mng/products/new" className="underline">가져오거나</Link> 새 상품을 만드세요.</td></tr>}
+              {!sheets && <tr><td colSpan={9} className="py-8 text-center text-[var(--admin-text-muted)]">여행상품을 읽지 못했습니다. 잠시 뒤 새로 고쳐 보세요.</td></tr>}
+              {!!sheets && !list.length && <tr><td colSpan={9} className="py-8 text-center text-[var(--admin-text-muted)]">상품이 없습니다. 기존 여행상품 엑셀을 <Link href="/mng/products/new" className="underline">가져오거나</Link> 새 상품을 만드세요.</td></tr>}
             </tbody>
           </table>
         </div>

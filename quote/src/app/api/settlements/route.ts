@@ -10,7 +10,7 @@ export const GET = guard(async () => {
   const items = (await listSettlements()).map((s) => ({ ...s, totals: totalsOf(s) }));
   return json({ items, synced: sync.created });
 });
-/** 정산 등록. productId 를 주면 그 원가표의 출발일 원가를 항목으로 가져온다 */
+/** 정산 등록. productId 를 주면 그 여행상품의 출발일 원가를 항목으로 가져온다 */
 export const POST = guard(async (req: Request) => {
   const r = await parseBody(req, settlementCreateSchema);
   if ("error" in r) return r.error;

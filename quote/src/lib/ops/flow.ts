@@ -15,7 +15,7 @@ import type { Trip } from "@/lib/trips/service";
  */
 export const OPS_STAGES = ["product", "inquiry", "quote", "pay", "arrange", "confirm", "settle"] as const;
 export type OpsStage = (typeof OPS_STAGES)[number];
-/** 거래가 놓이는 단계(상품 등록은 거래가 아니라 원가표를 센다) */
+/** 거래가 놓이는 단계(상품 등록은 거래가 아니라 여행상품을 센다) */
 export type DealStage = Exclude<OpsStage, "product">;
 export const DEAL_STAGES = OPS_STAGES.filter((s): s is DealStage => s !== "product");
 export const isOpsStage = (v: unknown): v is OpsStage => OPS_STAGES.includes(v as OpsStage);
@@ -24,7 +24,7 @@ export const OPS_LABEL: Record<OpsStage, string> = { product: "상품 등록", i
 export const OPS_ICON: Record<OpsStage, string> = { product: "ri-golf-ball-line", inquiry: "ri-customer-service-2-line", quote: "ri-file-text-line", pay: "ri-bank-card-line", arrange: "ri-send-plane-line", confirm: "ri-file-list-3-line", settle: "ri-calculator-line" };
 /** 그 단계에서 하는 일 한 줄 */
 export const OPS_DESC: Record<OpsStage, string> = {
-  product: "원가표(상품)를 만들고 판매가 · 출발 기간을 맞춥니다",
+  product: "여행상품(상품)를 만들고 판매가 · 출발 기간을 맞춥니다",
   inquiry: "새로 들어온 문의를 받고 첫 상담을 합니다",
   quote: "견적서(확인용 → 결제용)를 만들어 보내고 회신을 받습니다",
   pay: "결제를 요청하고 입금을 확인합니다 — 확인되면 예약 · 정산이 생깁니다",
@@ -34,7 +34,7 @@ export const OPS_DESC: Record<OpsStage, string> = {
 };
 /** 그 단계에서 자주 여는 화면 */
 export const OPS_LINKS: Record<OpsStage, { label: string; href: string; icon: string }[]> = {
-  product: [{ label: "상품 구조 · 원가표", href: "/mng/products", icon: "ri-node-tree" }, { label: "새 원가표 만들기", href: "/mng/products/new", icon: "ri-add-line" }, { label: "단가", href: "/mng/masters", icon: "ri-price-tag-3-line" }, { label: "포스터 상품", href: "/mng/cms/sgl-posters", icon: "ri-image-line" }],
+  product: [{ label: "상품 구조 · 여행상품", href: "/mng/products", icon: "ri-node-tree" }, { label: "새 여행상품 만들기", href: "/mng/products/new", icon: "ri-add-line" }, { label: "원가표", href: "/mng/masters/hotels", icon: "ri-price-tag-3-line" }, { label: "포스터 상품", href: "/mng/cms/sgl-posters", icon: "ri-image-line" }],
   inquiry: [{ label: "문의관리", href: "/mng/inquiries?status=new", icon: "ri-customer-service-2-line" }, { label: "칸반 보기", href: "/mng/inquiries?view=board", icon: "ri-layout-column-line" }],
   quote: [{ label: "상담 완료 문의", href: "/mng/inquiries?status=in_progress", icon: "ri-chat-check-line" }, { label: "견적서 송부 문의", href: "/mng/inquiries?status=quoted", icon: "ri-file-text-line" }],
   pay: [{ label: "입금 현황", href: "/mng/settlements/receipts", icon: "ri-download-2-line" }, { label: "은행 입금", href: "/mng/deposits", icon: "ri-bank-line" }, { label: "미수 현황", href: "/mng/settlements/receivables", icon: "ri-error-warning-line" }],
@@ -158,7 +158,7 @@ export interface OpsItem {
   chips: string[];
 }
 export interface OpsStageData { stage: DealStage; count: number; now: number; items: OpsItem[] }
-/** 상품 등록 단계: 원가표를 센다. selling = 출발 기간이 남은 원가표, ending = 30일 안에 출발 기간이 끝나는 원가표 */
+/** 상품 등록 단계: 여행상품을 센다. selling = 출발 기간이 남은 여행상품, ending = 30일 안에 출발 기간이 끝나는 여행상품 */
 export interface OpsProductData { sheets: number; groups: number; selling: number; ended: number; ending: { id: string; name: string; region: string; dateTo: string }[] }
 export interface OpsFlow { today: string; product: OpsProductData | null; stages: OpsStageData[]; staleInquiries: number; staleBookings: number; failed: string[] }
 /** 첫 화면의 흐름 띠가 받는 건수(이름 · 연락처 없음) */

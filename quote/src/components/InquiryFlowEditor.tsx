@@ -122,9 +122,9 @@ export default function InquiryFlowEditor(props: Props) {
   const moveTo = (to: InquiryStatus, consult?: InquiryConsult | "") => act({ action: "stage", to, ...(consult !== undefined ? { consult } : {}) }, `‘${STATUS_LABEL[to]}’ 단계로 넘겼습니다.`);
 
   async function loadProduct() {
-    if (!pick.productId) { setMsg({ ok: false, text: "불러올 원가표를 고르세요." }); return; }
+    if (!pick.productId) { setMsg({ ok: false, text: "불러올 여행상품을 고르세요." }); return; }
     if (!isIsoDay(d.departDate)) { setMsg({ ok: false, text: "출발일을 먼저 넣으세요." }); return; }
-    if ((d.priceLines.length || d.stays.length || d.rounds.length) && !window.confirm("지금 적힌 판매요금 · 항공 · 숙박 · 골프 내용을 원가표의 값으로 바꿉니다. 계속할까요?")) return;
+    if ((d.priceLines.length || d.stays.length || d.rounds.length) && !window.confirm("지금 적힌 판매요금 · 항공 · 숙박 · 골프 내용을 여행상품의 값으로 바꿉니다. 계속할까요?")) return;
     setBusy(true);
     const res = await fetch(`${api}/product?${new URLSearchParams({ productId: pick.productId, date: d.departDate, people: String(d.people || 0) })}`);
     const j = await res.json().catch(() => ({}));
@@ -134,7 +134,7 @@ export default function InquiryFlowEditor(props: Props) {
     // 일정표를 아직 손대지 않았으면(기본 줄 그대로) 불러온 상품의 판매 유형 · 박수에 맞는 기본 줄로 다시 만든다. 손댄 일정은 날 수만 맞춘다
     const itinerary = isDefaultItinerary(d.itinerary) ? defaultItinerary({ departDate: d.departDate, returnDate: j.returnDate, saleType: j.saleType }) : { ...d.itinerary, days: fitDays(d.itinerary.days, days) };
     edit({ productId: j.productId, title: j.title, saleType: j.saleType, returnDate: j.returnDate, flights: j.flights, stays: j.stays, rounds: j.rounds, priceLines: j.priceLines, includes: j.includes, excludes: j.excludes, arrange: { ...d.arrange, air: j.arrangeAir === "na" ? "na" : d.arrange.air === "na" ? "none" : d.arrange.air }, itinerary });
-    setMsg({ ok: true, text: ["원가표의 일정과 판매가를 채웠습니다. 확인한 뒤 저장하세요.", ...(j.notes ?? [])].join(" ") });
+    setMsg({ ok: true, text: ["여행상품의 일정과 판매가를 채웠습니다. 확인한 뒤 저장하세요.", ...(j.notes ?? [])].join(" ") });
   }
   async function findCustomers() {
     const res = await fetch(`/api/inquiries/customers?q=${encodeURIComponent(cq.trim())}`);
@@ -242,9 +242,9 @@ export default function InquiryFlowEditor(props: Props) {
       {/* ── 기본 정보 ── */}
       <Card title="예약 정보" desc="문서 4종에 함께 쓰이는 값입니다">
         <div className="flex flex-wrap items-end gap-2 rounded-xl bg-[var(--admin-surface-muted)] p-3">
-          <F label="원가표에 등록된 상품 불러오기"><select value={pick.productId} onChange={(e) => setPick({ ...pick, productId: e.target.value })} className="w-80 max-w-full"><option value="">원가표 고르기</option>{products.map((p) => <option key={p.id} value={p.id}>{p.region} · {p.group ? `${p.group} › ` : ""}{p.name}{p.saleType === "land" ? " (현지착)" : ""}</option>)}</select></F>
+          <F label="여행상품에 등록된 상품 불러오기"><select value={pick.productId} onChange={(e) => setPick({ ...pick, productId: e.target.value })} className="w-80 max-w-full"><option value="">여행상품 고르기</option>{products.map((p) => <option key={p.id} value={p.id}>{p.region} · {p.group ? `${p.group} › ` : ""}{p.name}{p.saleType === "land" ? " (현지착)" : ""}</option>)}</select></F>
           <button type="button" className="admin-btn admin-btn--light" disabled={busy} onClick={loadProduct}><i className="ri-download-2-line" /> 출발일 기준으로 불러오기</button>
-          <span className="text-xs text-[var(--admin-text-muted)]">출발일의 항공편 · 숙박 · 골프 일정과 원가표의 판매가(1인)를 채웁니다.</span>
+          <span className="text-xs text-[var(--admin-text-muted)]">출발일의 항공편 · 숙박 · 골프 일정과 여행상품의 판매가(1인)를 채웁니다.</span>
         </div>
         <div className="grid gap-3 md:grid-cols-4">
           <F label="행사코드"><input value={d.code} onChange={(e) => edit({ code: e.target.value })} className="w-full" placeholder="문서의 행사명 칸에 나갑니다" /></F>
@@ -283,7 +283,7 @@ export default function InquiryFlowEditor(props: Props) {
                     <td><button type="button" className="btn-ghost !px-2" onClick={() => dropRow("priceLines", l.id)} aria-label="줄 지우기"><i className="ri-close-line" /></button></td>
                   </tr>
                 ))}
-                {!d.priceLines.length && <tr><td colSpan={8} className="py-6 text-center text-[var(--admin-text-muted)]">판매요금이 비어 있습니다. 원가표를 불러오거나 줄을 더하세요.</td></tr>}
+                {!d.priceLines.length && <tr><td colSpan={8} className="py-6 text-center text-[var(--admin-text-muted)]">판매요금이 비어 있습니다. 여행상품을 불러오거나 줄을 더하세요.</td></tr>}
               </tbody>
             </table>
             <datalist id="flow-price-items"><option value="기본상품가" /><option value="추가요금" /></datalist>

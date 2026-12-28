@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return pkg ? { title: pkg.title, description: pkg.summary } : {};
 }
 
-/** 상품 상세: 관리자의 상품군 하나. 일정(원가표)·출발일·인원을 고르면 그 날짜의 판매가로 예약을 시작한다 */
+/** 상품 상세: 관리자의 상품군 하나. 일정(여행상품)·출발일·인원을 고르면 그 날짜의 판매가로 예약을 시작한다 */
 export default async function PackagePage({ params, searchParams }: Props) {
   if (!(await guardSite()).allowed) return null;
   const [{ id }, sp] = await Promise.all([params, searchParams]);

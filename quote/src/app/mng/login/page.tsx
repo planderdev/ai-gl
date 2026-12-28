@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/mng/login"
       <section className="admin-login__panel">
         <div className="admin-login__brand">
           <span className="admin-login__brand-link"><span className="admin-login__brand-mark">A</span><span className="admin-login__brand-text">AIGL 대시보드</span></span>
-          <p className="admin-login__brand-desc">상품, 이벤트, 예약 운영과 골프투어 원가표 견적을 위한 관리자 페이지입니다.</p>
+          <p className="admin-login__brand-desc">상품, 이벤트, 예약 운영과 골프투어 여행상품 견적을 위한 관리자 페이지입니다.</p>
         </div>
         <div className="admin-login-card">
           <div className="admin-login-card__head"><h1 className="admin-login-card__title">로그인</h1><p className="admin-login-card__desc">{passwordRequired() ? "관리자 계정 정보를 입력해 주세요." : allowedIds().length ? "등록된 관리자 이메일을 입력하면 로그인됩니다." : "이름(아이디)만 입력하면 로그인됩니다."}</p></div>

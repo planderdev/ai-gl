@@ -18,7 +18,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/mng">) {
         <div className="admin-header__right">
           <div className="admin-header__page-title">AI GOLF 관리자</div>
           <HeaderAlerts canApprove={canActor(actor, "voucher.approve")} />
-          <a href="/api/export" className="admin-btn admin-btn--light admin-header__export" title="전체 원가표 엑셀 받기"><i className="ri-file-excel-2-line" /> <span className="admin-header__wide">전체 원가표 .xlsx</span></a>
+          <a href="/api/export" className="admin-btn admin-btn--light admin-header__export" title="전체 여행상품 엑셀 받기"><i className="ri-file-excel-2-line" /> <span className="admin-header__wide">전체 여행상품 .xlsx</span></a>
           <div className="admin-user-chip" title={setup.notice ?? actor?.note}><span className="admin-user-chip__avatar">{(actor?.name ?? "관").slice(0, 1).toUpperCase()}</span><span title={actor?.id} className="admin-header__wide">{actor?.name ?? "관리자"}</span><span className="admin-header__wide text-xs text-[var(--admin-text-muted)]" title={grants.length ? `관리자가 열어 준 기능: ${grants.map((p) => permInfo(p).label).join(" · ")}` : undefined}>{setup.pending ? "관리자 지정 전" : `${ROLE_LABEL[role]}${grants.length ? ` · 열린 기능 ${grants.length}` : ""}`}</span></div>
           <a href="/api/auth/logout" className="admin-btn admin-btn--light admin-btn--xs" title="로그아웃" aria-label="로그아웃"><i className="ri-logout-box-r-line" /> <span className="admin-header__wide">로그아웃</span></a>
         </div>

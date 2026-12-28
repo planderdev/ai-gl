@@ -2,11 +2,11 @@ import type { MoneyOrLabel, Product } from "@/types";
 
 /**
  * 유류할증료 기준 자료(부가정보 › 유류할증료)의 계산·표기. 저장소를 읽지 않는 순수 함수만 둔다.
- * 한 줄 = 항공사 + 노선 + 적용 기간 + 금액. 원가표의 월별 유택(유류할증 + 택스, 1인 왕복)과 같은 기준으로 맞춰 본다.
+ * 한 줄 = 항공사 + 노선 + 적용 기간 + 금액. 여행상품의 월별 유택(유류할증 + 택스, 1인 왕복)과 같은 기준으로 맞춰 본다.
  */
 export interface Surcharge {
   id: string;
-  airline: string; // 항공사 코드(대문자). 교통편의 코드, 원가표의 항공사 코드와 같다
+  airline: string; // 항공사 코드(대문자). 교통편의 코드, 여행상품의 항공사 코드와 같다
   region: string;
   origin: string; // 출발 공항. 비우면 모든 출발지
   arrive: string; // 도착 공항(인). 비우면 모든 노선
@@ -22,7 +22,7 @@ export interface Surcharge {
 }
 export const BASIS_LABEL: Record<Surcharge["basis"], string> = { round: "왕복", oneway: "편도" };
 
-/** 1인 왕복 합계(원가표의 유택과 같은 기준). 편도로 적은 줄은 두 배 */
+/** 1인 왕복 합계(여행상품의 유택과 같은 기준). 편도로 적은 줄은 두 배 */
 export const roundTripKrw = (s: Pick<Surcharge, "basis" | "fuelKrw" | "taxKrw">) => (s.fuelKrw + s.taxKrw) * (s.basis === "oneway" ? 2 : 1);
 
 /** 기준일에 그 줄이 어떤 상태인지: 적용 중 · 적용 예정 · 지난 것 · 중지 */
@@ -65,22 +65,22 @@ export function forMonth(rows: Surcharge[], leg: Leg, month: string): Surcharge 
   return later[0] ? inEffect(rows, leg, later[0].start) : null;
 }
 
-/** 원가표의 그 달 유택과 기준 자료를 맞춰 본 한 줄 */
+/** 여행상품의 그 달 유택과 기준 자료를 맞춰 본 한 줄 */
 export type TaxCheckState = "same" | "diff" | "undecided" | "none";
-export const TAX_CHECK_LABEL: Record<TaxCheckState, string> = { same: "같음", diff: "다름", undecided: "원가표 미정", none: "기준 없음" };
+export const TAX_CHECK_LABEL: Record<TaxCheckState, string> = { same: "같음", diff: "다름", undecided: "여행상품 미정", none: "기준 없음" };
 export const TAX_CHECK_CHIP: Record<TaxCheckState, string> = { same: "admin-chip admin-chip--success", diff: "admin-chip admin-chip--danger", undecided: "admin-chip admin-chip--warning", none: "admin-chip admin-chip--gray" };
 export interface TaxCheck {
   productId: string; productName: string; airline: string; leg: Leg; month: string;
-  sheetTax: MoneyOrLabel; // 원가표에 적힌 그 달 유택
+  sheetTax: MoneyOrLabel; // 여행상품에 적힌 그 달 유택
   ref: Surcharge | null; refKrw: number | null; // 기준 자료의 왕복 합계
-  diff: number | null; // 원가표 − 기준
+  diff: number | null; // 여행상품 − 기준
   state: TaxCheckState;
-  applicable: boolean; // ‘원가표에 반영’을 누를 수 있는 줄(금액이 다르거나 원가표가 미정)
+  applicable: boolean; // ‘여행상품에 반영’을 누를 수 있는 줄(금액이 다르거나 여행상품이 미정)
 }
-/** 원가표에 적힌 값이 기준 금액으로 바꿔도 되는 값인지: 숫자이거나 ‘미정’일 때만(운항없음 · 마감은 사람이 적은 뜻이 있어 건드리지 않는다) */
+/** 여행상품에 적힌 값이 기준 금액으로 바꿔도 되는 값인지: 숫자이거나 ‘미정’일 때만(운항없음 · 마감은 사람이 적은 뜻이 있어 건드리지 않는다) */
 export const canReplace = (sheetTax: MoneyOrLabel | undefined, refKrw: number | null): refKrw is number => refKrw != null && refKrw > 0 && (typeof sheetTax === "number" ? sheetTax !== refKrw : sheetTax === "미정");
 
-/** ‘원가표에 반영’ 요청 한 줄. from · expect 는 화면에서 본 값 — 그사이 바뀌었으면 서버가 건너뛴다 */
+/** ‘여행상품에 반영’ 요청 한 줄. from · expect 는 화면에서 본 값 — 그사이 바뀌었으면 서버가 건너뛴다 */
 export interface TaxApplyItem { productId: string; month: string; from: MoneyOrLabel; expect: number }
 export interface TaxApplyResult {
   applied: { productId: string; productName: string; month: string; before: MoneyOrLabel; after: number }[];
@@ -88,7 +88,7 @@ export interface TaxApplyResult {
 }
 export const legOf = (p: Pick<Product, "airline" | "outbound" | "inbound">): Leg => ({ airline: (p.airline || "").toUpperCase(), origin: p.outbound.origin.toUpperCase(), arrive: p.outbound.destination.toUpperCase(), leave: (p.inbound.origin || p.outbound.destination).toUpperCase() });
 /**
- * 항공 포함 원가표의 월별 유택을 기준 자료와 맞춰 본다(fromMonth 부터). 여기서는 읽기만 한다 — 반영은 `service.ts` 의 `applyTax` 가 한다.
+ * 항공 포함 여행상품의 월별 유택을 기준 자료와 맞춰 본다(fromMonth 부터). 여기서는 읽기만 한다 — 반영은 `service.ts` 의 `applyTax` 가 한다.
  */
 export function checkProducts(products: Product[], rows: Surcharge[], fromMonth: string): TaxCheck[] {
   const out: TaxCheck[] = [];

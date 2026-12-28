@@ -118,7 +118,7 @@ export const TOOLS: ToolDef[] = [
   },
   { name: "get_inquiry", label: "문의 진행 상태를 읽는 중", description: "문의 한 건의 진행 상태: 단계, 견적(선택안 · 총액), 결제 요청과 입금, 수배 체크, 항공 · 숙박 · 라운딩, 일행 명단이 얼마나 찼는지, 확정서 발행 여부, 지금 할 일, 문서에 빠진 곳. 금액은 원 단위.", props: { ref: REF }, run: async (i, ctx) => detailOf(ctx, await resolve(ctx, String(i.ref))) },
   {
-    name: "find_products", label: "원가표를 찾는 중", description: "등록된 상품(원가표)을 찾는다. 견적을 만들기 전에 지역 · 판매 유형으로 고를 상품을 찾을 때 쓴다. 판매가는 price_product 로 읽는다.",
+    name: "find_products", label: "여행상품을 찾는 중", description: "등록된 상품(여행상품)을 찾는다. 견적을 만들기 전에 지역 · 판매 유형으로 고를 상품을 찾을 때 쓴다. 판매가는 price_product 로 읽는다.",
     props: { region: str("지역 · 상품 이름의 일부(예: 다카마쓰). 없으면 빈 글", 40), sale_type: pick(["any", "air", "land"], "any = 전부, air = 항공 포함, land = 현지착(항공 불포함)") },
     run: async (i) => {
       const w = String(i.region).trim().toLowerCase();
@@ -127,7 +127,7 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
-    name: "price_product", label: "원가표의 판매가를 읽는 중", description: "상품(원가표) 하나를 출발일 · 인원으로 견적 냈을 때의 일정과 판매가(1인 판매가 × 인원). 원가 · 마진은 주지 않는다. 판매가가 0 이면 그 날짜에 판매가가 없는 것이다.",
+    name: "price_product", label: "여행상품의 판매가를 읽는 중", description: "상품(여행상품) 하나를 출발일 · 인원으로 견적 냈을 때의 일정과 판매가(1인 판매가 × 인원). 원가 · 마진은 주지 않는다. 판매가가 0 이면 그 날짜에 판매가가 없는 것이다.",
     props: { product_id: str("find_products 가 준 product_id", 200), depart_date: str("출발일 YYYY-MM-DD", 10), people: int("인원(1 이상)") },
     run: async (i) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(i.depart_date)) || Number(i.people) < 1 || Number(i.people) > 99) throw new ToolError("출발일은 YYYY-MM-DD, 인원은 1~99 로 주세요.");
@@ -144,7 +144,7 @@ export const TOOLS: ToolDef[] = [
     },
   },
   { name: "propose_stage", label: "단계 변경을 제안하는 중", description: "문의의 단계를 넘기자고 제안한다(승인 카드). 조건이 남아 있으면 거절된다 — 강제로 넘기기는 여기서 하지 않는다.", props: { ref: REF, to: pick(["new", "in_progress", "quoted", "confirmed", "closed"], "넘길 단계: in_progress 상담 완료, quoted 견적서 송부, confirmed 출발 확정(확정서로 변환), closed 종료, new 신규"), consult: pick(["", "quoting", "hold"], "in_progress 일 때의 갈래: quoting 견적 중, hold 보류. 그 밖의 단계는 빈 글") }, run: async (i, ctx) => propose(ctx, "stage", { to: i.to, consult: i.consult }, await resolve(ctx, String(i.ref))) },
-  { name: "propose_quote_from_product", label: "견적 채우기를 제안하는 중", description: "문의의 견적을 상품(원가표)의 일정과 판매가로 채우자고 제안한다. 지금 적힌 판매요금 · 항공 · 숙박 · 골프 내용이 바뀐다. 견적서 발행은 따로 한다.", props: { ref: REF, product_id: str("find_products 가 준 product_id", 200), depart_date: str("출발일 YYYY-MM-DD", 10), people: int("인원") }, run: async (i, ctx) => propose(ctx, "quote-product", { productId: i.product_id, departDate: i.depart_date, people: i.people }, await resolve(ctx, String(i.ref))) },
+  { name: "propose_quote_from_product", label: "견적 채우기를 제안하는 중", description: "문의의 견적을 상품(여행상품)의 일정과 판매가로 채우자고 제안한다. 지금 적힌 판매요금 · 항공 · 숙박 · 골프 내용이 바뀐다. 견적서 발행은 따로 한다.", props: { ref: REF, product_id: str("find_products 가 준 product_id", 200), depart_date: str("출발일 YYYY-MM-DD", 10), people: int("인원") }, run: async (i, ctx) => propose(ctx, "quote-product", { productId: i.product_id, departDate: i.depart_date, people: i.people }, await resolve(ctx, String(i.ref))) },
   { name: "propose_issue_quote", label: "견적서 발행을 제안하는 중", description: "견적서 발행을 제안한다. check = 확인용(고객이 보고 고르는 견적), pay = 결제용(고객이 확인한 최종 금액 — 선택안이 하나일 때만).", props: { ref: REF, kind: pick(["check", "pay"], "check 확인용 · pay 결제용") }, run: async (i, ctx) => propose(ctx, "issue-quote", { quoteKind: i.kind }, await resolve(ctx, String(i.ref))) },
   { name: "propose_payment_request", label: "결제 요청을 제안하는 중", description: "결제 요청 기록을 제안한다. 결제용 견적서를 발행한 뒤에만 되고, 요청 합계는 견적 총액을 넘지 못한다. 금액은 담당자가 말한 값이나 get_inquiry 의 남은 금액(remain)을 쓴다 — 예약금 비율을 지어내지 않는다.", props: { ref: REF, kind: pick(["deposit", "balance", "full"], "deposit 예약금 · balance 잔금 · full 전액"), method: pick(["bank", "card"], "bank 계좌 입금 · card 카드 결제 링크"), amount: int("요청 금액(원)"), due_date: str("결제 기한 YYYY-MM-DD. 없으면 빈 글", 10), memo: str("메모. 없으면 빈 글", 200) }, run: async (i, ctx) => propose(ctx, "pay-request", { payKind: i.kind, method: i.method, amount: i.amount, dueDate: i.due_date, memo: i.memo }, await resolve(ctx, String(i.ref))) },
   { name: "propose_payment_paid", label: "입금 확인을 제안하는 중", description: "결제 대기 중인 요청의 입금 확인을 제안한다. 담당자가 입금됐다고 말했을 때만 쓴다. payment_id 는 get_inquiry 의 pay.requests 에서 읽는다.", props: { ref: REF, payment_id: str("get_inquiry 의 pay.requests[].payment_id", 200), paid_date: str("입금일 YYYY-MM-DD(말이 없으면 오늘)", 10) }, run: async (i, ctx) => propose(ctx, "pay-paid", { paymentId: i.payment_id, paidDate: i.paid_date }, await resolve(ctx, String(i.ref))) },

@@ -53,9 +53,9 @@ export async function previewAction(a: AgentAction, today: string): Promise<Acti
     const d = await productDraft(a.productId, a.departDate, a.people);
     const total = quoteTotal({ priceLines: d.priceLines, discount: flow.discount });
     return {
-      title: "원가표의 일정 · 판매가로 견적 채우기",
+      title: "여행상품의 일정 · 판매가로 견적 채우기",
       lines: [d.title, `${dayShort(a.departDate)} 출발 · ${periodText(d) || "기간 미정"} · ${a.people}명`, ...d.priceLines.slice(0, 6).map((l) => `${l.item} ${won(l.unit)} × ${l.qty} = ${won(lineTotal(l))}`), `총액 ${won(total)}${flow.discount ? ` (할인 ${won(flow.discount)} 반영)` : ""}`, ...d.notes],
-      warn: [saved && (flow.priceLines.length || flow.stays.length || flow.rounds.length) ? "지금 적힌 판매요금 · 항공 · 숙박 · 골프 내용을 원가표의 값으로 바꿉니다." : "", total <= 0 ? "이 날짜에는 원가표에 판매가가 없습니다 — 채운 뒤 금액을 직접 넣어야 합니다." : "", "채운 뒤에는 견적서를 따로 발행해야 합니다."].filter(Boolean).join(" "),
+      warn: [saved && (flow.priceLines.length || flow.stays.length || flow.rounds.length) ? "지금 적힌 판매요금 · 항공 · 숙박 · 골프 내용을 여행상품의 값으로 바꿉니다." : "", total <= 0 ? "이 날짜에는 여행상품에 판매가가 없습니다 — 채운 뒤 금액을 직접 넣어야 합니다." : "", "채운 뒤에는 견적서를 따로 발행해야 합니다."].filter(Boolean).join(" "),
     };
   }
   if (a.kind === "issue-quote") {
@@ -109,11 +109,11 @@ export async function runAction(a: AgentAction, actor: Actor, today: string): Pr
     await saveFlow(a.inquiryId, { ...body, arrange: { ...body.arrange, ...nextArrange(flow.arrange, a) } }, { expect: saved ? flow.updatedAt : undefined, actor: via, today });
     return { message: "수배 체크를 바꿨습니다.", href: `${href}?tab=arrange` };
   }
-  // 원가표로 견적 채우기: 문의 진행 화면의 ‘출발일 기준으로 불러오기’와 같은 방식으로 합친다
+  // 여행상품으로 견적 채우기: 문의 진행 화면의 ‘출발일 기준으로 불러오기’와 같은 방식으로 합친다
   const d = await productDraft(a.productId, a.departDate, a.people);
   const itinerary = isDefaultItinerary(body.itinerary) ? defaultItinerary({ departDate: a.departDate, returnDate: d.returnDate, saleType: d.saleType }) : { ...body.itinerary, days: fitDays(body.itinerary.days, Math.max(1, nightsOf({ departDate: a.departDate, returnDate: d.returnDate }) + 1)) };
   await saveFlow(a.inquiryId, { ...body, productId: d.productId, title: d.title, saleType: d.saleType, departDate: a.departDate, returnDate: d.returnDate, people: a.people, flights: d.flights, stays: d.stays, rounds: d.rounds, priceLines: d.priceLines, includes: d.includes, excludes: d.excludes, arrange: { ...body.arrange, air: d.arrangeAir === "na" ? "na" : body.arrange.air === "na" ? "none" : body.arrange.air }, itinerary }, { expect: saved ? flow.updatedAt : undefined, actor: via, today });
-  return { message: "원가표의 일정과 판매가로 견적을 채웠습니다. 확인한 뒤 견적서를 발행하세요.", href: `${href}?tab=quote` };
+  return { message: "여행상품의 일정과 판매가로 견적을 채웠습니다. 확인한 뒤 견적서를 발행하세요.", href: `${href}?tab=quote` };
 }
 /** 서비스가 던진 거절(FlowError) · 여기서 던진 거절 → 사람에게 보일 한 줄. 그 밖의 오류는 그대로 던진다 */
 export function refusalText(e: unknown): string | null {

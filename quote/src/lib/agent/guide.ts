@@ -161,7 +161,7 @@ export function guideOf(v: InquiryView, f: InquiryFlow | null, today: string): G
     const fresh = sinceReceived != null && sinceReceived <= AGENT_DAYS.quoteStartBy;
     const gaps = checks.filter((c) => c.doc === "quote" && !c.ok).length;
     if (v.consult === "hold") add("hold", held >= AGENT_DAYS.holdRecheck ? "today" : "wait", "consult", held >= AGENT_DAYS.holdRecheck ? "보류한 문의 다시 연락하기" : "보류 중", `마지막 수정 ${held}일 전`, "quote");
-    else if (!kind && (started || fresh)) add("quote-make", "today", "quote", "견적서(확인용) 만들어 보내기", gaps ? `견적서에 빠진 곳 ${gaps}개` : f ? "내용은 채워졌습니다 — 발행하면 됩니다" : "원가표를 불러와 시작하세요", "quote");
+    else if (!kind && (started || fresh)) add("quote-make", "today", "quote", "견적서(확인용) 만들어 보내기", gaps ? `견적서에 빠진 곳 ${gaps}개` : f ? "내용은 채워졌습니다 — 발행하면 됩니다" : "여행상품을 불러와 시작하세요", "quote");
     else if (!kind) add("quote-pending", "wait", "quote", "견적 시작 전 — 견적서를 만들거나 보류 · 종료로 정리하기", sinceReceived != null ? `접수 ${sinceReceived}일째 · 견적 기록 없음` : "견적 기록 없음", "quote");
     else add("quote-sent", "today", "quote", "견적서를 보냈으면 ‘견적서 송부’ 단계로 넘기기", `견적서(${kind === "pay" ? "결제용" : "확인용"}) 발행됨`, "quote");
   } else if (v.status === "quoted") {

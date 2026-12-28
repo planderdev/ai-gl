@@ -64,7 +64,7 @@ function AutoCodeBox({ kind, id, saved, value, title, onChange }: { kind: Master
   const st = auto.status;
   const half = auto.code.length > 0 && auto.code.length < ITEM_LEN;
   const note = st.kind === "saving" ? { text: "저장 중…", tone: "text-neutral-500", tip: "" }
-    : st.kind === "saved" ? { text: "코드 저장됨", tone: "text-[var(--admin-success)]", tip: "코드만 저장했습니다. 이름 · 지역 · 단가를 고쳤으면 이 줄의 저장을 누르세요" }
+    : st.kind === "saved" ? { text: "코드 저장됨", tone: "text-[var(--admin-success)]", tip: "코드만 저장했습니다. 이름 · 지역 · 요금을 고쳤으면 이 줄의 저장을 누르세요" }
     : st.kind === "error" ? { text: "저장 안 됨", tone: "text-[var(--admin-danger)]", tip: st.error }
     : half ? { text: `${ITEM_LEN}자`, tone: "text-neutral-400", tip: `영문 · 숫자 ${ITEM_LEN}자를 다 적으면 저장됩니다` } : null;
   return (
@@ -160,7 +160,7 @@ export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; re
   const list = [...items.map((i) => drafts[i.id] ?? i), ...(drafts["__new"] ? [drafts["__new"]] : [])];
   return (
     <section className="card space-y-2">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:flex-nowrap"><h2 className="font-bold">골프장 요금표 (1인 그린피, 엔)</h2><span className="order-last basis-full text-xs text-neutral-500 md:order-none md:basis-auto">플레이 날짜가 속한 기간의 평일/주말/연휴(일본 공휴일) 단가 × 홀수/18 · 일자별 요금을 적은 날은 그 금액 · 스타일을 적은 행은 원가표 라운드가 그 스타일을 골랐을 때만 적용</span><span className="ml-auto text-xs text-neutral-500">{msg}</span><button className="btn-ghost shrink-0" onClick={() => { setDrafts({ ...drafts, __new: blank }); show("__new"); }}>+ 골프장</button></div>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:flex-nowrap"><h2 className="font-bold">골프장 요금표 (1인 그린피, 엔)</h2><span className="order-last basis-full text-xs text-neutral-500 md:order-none md:basis-auto">플레이 날짜가 속한 기간의 평일/주말/연휴(일본 공휴일) 단가 × 홀수/18 · 일자별 요금을 적은 날은 그 금액 · 스타일을 적은 행은 여행상품 라운드가 그 스타일을 골랐을 때만 적용</span><span className="ml-auto text-xs text-neutral-500">{msg}</span><button className="btn-ghost shrink-0" onClick={() => { setDrafts({ ...drafts, __new: blank }); show("__new"); }}>+ 골프장</button></div>
       <datalist id="golf-styles"><option value="셀프플레이" /><option value="캐디포함" /></datalist>
       <div className="@container">
       <table className="w-full text-sm">

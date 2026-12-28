@@ -154,7 +154,7 @@ export default function PayableBoard({ items, today, voucherOf = {}, canPay, ini
                   <td className="whitespace-nowrap text-xs tabular-nums">{l.payRequestDate || l.payDate ? <>{l.payRequestDate && <span className="block text-[var(--admin-text-muted)]">요청 {l.payRequestDate.slice(2)}</span>}{l.payDate && <span className="block font-bold text-[var(--admin-success)]">지급 {l.payDate.slice(2)}</span>}</> : <span className="text-[var(--admin-text-soft)]">-</span>}</td>
                 </tr>
               ); })}
-              {!shown.length && <tr><td colSpan={11} className="py-10 text-center text-[var(--admin-text-muted)]">{all.length ? "조건에 맞는 지급 항목이 없습니다." : "아직 지급 항목이 없습니다. 정산을 등록하면 원가표의 항목이 여기에 모입니다."}</td></tr>}
+              {!shown.length && <tr><td colSpan={11} className="py-10 text-center text-[var(--admin-text-muted)]">{all.length ? "조건에 맞는 지급 항목이 없습니다." : "아직 지급 항목이 없습니다. 정산을 등록하면 여행상품의 항목이 여기에 모입니다."}</td></tr>}
             </tbody>
           </table>
         </div>

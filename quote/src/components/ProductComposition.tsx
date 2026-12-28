@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { costHref } from "@/components/CostTabs";
 import type { GolfCourse, Hotel, Product, QuoteContext } from "@/types";
 import { golfRate, hotelNightRate, staysOf } from "@/lib/pricing/engine";
 import { roundsOf } from "@/lib/products/describe";
@@ -23,7 +24,7 @@ function Row({ icon, label, children }: { icon: string; label: string; children:
   );
 }
 
-/** 원가표 한 장의 원가 구조: 항공 · 숙박 · 골프 · 차량 · 기타 → 원가합 → 판매가 */
+/** 여행상품 한 장의 원가 구조: 항공 · 숙박 · 골프 · 차량 · 기타 → 원가합 → 판매가 */
 export default function ProductComposition({ product: p, ctx, courses }: { product: Product; ctx: QuoteContext; courses: GolfCourse[] }) {
   const land = p.saleType === "land";
   const coursesById = new Map(courses.map((c) => [c.id, c]));
@@ -32,7 +33,7 @@ export default function ProductComposition({ product: p, ctx, courses }: { produ
   const hotelOf = (id: string) => ctx.hotelsById?.get(id) ?? (ctx.hotel?.id === id ? ctx.hotel : null);
   // 숙박 구간마다 몇 박째부터인지 미리 계산
   const stayRows = stays.map((s, i) => ({ ...s, from: stays.slice(0, i).reduce((a, x) => a + x.nights, 0) + 1 }));
-  const masters = `/mng/masters?region=${encodeURIComponent(p.region)}`;
+  const masters = costHref("hotels", p.region); // 원가표(호텔 탭 — 탭에서 골프장 · 차량 · 항공으로 옮긴다)
   // 요금표에서 평일·주말 단가가 다른 날을 하나씩 골라 대표 요금을 보여 준다
   const sample = (c: GolfCourse | undefined, style?: string) => {
     if (!c) return null;
@@ -44,8 +45,8 @@ export default function ProductComposition({ product: p, ctx, courses }: { produ
   return (
     <section className="admin-card">
       <div className="admin-card__head">
-        <div><h2>원가 구조</h2><p className="admin-card__desc">아래 구성 요소의 단가를 출발일마다 더해 원가를 만들고, 마진으로 나눠 판매가를 냅니다. 단가는 지역 단가 화면에서 고치면 모든 날짜에 반영됩니다.</p></div>
-        <Link href={masters} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-price-tag-3-line" /> {p.region} 단가</Link>
+        <div><h2>원가 구조</h2><p className="admin-card__desc">아래 구성 요소의 요금을 출발일마다 더해 원가를 만들고, 마진으로 나눠 판매가를 냅니다. 요금은 원가표(호텔 · 골프장 · 차량 · 항공) 화면에서 고치면 모든 날짜에 반영됩니다.</p></div>
+        <Link href={masters} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-price-tag-3-line" /> {p.region} 원가표</Link>
       </div>
       <div className="admin-card__body admin-card__body--flush">
         <Row icon="ri-flight-takeoff-line" label="항공">

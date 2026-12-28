@@ -46,17 +46,17 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         ]}
         actions={<>
           <FareRequestButton productId={p.id} missing={missing.length} />
-          <Link href={edit ? `/mng/products/${p.id}` : `/mng/products/${p.id}?edit=1`} className="admin-btn admin-btn--light"><i className="ri-settings-3-line" /> {edit ? "설정 닫기" : "원가표 설정"}</Link>
-          <a href={`/api/products/${p.id}/export`} className="admin-btn admin-btn--primary"><i className="ri-file-excel-2-line" /> 원가표 .xlsx</a>
+          <Link href={edit ? `/mng/products/${p.id}` : `/mng/products/${p.id}?edit=1`} className="admin-btn admin-btn--light"><i className="ri-settings-3-line" /> {edit ? "설정 닫기" : "여행상품 설정"}</Link>
+          <a href={`/api/products/${p.id}/export`} className="admin-btn admin-btn--primary"><i className="ri-file-excel-2-line" /> 여행상품 .xlsx</a>
         </>}
       />
       {group && (
-        <nav className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="같은 상품군의 원가표">
+        <nav className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="같은 상품군의 여행상품">
           <Link href="/mng/products" className="mr-1 inline-flex items-center gap-1 font-bold text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)]"><i className="ri-folder-3-fill text-[var(--admin-primary)]" />{group.name}</Link>
           {siblings.map((x) => (
             <Link key={x.id} href={`/mng/products/${x.id}`} className={`rounded-xl border px-3 py-1.5 font-semibold ${x.id === p.id ? "border-[var(--admin-primary)] bg-[var(--admin-primary-soft)] text-[var(--admin-primary)]" : "border-[var(--admin-border)] bg-white text-[var(--admin-text-muted)] hover:border-[var(--admin-border-strong)]"}`}>{x.name}</Link>
           ))}
-          <a href={`/api/product-groups/${encodeURIComponent(group.id)}/export`} className="admin-btn admin-btn--light admin-btn--xs ml-auto" title="이 상품군의 원가표를 시트로 묶은 파일"><i className="ri-file-excel-2-line" /> 묶음 .xlsx</a>
+          <a href={`/api/product-groups/${encodeURIComponent(group.id)}/export`} className="admin-btn admin-btn--light admin-btn--xs ml-auto" title="이 상품군의 여행상품을 시트로 묶은 파일"><i className="ri-file-excel-2-line" /> 묶음 .xlsx</a>
         </nav>
       )}
       {edit ? <ProductForm product={p} groups={groups} hotels={h} courses={g} vehicles={v} defaults={{ exchangeRate: s.exchangeRate, margins: s.margins }} codeBase={codeBase} regions={regionOptions} /> : <ProductComposition product={p} ctx={ctx} courses={g} />}

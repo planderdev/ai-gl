@@ -15,7 +15,7 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "
 
 /**
  * 예약 작성: 상세에서 고른 일정·출발일·인원을 서버가 다시 확인하고 금액을 계산해 보여 준다.
- * 예약 대상은 원가표(`sheet`) 아니면 ‘예약 받기’를 켠 포스터 상품(`poster`)이다. 포스터 상품의 금액은 포스터에 적은 1인 요금 × 인원(원가표와 이어지지 않는다).
+ * 예약 대상은 여행상품(`sheet`) 아니면 ‘예약 받기’를 켠 포스터 상품(`poster`)이다. 포스터 상품의 금액은 포스터에 적은 1인 요금 × 인원(여행상품과 이어지지 않는다).
  */
 export default async function BookPage({ searchParams }: Props) {
   const access = await guardSite();

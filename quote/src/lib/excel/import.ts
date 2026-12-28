@@ -9,7 +9,7 @@ import { importLandSheet } from "./import-land";
 import { importInputWorkbook, isInputWorkbook } from "./input-import";
 
 /**
- * 기존 수작업 원가표(.xlsx) → 시스템 데이터로 변환. 파일 1개 = 상품군, 시트 1장 = 원가표(상품).
+ * 기존 수작업 여행상품 엑셀(.xlsx — 예전 이름 ‘원가표’ 파일) → 시스템 데이터로 변환. 파일 1개 = 상품군, 시트 1장 = 여행상품(상품).
  * 시트 양식은 5행 머리글로 가른다.
  * - 항공 포함(인디비·그룹): 그룹가·유택 열이 있는 양식 → 아래 importAirSheets
  *   · E1~E3 = 요일별 1박 단가, N열 요일별 최빈값 = 차량+지원비 규칙
@@ -28,7 +28,7 @@ export interface ImportResult {
   exchangeRate: number;
   margins: number[];
   log: string[];
-  /** input = 원가표 입력표(상품군을 파일 내용대로 고친다) / sheet = 기존 원가표(이미 있는 상품군은 파일명만 갱신) */
+  /** input = 여행상품 입력표(상품군을 파일 내용대로 고친다) / sheet = 기존 여행상품(이미 있는 상품군은 파일명만 갱신) */
   kind: "input" | "sheet";
 }
 export interface ImportOptions {
@@ -68,7 +68,7 @@ export async function importCostWorkbook(buf: ArrayBuffer | Buffer, opts: Import
   const now = new Date().toISOString();
   const log: string[] = [];
 
-  // 원가표 입력표(직접 채우는 양식)는 별도 규칙으로 읽는다 — input-import.ts
+  // 여행상품 입력표(직접 채우는 양식)는 별도 규칙으로 읽는다 — input-import.ts
   if (isInputWorkbook(wb)) {
     const r = importInputWorkbook(wb, { holidays, now, fileName: opts.fileName, existing: { groups: opts.existing?.groups ?? [], products: opts.existing?.products ?? [], hotels: opts.existing?.hotels ?? [], courses: opts.existing?.courses ?? [], vehicles: opts.existing?.vehicles ?? [] } });
     const last = r.products.at(-1);
@@ -77,7 +77,7 @@ export async function importCostWorkbook(buf: ArrayBuffer | Buffer, opts: Import
 
   const costSheets = wb.worksheets.filter((ws) => str(ws.getCell("A5").value).trim() === "날짜");
   const golfSheet = wb.worksheets.find((ws) => /골프장.*요금표/.test(str(ws.getCell("A1").value)));
-  if (!costSheets.length) throw new Error("원가표 시트를 찾지 못했습니다. 원가표 입력표 양식이거나, A5 가 '날짜' 인 기존 원가표 시트가 있어야 합니다.");
+  if (!costSheets.length) throw new Error("여행상품 시트를 찾지 못했습니다. 여행상품 입력표 양식이거나, A5 가 '날짜' 인 기존 여행상품 엑셀 시트가 있어야 합니다.");
   const airSheets = costSheets.filter(hasGroupColumn);
   const landSheets = costSheets.filter((ws) => !hasGroupColumn(ws));
 
@@ -173,11 +173,11 @@ interface AirContext { region: string; holidays: Set<string>; now: string; fares
 function importAirSheets(costSheets: ExcelJS.Worksheet[], { region, holidays, now, fares, log }: AirContext) {
   // 호텔·차량: 첫 시트 기준(모든 시트 동일 가정, 다르면 시트별 로그)
   const first = costSheets[0];
-  // E1 평일(일~목) / E3 금·토 1박 단가 — 원가표 관행 (E2 는 E1 과 동일 값)
+  // E1 평일(일~목) / E3 금·토 1박 단가 — 예전 엑셀 관행 (E2 는 E1 과 동일 값)
   const wkRate = num(first.getCell("E1").value) ?? 0, weRate = num(first.getCell("E3").value) ?? num(first.getCell("E2").value) ?? wkRate;
   const nightly: WeekdayRates = { 0: wkRate, 1: wkRate, 2: wkRate, 3: wkRate, 4: wkRate, 5: weRate, 6: weRate };
   const hotelName = (str(first.getCell("J5").value).split("\n")[0] || "호텔").replace(/\s*\d+박\s*$/, "").trim();
-  const hotel: Hotel = { id: `hotel-${slug(hotelName)}`, name: hotelName, region, nightlyRates: nightly, memo: "원가표 E1~E3(1박 단가)에서 가져옴", updatedAt: now };
+  const hotel: Hotel = { id: `hotel-${slug(hotelName)}`, name: hotelName, region, nightlyRates: nightly, memo: "여행상품 엑셀 E1~E3(1박 단가)에서 가져옴", updatedAt: now };
 
   const vehicleSamples: Record<Weekday, number[]> = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
   const exchangeRates: number[] = [];
@@ -245,7 +245,7 @@ function importAirSheets(costSheets: ExcelJS.Worksheet[], { region, holidays, no
     const course: GolfCourse = {
       id: `golf-pkg-${slug(title)}`, name: `패키지 그린피(${title.replace(/^.*?(\d+박)/, "$1")})`, region, holes: 18, playStyle: "셀프플레이",
       periods: [{ from: raws[0].date, to: raws[raws.length - 1].date, weekday: fit.weekday, weekend: fit.weekend, holiday: fit.weekend }],
-      notes: "원가표 골프 열에서 평일/주말 1라운드 단가를 역산한 값. 실제 골프장으로 교체 권장.", updatedAt: now,
+      notes: "여행상품 엑셀의 골프 열에서 평일/주말 1라운드 단가를 역산한 값. 실제 골프장으로 교체 권장.", updatedAt: now,
     };
     courses.push(course);
 
@@ -272,7 +272,7 @@ function importAirSheets(costSheets: ExcelJS.Worksheet[], { region, holidays, no
   const vehicle: VehicleRule = {
     id: `veh-${slug(region)}`, name: `${region} 차량+지원비`, region,
     feesByWeekday: { 0: mode(vehicleSamples[0]), 1: mode(vehicleSamples[1]), 2: mode(vehicleSamples[2]), 3: mode(vehicleSamples[3]), 4: mode(vehicleSamples[4]), 5: mode(vehicleSamples[5]), 6: mode(vehicleSamples[6]) },
-    memo: "원가표 N열 요일별 최빈값", updatedAt: now,
+    memo: "여행상품 엑셀 N열 요일별 최빈값", updatedAt: now,
   };
 
   for (const p of products) {

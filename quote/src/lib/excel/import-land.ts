@@ -6,7 +6,7 @@ import { airlineName } from "@/lib/format";
 import { argb, dateOf, fontArgb, label, matchByName, mode, num, slug, str } from "./import-util";
 
 /**
- * 현지착(항공 제외) 원가표 시트 → 상품.
+ * 현지착(항공 제외) 여행상품 시트 → 상품.
  * 양식: 날짜·요일·출발편·귀국편·항공(빈칸)·호텔(₩/¥)·골프(₩/¥)·차량·기타 원가…·원가합·수익 N%·판매가
  * - 호텔: 요금표 시트의 "출발일별 1~N박 단가" 블록을 호텔별 일자 요금(dateRates)으로 바꾼다
  * - 골프: 오른쪽 위 기준표(골프장·주중·주말)와 행별 라운드 금액으로 라운드 순서·특별요금일을 읽는다
@@ -181,7 +181,7 @@ export function importLandSheet(ws: ExcelJS.Worksheet, ctx: LandImportContext, s
       h.dateRates = { ...(h.dateRates ?? {}), ...rates };
       h.nightlyRates = weekdayModes(h.dateRates);
       h.roomBasis = roomBasis ?? h.roomBasis;
-      h.memo = [h.memo?.replace(/(^|\s*·\s*)일자별 요금:.*$/, ""), `일자별 요금: 원가표 '${block.sheet}' 시트 ${Object.keys(rates).sort()[0]}~${Object.keys(rates).sort().at(-1)} (${Object.keys(rates).length}일)`].filter(Boolean).join(" · ");
+      h.memo = [h.memo?.replace(/(^|\s*·\s*)일자별 요금:.*$/, ""), `일자별 요금: 여행상품 엑셀 '${block.sheet}' 시트 ${Object.keys(rates).sort()[0]}~${Object.keys(rates).sort().at(-1)} (${Object.keys(rates).length}일)`].filter(Boolean).join(" · ");
       h.updatedAt = now;
       ctx.touched.hotels.set(id, h);
     }
@@ -206,7 +206,7 @@ export function importLandSheet(ws: ExcelJS.Worksheet, ctx: LandImportContext, s
       if (!found) ctx.courses.push(course); else ctx.courses.splice(ctx.courses.indexOf(found), 1, course);
       const mine: GolfRatePeriod[] = [
         ...special.map((s) => ({ label: `특별요금일 ${yy(s.from)}~${yy(s.to)}`, from: s.from, to: s.to, weekday: b.weekend, weekend: b.weekend, holiday: b.weekend, style })),
-        { label: `원가표 기준 ${yy(dateFrom)}~${yy(dateTo)}`, from: dateFrom, to: addDays(dateTo, nights), weekday: b.weekday, weekend: b.weekend, holiday: b.weekend, style },
+        { label: `여행상품 기준 ${yy(dateFrom)}~${yy(dateTo)}`, from: dateFrom, to: addDays(dateTo, nights), weekday: b.weekday, weekend: b.weekend, holiday: b.weekend, style },
       ];
       const key = (p: GolfRatePeriod) => `${p.style ?? ""}|${p.from}|${p.to}`;
       const keys = new Set(mine.map(key));
@@ -229,7 +229,7 @@ export function importLandSheet(ws: ExcelJS.Worksheet, ctx: LandImportContext, s
   let vehicle = ctx.vehicles.find(sameFees);
   const pax = parseInt(title.match(/\((\d+)\s*인\)/)?.[1] ?? "") || undefined;
   if (!vehicle) {
-    vehicle = { id: `veh-${slug(title)}`, name: `${region} 차량${pax ? ` (${pax}인 기준)` : ""} — ${groupBase.replace(region, "").trim() || title}`, region, feesByWeekday: fees, memo: `원가표 '${title}' 차량 열(출발 요일별 최빈값)`, updatedAt: now };
+    vehicle = { id: `veh-${slug(title)}`, name: `${region} 차량${pax ? ` (${pax}인 기준)` : ""} — ${groupBase.replace(region, "").trim() || title}`, region, feesByWeekday: fees, memo: `여행상품 엑셀 '${title}' 차량 열(출발 요일별 최빈값)`, updatedAt: now };
     ctx.vehicles.push(vehicle); ctx.touched.vehicles.set(vehicle.id, vehicle);
   }
 

@@ -8,7 +8,7 @@ import { addDaysIso, todayKstIso } from "./config";
  * 포스터 상품: 일정표 · 요금표 없이 **이미지 한 장**으로 고객 사이트에 올리는 상품(사이트관리 › 포스터 상품, `cms-sgl-posters`).
  * 고객 화면에는 상태가 ‘공개’이고 이미지가 있는 것만, 여기서 만든 `PublicPoster` 로만 넘긴다(관리자 메모 같은 칸을 더해도 고객 화면으로 새지 않게).
  * 기본은 상담 문의만 받는다. ‘예약 받기’를 켜고 1인 요금과 출발일을 적은 포스터는 예약까지 받는다(2026-12-08 사용자 결정).
- * 원가표와 이어지지 않으므로 금액은 포스터에 적은 1인 요금 × 인원이고, 예약할 때 서버가 이 기록에서 다시 계산한다(`createBooking`).
+ * 여행상품과 이어지지 않으므로 금액은 포스터에 적은 1인 요금 × 인원이고, 예약할 때 서버가 이 기록에서 다시 계산한다(`createBooking`).
  */
 export interface PosterBooking { price: number; nights: number; departures: string[] }
 export interface PublicPoster { id: string; title: string; region: string; period: string; summary: string; imageName: string; image: string; alt: string; /** 예약을 받는 포스터면 조건, 상담 문의만 받으면 null */ booking: PosterBooking | null }

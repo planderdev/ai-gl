@@ -2,7 +2,7 @@ import type ExcelJS from "exceljs";
 import type { MoneyOrLabel } from "@/types";
 import { formatDate } from "@/lib/pricing/date";
 
-/** 원가표 가져오기 공용 셀 읽기·이름 매칭 */
+/** 여행상품 가져오기 공용 셀 읽기·이름 매칭 */
 type CellV = ExcelJS.CellValue;
 export const num = (v: CellV): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "object" && v && "result" in v && typeof v.result === "number" ? v.result : null);
 export const str = (v: CellV): string => (v == null ? "" : typeof v === "object" && "richText" in v ? v.richText.map((t) => t.text).join("") : typeof v === "object" && "result" in v ? String(v.result ?? "") : v instanceof Date ? formatDate(v) : String(v));
@@ -40,7 +40,7 @@ function editDistance(a: string[], b: string[]) {
 }
 
 /**
- * 원가표에 줄여 쓴 이름(국제cc, 쥬락쿠 …)을 기존 마스터와 맞춘다. 같은 지역 안에서만 본다.
+ * 여행상품에 줄여 쓴 이름(국제cc, 쥬락쿠 …)을 기존 마스터와 맞춘다. 같은 지역 안에서만 본다.
  * ① 정규화 이름이 같음 ② 한쪽이 다른 쪽을 포함하고 남는 글자가 지역명이거나 1글자 이하 ③ 자모 편집 거리 1(3음절 이상)
  * 다른 골프장에 잘못 붙지 않도록 ②·③은 후보가 하나일 때만 인정한다.
  */

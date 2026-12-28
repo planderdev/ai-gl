@@ -1,31 +1,34 @@
 /**
- * 원가표 입력표(.xlsx) 양식 정의 — 쓰기(input-export.ts)와 읽기(input-import.ts)가 같이 쓴다.
+ * 여행상품 입력표(.xlsx) 양식 정의 — 쓰기(input-export.ts)와 읽기(input-import.ts)가 같이 쓴다.
  *
  * 파일 1개 = 상품군 1개. 시트는
- *   작성 안내 · 1 원가표(세로 양식, 열 하나가 원가표 하나) · 2 호텔 · 3 호텔 일자별 요금 · 4 골프장 요금 · 5 차량 · 6 날짜별 입력 · 참고 등록된 단가
+ *   작성 안내 · 1 여행상품(세로 양식, 열 하나가 여행상품 하나) · 2 호텔 · 3 호텔 일자별 요금 · 4 골프장 요금 · 5 차량 · 6 날짜별 입력 · 참고 등록된 원가표
  * 읽을 때는 시트 이름이 아니라 머리글 문구로 찾으므로, 시트 이름이나 열 순서를 바꿔도 된다. 머리글 문구(아래 label)는 바꾸면 안 된다.
  */
-export const INPUT_MARK = "원가표 입력표";
-export const INPUT_SHEETS = { guide: "작성 안내", setup: "1 원가표", hotels: "2 호텔", hotelDates: "3 호텔 일자별 요금", golf: "4 골프장 요금", vehicles: "5 차량", daily: "6 날짜별 입력", ref: "참고 등록된 단가" } as const;
+export const INPUT_MARK = "여행상품 입력표";
+/** 2026-12-28 전에 받아 둔 양식의 표시(그때는 여행상품을 ‘원가표’라고 불렀다). 예전 양식도 그대로 읽는다 */
+export const INPUT_MARK_OLD = "원가표 입력표";
+export const isInputMark = (a1: string) => a1.startsWith(INPUT_MARK) || a1.startsWith(INPUT_MARK_OLD);
+export const INPUT_SHEETS = { guide: "작성 안내", setup: "1 여행상품", hotels: "2 호텔", hotelDates: "3 호텔 일자별 요금", golf: "4 골프장 요금", vehicles: "5 차량", daily: "6 날짜별 입력", ref: "참고 등록된 원가표" } as const;
 export const WEEKDAY_HEADERS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 export const SALE_TYPE_TEXT = { air: "항공 포함", land: "현지착" } as const;
 export const FLAG_ON = "O";
-/** 한 파일에 기본으로 그려 두는 원가표 열 수(더 필요하면 오른쪽에 열을 이어 쓰면 된다) */
+/** 한 파일에 기본으로 그려 두는 여행상품 열 수(더 필요하면 오른쪽에 열을 이어 쓰면 된다) */
 export const SETUP_COLUMNS = 6;
 
 export type FieldKind = "text" | "number" | "date" | "time" | "choice";
 export interface SetupField { key: string; label: string; required?: boolean; kind: FieldKind; hint: string; choices?: string[] }
 
-/** '1 원가표' 시트의 상품군 칸(값 하나) */
+/** '1 여행상품' 시트의 상품군 칸(값 하나) */
 export const GROUP_FIELDS: SetupField[] = [
-  { key: "groupName", label: "상품군 이름", required: true, kind: "text", hint: "이 파일의 원가표를 묶는 이름. 예: 마쓰야마 3대 명문골프 (제주항공 조조)" },
+  { key: "groupName", label: "상품군 이름", required: true, kind: "text", hint: "이 파일의 여행상품을 묶는 이름. 예: 마쓰야마 3대 명문골프 (제주항공 조조)" },
   { key: "country", label: "국가", kind: "text", hint: "비우면 일본" },
-  { key: "region", label: "지역", required: true, kind: "text", hint: "호텔·골프장·차량 단가가 속하는 지역. 예: 마쓰야마" },
+  { key: "region", label: "지역", required: true, kind: "text", hint: "호텔·골프장·차량 원가표가 속하는 지역. 예: 마쓰야마" },
 ];
 
-/** '1 원가표' 시트의 원가표 칸(열 하나가 원가표 하나) */
+/** '1 여행상품' 시트의 여행상품 칸(열 하나가 여행상품 하나) */
 export const SHEET_FIELDS: SetupField[] = [
-  { key: "name", label: "원가표 이름", required: true, kind: "text", hint: "엑셀 시트 이름이 됩니다. 같은 이름이 이미 있으면 그 원가표를 고칩니다. 예: 3박 54홀 현지착 (4인)" },
+  { key: "name", label: "여행상품 이름", required: true, kind: "text", hint: "엑셀 시트 이름이 됩니다. 같은 이름이 이미 있으면 그 여행상품을 고칩니다. 예: 3박 54홀 현지착 (4인)" },
   { key: "saleType", label: "판매 유형", required: true, kind: "choice", choices: [SALE_TYPE_TEXT.air, SALE_TYPE_TEXT.land], hint: "항공 포함 = 항공료까지 원가에 넣음 / 현지착 = 항공 제외" },
   { key: "paxBasis", label: "기준 인원", kind: "number", hint: "예: 4" },
   { key: "airline", label: "항공사 코드", required: true, kind: "text", hint: "예: 7C, RS, LJ" },
@@ -56,7 +59,7 @@ export const SHEET_FIELDS: SetupField[] = [
 export interface ColumnDef { key: string; label: string; required?: boolean; width: number; kind: "text" | "number" | "date" | "flag" | "money"; note?: string }
 
 export const HOTEL_COLUMNS: ColumnDef[] = [
-  { key: "name", label: "호텔명", required: true, width: 28, kind: "text", note: "'1 원가표'의 숙박 구성에 적은 이름과 같아야 합니다" },
+  { key: "name", label: "호텔명", required: true, width: 28, kind: "text", note: "'1 여행상품'의 숙박 구성에 적은 이름과 같아야 합니다" },
   ...WEEKDAY_HEADERS.map((w, i): ColumnDef => ({ key: `w${i}`, label: w, width: 9, kind: "number", note: `${w}요일 숙박 1인 1박 요금(엔)` })),
   { key: "roomBasis", label: "객실 기준", width: 16, kind: "text", note: "예: 트윈룸 기준" },
   { key: "memo", label: "메모", width: 40, kind: "text" },
@@ -64,7 +67,7 @@ export const HOTEL_COLUMNS: ColumnDef[] = [
 /** '3 호텔 일자별 요금' 은 가로 양식: 숙박일 · 요일 · 호텔명… (호텔명 열은 필요한 만큼) */
 export const HOTEL_DATE_HEAD = { date: "숙박일", weekday: "요일" } as const;
 export const GOLF_COLUMNS: ColumnDef[] = [
-  { key: "name", label: "골프장명", required: true, width: 28, kind: "text", note: "'1 원가표'의 골프 구성에 적은 이름과 같아야 합니다" },
+  { key: "name", label: "골프장명", required: true, width: 28, kind: "text", note: "'1 여행상품'의 골프 구성에 적은 이름과 같아야 합니다" },
   { key: "style", label: "스타일", width: 13, kind: "text", note: "셀프플레이 / 캐디포함. 스타일을 적은 줄은 골프 구성에서 그 스타일을 고른 라운드에만 적용됩니다" },
   { key: "from", label: "기간 시작", required: true, width: 13, kind: "date" },
   { key: "to", label: "기간 끝", required: true, width: 13, kind: "date" },
@@ -77,17 +80,17 @@ export const GOLF_COLUMNS: ColumnDef[] = [
   { key: "notes", label: "비고", width: 40, kind: "text" },
 ];
 export const VEHICLE_COLUMNS: ColumnDef[] = [
-  { key: "name", label: "차량 규칙", required: true, width: 34, kind: "text", note: "'1 원가표'의 차량 규칙에 적은 이름과 같아야 합니다" },
+  { key: "name", label: "차량 규칙", required: true, width: 34, kind: "text", note: "'1 여행상품'의 차량 규칙에 적은 이름과 같아야 합니다" },
   ...WEEKDAY_HEADERS.map((w, i): ColumnDef => ({ key: `w${i}`, label: w, width: 10, kind: "number", note: `${w}요일 출발 1인 금액(원)` })),
   { key: "memo", label: "메모", width: 40, kind: "text" },
 ];
 export const DAILY_COLUMNS: ColumnDef[] = [
-  { key: "sheet", label: "원가표 이름", required: true, width: 46, kind: "text" },
+  { key: "sheet", label: "여행상품 이름", required: true, width: 46, kind: "text" },
   { key: "date", label: "출발일", required: true, width: 12, kind: "date" },
   { key: "sale", label: "판매가", width: 11, kind: "text", note: "실제 판매가. 만원 단위 84,9 또는 원 단위 849000" },
   { key: "groupFare", label: "그룹가", width: 11, kind: "money", note: "항공 포함만. 숫자 또는 미정·운항없음·마감" },
   { key: "groupTax", label: "유택", width: 11, kind: "money", note: "유류할증 + 택스. 달마다 같으므로 그 달의 아무 날짜에 한 번만 적어도 됩니다" },
-  { key: "outFare", label: "출발편 운임(직접)", width: 13, kind: "money", note: "수집된 운임 대신 이 원가표에만 쓸 값. 숫자 또는 미정·운항없음·마감" },
+  { key: "outFare", label: "출발편 운임(직접)", width: 13, kind: "money", note: "수집된 운임 대신 이 여행상품에만 쓸 값. 숫자 또는 미정·운항없음·마감" },
   { key: "inFare", label: "귀국편 운임(직접)", width: 13, kind: "money", note: "귀국일(출발일 + 박수) 운임" },
   { key: "airIndiv", label: "항공 인디비(직접)", width: 13, kind: "number", note: "출발편 + 귀국편 합 대신 쓸 금액" },
   { key: "hotelJpy", label: "호텔 ¥(직접)", width: 12, kind: "number", note: "자동 계산 대신 쓸 숙박 합계(엔)" },
@@ -103,4 +106,5 @@ export const DAILY_COLUMNS: ColumnDef[] = [
 ];
 
 /** 머리글 비교용: 공백·별표 제거 */
-export const normLabel = (s: string) => s.replace(/[\s*]/g, "");
+/** 머리글 · 항목 이름을 견줄 때 쓰는 모양. 예전 양식의 ‘원가표 이름’도 지금의 ‘여행상품 이름’과 같은 칸으로 읽는다 */
+export const normLabel = (s: string) => s.replace(/[\s*]/g, "").replace(/원가표/g, "여행상품");

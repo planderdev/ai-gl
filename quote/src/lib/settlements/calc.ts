@@ -27,7 +27,7 @@ export const paidRemoveNote = (what: "line" | "reload" | "settlement" = "line") 
 export const paidRemoveMessage = (what: "line" | "reload" | "settlement" = "line") => `${paidRemoveNote(what)} ${whoCan("line.pay")}`;
 /** 줄의 내용: 지급 정보(상태·요청일·지급일)·직후불·비고를 뺀 칸. 확정된 정산에서 잠기는 칸과 같다 */
 const LINE_BODY = ["category", "supplier", "item", "currency", "unitAmount", "qty", "exchangeRate", "amountKrw", "source"] as const;
-/** 저장 스키마가 글자 칸의 앞뒤 공백을 떼므로(원가표에서 온 이름에 공백이 있으면 저장된 값과 화면이 보낸 값이 달라진다) 글자는 공백을 떼고 견준다 */
+/** 저장 스키마가 글자 칸의 앞뒤 공백을 떼므로(여행상품에서 온 이름에 공백이 있으면 저장된 값과 화면이 보낸 값이 달라진다) 글자는 공백을 떼고 견준다 */
 const bodyValue = (v: unknown) => (typeof v === "string" ? v.trim() : v ?? null);
 /** 두 줄의 내용(구분·거래처·내역·화폐·단가·수량·환율·원화합계)이 같은가. 비어 있는 원화합계(null · undefined)는 같은 값으로 보고, 글자 칸은 앞뒤 공백을 떼고 견준다 */
 export const sameLineBody = (a: SettlementLine, b: SettlementLine) => LINE_BODY.every((k) => bodyValue(a[k]) === bodyValue(b[k]));
@@ -85,9 +85,9 @@ export const newLineId = () => `ln_${Date.now().toString(36)}${(seq++).toString(
 const MEAL = /식|조식|중식|석식|바베큐|뷔페|구이|도시락|meal|dinner|lunch/i;
 
 /**
- * 원가표의 그 출발일 계산 결과 → 정산 항목.
+ * 여행상품의 그 출발일 계산 결과 → 정산 항목.
  * 호텔은 호텔별로, 골프는 라운드별로, 차량·기타 원가는 항목별로 한 줄씩 만든다. 금액은 1인 단가, 수량은 인원.
- * 원가표에서 합계를 수동으로 고친 날은 박·라운드별 값이 합계와 맞지 않으므로 한 줄로 묶는다.
+ * 여행상품에서 합계를 수동으로 고친 날은 박·라운드별 값이 합계와 맞지 않으므로 한 줄로 묶는다.
  */
 export function linesFromCost(product: Product, row: QuoteRow, people: number, vehicleName: string): SettlementLine[] {
   const rate = product.exchangeRate;
@@ -97,13 +97,13 @@ export function linesFromCost(product: Product, row: QuoteRow, people: number, v
 
   if (product.saleType !== "land") {
     const fare = typeof row.airIndiv === "number" ? row.airIndiv : 0;
-    add({ category: "air", supplier: airlineName(product.airline), item: `${product.outbound.flightNo}/${product.inbound.flightNo} 왕복 (${md(row.date)}~${md(row.returnDate)})`, currency: "KRW", unitAmount: fare, exchangeRate: 1, ...(typeof row.airIndiv === "number" ? {} : { memo: `원가표의 항공 운임이 ${row.airIndiv} — 금액을 넣어 주세요` }) });
+    add({ category: "air", supplier: airlineName(product.airline), item: `${product.outbound.flightNo}/${product.inbound.flightNo} 왕복 (${md(row.date)}~${md(row.returnDate)})`, currency: "KRW", unitAmount: fare, exchangeRate: 1, ...(typeof row.airIndiv === "number" ? {} : { memo: `여행상품의 항공 운임이 ${row.airIndiv} — 금액을 넣어 주세요` }) });
     if (row.airSurchargeKrw) add({ category: "air", supplier: airlineName(product.airline), item: "항공추가금", currency: "KRW", unitAmount: row.airSurchargeKrw, exchangeRate: 1 });
   }
 
   const nights = row.breakdown.hotelNights;
   if (row.override.hotelJpy != null) {
-    add({ category: "hotel", supplier: [...new Set(nights.map((n) => n.hotelName))].join(" + "), item: `숙박 ${nights.length}박 (${md(row.date)}~${md(row.returnDate)})`, currency: "JPY", unitAmount: row.hotelJpy, exchangeRate: rate, memo: "원가표에 그 날짜 합계를 직접 넣은 값" });
+    add({ category: "hotel", supplier: [...new Set(nights.map((n) => n.hotelName))].join(" + "), item: `숙박 ${nights.length}박 (${md(row.date)}~${md(row.returnDate)})`, currency: "JPY", unitAmount: row.hotelJpy, exchangeRate: rate, memo: "여행상품에 그 날짜 합계를 직접 넣은 값" });
   } else {
     // 같은 호텔에 이어서 묵는 박은 한 줄로
     for (let i = 0; i < nights.length; ) {
@@ -117,7 +117,7 @@ export function linesFromCost(product: Product, row: QuoteRow, people: number, v
 
   const rounds = row.breakdown.golfRounds;
   if (row.override.golfJpy != null) {
-    add({ category: "golf", supplier: [...new Set(rounds.map((r) => r.courseName))].join(" + "), item: `그린피 ${rounds.length}회`, currency: "JPY", unitAmount: row.golfJpy, exchangeRate: rate, memo: "원가표에 그 날짜 합계를 직접 넣은 값" });
+    add({ category: "golf", supplier: [...new Set(rounds.map((r) => r.courseName))].join(" + "), item: `그린피 ${rounds.length}회`, currency: "JPY", unitAmount: row.golfJpy, exchangeRate: rate, memo: "여행상품에 그 날짜 합계를 직접 넣은 값" });
   } else {
     for (const r of rounds) add({ category: "golf", supplier: r.courseName, item: `${md(r.date)} ${r.holes}H${r.style ? ` ${r.style}` : ""} 그린피`, currency: "JPY", unitAmount: r.jpy, exchangeRate: rate });
   }
@@ -125,7 +125,7 @@ export function linesFromCost(product: Product, row: QuoteRow, people: number, v
   if (row.vehicleKrw) add({ category: "vehicle", supplier: vehicleName || "차량", item: "차량·이동", currency: "KRW", unitAmount: row.vehicleKrw, exchangeRate: 1 });
 
   if (row.override.extrasKrw != null) {
-    if (row.extrasKrw) add({ category: "etc", supplier: "", item: (product.extras ?? []).map((e) => e.label).join(" + ") || "기타 원가", currency: "KRW", unitAmount: row.extrasKrw, exchangeRate: 1, memo: "원가표에 그 날짜 합계를 직접 넣은 값" });
+    if (row.extrasKrw) add({ category: "etc", supplier: "", item: (product.extras ?? []).map((e) => e.label).join(" + ") || "기타 원가", currency: "KRW", unitAmount: row.extrasKrw, exchangeRate: 1, memo: "여행상품에 그 날짜 합계를 직접 넣은 값" });
   } else {
     for (const e of product.extras ?? []) {
       const category: SettlementCategory = MEAL.test(e.label) ? "meal" : "etc";
@@ -136,7 +136,7 @@ export function linesFromCost(product: Product, row: QuoteRow, people: number, v
   return out;
 }
 
-/** 원가표 기준 1인 판매가: 그 날짜에 넣어 둔 실제 판매가 → 없으면 첫 마진 판매가(천원 단위 반올림) */
+/** 여행상품 기준 1인 판매가: 그 날짜에 넣어 둔 실제 판매가 → 없으면 첫 마진 판매가(천원 단위 반올림) */
 export function salePerPersonOf(row: QuoteRow): number {
   if (row.salePriceKrw) return row.salePriceKrw;
   const first = row.salesIndiv[0];

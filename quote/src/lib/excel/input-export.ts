@@ -5,14 +5,14 @@ import { eachDate, parseDate, weekdayLabel } from "@/lib/pricing/date";
 import { DAILY_COLUMNS, FLAG_ON, GOLF_COLUMNS, GROUP_FIELDS, HOTEL_COLUMNS, HOTEL_DATE_HEAD, INPUT_MARK, INPUT_SHEETS, SALE_TYPE_TEXT, SETUP_COLUMNS, SHEET_FIELDS, VEHICLE_COLUMNS, WEEKDAY_HEADERS, type ColumnDef, type SetupField } from "./input-sheet";
 
 /**
- * 원가표 입력표(.xlsx) 만들기.
+ * 여행상품 입력표(.xlsx) 만들기.
  * - products 가 비어 있으면 빈 양식, 있으면 그 상품군의 현재 값으로 채운 양식(고쳐서 다시 올리는 용도).
- * - 채운 양식은 다시 가져왔을 때 같은 원가표가 나오도록, 원가표가 쓰는 호텔·골프장·차량 단가와 날짜별 입력값을 빠짐없이 적는다.
+ * - 채운 양식은 다시 가져왔을 때 같은 여행상품이 나오도록, 여행상품이 쓰는 호텔·골프장·차량 원가표와 날짜별 입력값을 빠짐없이 적는다.
  */
 export interface InputWorkbookData {
   group?: ProductGroup | null;
   products: Product[];
-  /** 지역의 모든 단가(참고 시트용). 채운 양식에서는 원가표가 쓰는 것만 골라 2·4·5 시트에 적는다 */
+  /** 지역의 모든 원가표(참고 시트용). 채운 양식에서는 여행상품이 쓰는 것만 골라 2·4·5 시트에 적는다 */
   hotels: Hotel[];
   courses: GolfCourse[];
   vehicles: VehicleRule[];
@@ -92,26 +92,26 @@ function addGuideSheet(wb: ExcelJS.Workbook, filled: boolean) {
   const ws = wb.addWorksheet(INPUT_SHEETS.guide);
   ws.getColumn(1).width = 4; ws.getColumn(2).width = 24; ws.getColumn(3).width = 110;
   const lines: [string, string, boolean?][] = [
-    ["", "원가표 입력표 작성 안내", true],
-    ["", filled ? "이 파일은 지금 등록된 상품군의 값으로 채워져 있습니다. 고칠 곳만 고쳐서 다시 올리면 됩니다." : "이 파일을 채워서 올리면 상품군·원가표와 호텔·골프장·차량 단가가 한 번에 만들어집니다."],
+    ["", "여행상품 입력표 작성 안내", true],
+    ["", filled ? "이 파일은 지금 등록된 상품군의 값으로 채워져 있습니다. 고칠 곳만 고쳐서 다시 올리면 됩니다." : "이 파일을 채워서 올리면 상품군·여행상품과 호텔·골프장·차량 원가표가 한 번에 만들어집니다."],
     ["", ""],
     ["순서", "", true],
-    ["1", "'1 원가표' 시트에 상품군과 원가표를 적습니다. 열 하나가 원가표(시트) 하나입니다. 비슷한 원가표는 왼쪽 열을 복사해 다른 곳만 고치세요."],
+    ["1", "'1 여행상품' 시트에 상품군과 여행상품을 적습니다. 열 하나가 여행상품(시트) 하나입니다. 비슷한 여행상품은 왼쪽 열을 복사해 다른 곳만 고치세요."],
     ["2", "새 호텔·골프장·차량이거나 요금이 바뀌었으면 '2 호텔' ~ '5 차량' 시트에 요금을 적습니다. 이미 등록된 것을 그대로 쓸 거면 비워 둡니다."],
     ["3", "날짜마다 다른 값(판매가, 그룹가, 직접 넣을 금액, 출발 없는 날)이 있으면 '6 날짜별 입력' 시트에 적습니다. 없으면 비워 둡니다."],
-    ["4", "AIGL 대시보드 › 상품/행사 › 원가표 엑셀 가져오기 에서 이 파일을 올립니다. 결과에 원가표별 구성과 첫 출발일 원가가 나오니 맞는지 확인하세요."],
+    ["4", "AIGL 대시보드 › 상품/행사 › 여행상품 엑셀 가져오기 에서 이 파일을 올립니다. 결과에 여행상품별 구성과 첫 출발일 원가가 나오니 맞는지 확인하세요."],
     ["", ""],
     ["규칙", "", true],
     ["필수", "노란색 머리글(* 표시)은 꼭 채워야 합니다. 빠지면 가져오기가 멈추고 어디가 빠졌는지 알려 줍니다(아무것도 저장되지 않습니다)."],
-    ["이름", "숙박 구성·골프 구성·차량 규칙에 적는 이름은 '2 호텔'·'4 골프장 요금'·'5 차량' 시트의 이름이나 '참고 등록된 단가' 시트의 이름과 같아야 합니다."],
-    ["같은 이름", "원가표 이름·상품군 이름이 이미 있는 것과 같으면 새로 만들지 않고 그것을 고칩니다. 이름을 바꾸면 새 원가표가 생기고 예전 것은 그대로 남습니다."],
-    ["단가", "'2 호텔'·'5 차량'에 적은 요금은 그 호텔·차량 규칙의 요금을 바꿉니다. '4 골프장 요금'에 적은 골프장은 요금 구간 전체가 이 표 내용으로 바뀝니다. 같은 단가를 쓰는 다른 원가표도 함께 바뀝니다."],
+    ["이름", "숙박 구성·골프 구성·차량 규칙에 적는 이름은 '2 호텔'·'4 골프장 요금'·'5 차량' 시트의 이름이나 '참고 등록된 원가표' 시트의 이름과 같아야 합니다."],
+    ["같은 이름", "여행상품 이름·상품군 이름이 이미 있는 것과 같으면 새로 만들지 않고 그것을 고칩니다. 이름을 바꾸면 새 여행상품이 생기고 예전 것은 그대로 남습니다."],
+    ["원가표", "'2 호텔'·'5 차량'에 적은 요금은 그 호텔·차량 규칙의 요금을 바꿉니다. '4 골프장 요금'에 적은 골프장은 요금 구간 전체가 이 표 내용으로 바뀝니다. 같은 원가표를 쓰는 다른 여행상품도 함께 바뀝니다."],
     ["골프 기간", "한 골프장에 기간이 겹치는 줄이 있으면 위에 있는 줄이 먼저 적용됩니다. 연말연시 같은 특별요금은 위쪽에 적으세요."],
-    ["날짜별 입력", "어떤 원가표의 줄이 '6 날짜별 입력'에 하나라도 있으면, 그 원가표의 날짜별 값은 이 표 내용으로 통째로 바뀝니다. 한 줄도 없으면 기존 값을 그대로 둡니다."],
+    ["날짜별 입력", "어떤 여행상품의 줄이 '6 날짜별 입력'에 하나라도 있으면, 그 여행상품의 날짜별 값은 이 표 내용으로 통째로 바뀝니다. 한 줄도 없으면 기존 값을 그대로 둡니다."],
     ["금액", "호텔·골프는 1인 엔, 차량·기타 원가·항공은 1인 원입니다. 판매가는 만원 단위(84,9) 또는 원 단위(849000)로 적습니다."],
     ["", ""],
     ["시트 설명", "", true],
-    [INPUT_SHEETS.setup, "상품군(파일 전체)과 원가표별 일정·항공편·숙박 구성·골프 구성·차량·기타 원가·환율·마진."],
+    [INPUT_SHEETS.setup, "상품군(파일 전체)과 여행상품별 일정·항공편·숙박 구성·골프 구성·차량·기타 원가·환율·마진."],
     [INPUT_SHEETS.hotels, "호텔의 요일별 1인 1박 요금(엔)."],
     [INPUT_SHEETS.hotelDates, "날짜마다 요금이 다른 호텔의 숙박일별 요금(엔). 머리글에 호텔명을 적고 날짜별로 채웁니다. 적힌 날은 요일 요금 대신 이 금액을 씁니다."],
     [INPUT_SHEETS.golf, "골프장의 기간·스타일별 주중/주말/연휴 그린피(엔)."],
@@ -133,7 +133,7 @@ function addSetupSheet(wb: ExcelJS.Workbook, d: InputWorkbookData, maps: { hotel
   const ws = wb.addWorksheet(INPUT_SHEETS.setup);
   const cols = Math.max(SETUP_COLUMNS, d.products.length + 1);
   const last = 2 + cols;
-  titleRow(ws, `${INPUT_MARK} — 1. 원가표 설정   (노란색 * 은 필수 · 열 하나가 원가표 하나 · 설명은 B열)`, last);
+  titleRow(ws, `${INPUT_MARK} — 1. 여행상품 설정   (노란색 * 은 필수 · 열 하나가 여행상품 하나 · 설명은 B열)`, last);
   ws.getColumn(1).width = 22; ws.getColumn(2).width = 46;
   for (let c = 3; c <= last; c++) ws.getColumn(c).width = 36;
   const labelCell = (r: number, f: SetupField) => {
@@ -156,8 +156,8 @@ function addSetupSheet(wb: ExcelJS.Workbook, d: InputWorkbookData, maps: { hotel
   const groupValues: Record<string, ExcelJS.CellValue> = { groupName: g?.name ?? "", country: g?.country ?? "", region: g?.region ?? d.products[0]?.region ?? "" };
   for (const f of GROUP_FIELDS) { labelCell(r, f); ws.mergeCells(r, 3, r, 4); inputCell(r, 3, f, groupValues[f.key]); r++; }
   r++;
-  section(r, "원가표 (열 하나가 원가표 하나)");
-  for (let c = 3; c <= last; c++) { const x = ws.getCell(r, c); x.value = `원가표 ${c - 2}`; x.font = { ...FONT, bold: true, color: { argb: "FFFFFFFF" } }; x.fill = fill("FF305496"); x.alignment = { horizontal: "center" }; }
+  section(r, "여행상품 (열 하나가 여행상품 하나)");
+  for (let c = 3; c <= last; c++) { const x = ws.getCell(r, c); x.value = `여행상품 ${c - 2}`; x.font = { ...FONT, bold: true, color: { argb: "FFFFFFFF" } }; x.fill = fill("FF305496"); x.alignment = { horizontal: "center" }; }
   r++;
   const values = d.products.map((p) => setupValues(p, maps.hotels, maps.courses, maps.vehicles));
   let nameRow = r;
@@ -172,7 +172,7 @@ function addSetupSheet(wb: ExcelJS.Workbook, d: InputWorkbookData, maps: { hotel
   return { nameRange: `'${INPUT_SHEETS.setup}'!$C$${nameRow}:$${L(last)}$${nameRow}` };
 }
 
-/** 원가표의 날짜별 입력값(수동조정·그룹가·유택·숨김)을 '6 날짜별 입력' 줄로 */
+/** 여행상품의 날짜별 입력값(수동조정·그룹가·유택·숨김)을 '6 날짜별 입력' 줄로 */
 function dailyRows(p: Product): Record<string, ExcelJS.CellValue>[] {
   const out: Record<string, ExcelJS.CellValue>[] = [];
   const taxDone = new Set<string>();
@@ -207,7 +207,7 @@ export async function buildInputWorkbook(d: InputWorkbookData): Promise<Buffer> 
   wb.created = new Date();
   const filled = d.products.length > 0;
   const maps = { hotels: new Map(d.hotels.map((h) => [h.id, h])), courses: new Map(d.courses.map((c) => [c.id, c])), vehicles: new Map(d.vehicles.map((v) => [v.id, v])) };
-  // 채운 양식: 원가표가 실제로 쓰는 단가만 2·4·5 시트에 적는다
+  // 채운 양식: 여행상품이 실제로 쓰는 원가표만 2·4·5 시트에 적는다
   const usedHotels = [...new Set(d.products.flatMap((p) => staysOf(p).map((s) => s.hotelId)))].map((id) => maps.hotels.get(id)).filter((h): h is Hotel => !!h);
   const usedCourses = [...new Set(d.products.flatMap((p) => p.golfCourseIds))].map((id) => maps.courses.get(id)).filter((c): c is GolfCourse => !!c);
   const usedVehicles = [...new Set(d.products.map((p) => p.vehicleRuleId))].map((id) => maps.vehicles.get(id)).filter((v): v is VehicleRule => !!v);
@@ -266,16 +266,16 @@ export async function buildInputWorkbook(d: InputWorkbookData): Promise<Buffer> 
 
   // 6 날짜별 입력
   ws = wb.addWorksheet(INPUT_SHEETS.daily);
-  titleRow(ws, "6. 날짜별 입력 — 출발일마다 다른 값만 적습니다(없으면 비워 둠). 원가표 이름은 '1 원가표'의 이름과 같게. 어떤 원가표의 줄이 하나라도 있으면 그 원가표의 날짜별 값은 이 표로 통째로 바뀝니다.", DAILY_COLUMNS.length);
+  titleRow(ws, "6. 날짜별 입력 — 출발일마다 다른 값만 적습니다(없으면 비워 둠). 여행상품 이름은 '1 여행상품'의 이름과 같게. 어떤 여행상품의 줄이 하나라도 있으면 그 여행상품의 날짜별 값은 이 표로 통째로 바뀝니다.", DAILY_COLUMNS.length);
   headerRow(ws, 2, DAILY_COLUMNS);
   const daily = d.products.flatMap(dailyRows);
   bodyRows(ws, 3, DAILY_COLUMNS, daily, filled ? 60 : 300, { sheet: { type: "list", allowBlank: true, formulae: [nameRange], showErrorMessage: false } });
   ws.views = [{ state: "frozen", xSplit: 2, ySplit: 2 }];
 
-  // 참고: 등록된 단가
+  // 참고: 등록된 원가표
   ws = wb.addWorksheet(INPUT_SHEETS.ref);
   const refCols: ColumnDef[] = [{ key: "region", label: "지역", width: 14, kind: "text" }, { key: "kind", label: "종류", width: 9, kind: "text" }, { key: "name", label: "이름", width: 36, kind: "text" }, { key: "summary", label: "요금 요약", width: 90, kind: "text" }];
-  titleRow(ws, "참고 — 지금 시스템에 등록된 단가. 숙박 구성·골프 구성·차량 규칙에 이 이름을 그대로 쓰면 됩니다. 이 시트는 고쳐도 반영되지 않습니다.", refCols.length);
+  titleRow(ws, "참고 — 지금 시스템에 등록된 원가표. 숙박 구성·골프 구성·차량 규칙에 이 이름을 그대로 쓰면 됩니다. 이 시트는 고쳐도 반영되지 않습니다.", refCols.length);
   headerRow(ws, 2, refCols);
   const wk = (r: Record<number, number>) => { const u = [...new Set(Object.values(r))]; return u.length === 1 ? `전 요일 ${u[0].toLocaleString("ko-KR")}` : WEEKDAY_HEADERS.map((w, i) => `${w} ${r[i].toLocaleString("ko-KR")}`).join(" · "); };
   const ref = [
