@@ -58,16 +58,22 @@ async function connect(): Promise<Sql> {
     exec: async (text) => { await pool.query(text); },
     tx: async (fn) => {
       const c = await pool.connect();
+      // 빌린 연결이 묶음 도중에 끊기면 연결이 'error' 를 낸다 — 듣는 쪽이 없으면 처리되지 않은 예외가 된다(오류 자체는 진행 중이던 쿼리의 거절로 전달된다)
+      const quiet = () => undefined;
+      c.on("error", quiet);
+      let broken = false;
       try {
         await c.query("begin");
         const out = await fn(async <R,>(text: string, params?: unknown[]) => (await c.query(text, params as unknown[])).rows as R[]);
         await c.query("commit");
         return out;
       } catch (e) {
-        await c.query("rollback").catch(() => undefined);
+        // 되돌리기가 실패한 연결은 묶음이 열린 채일 수 있다 — 풀에 돌려놓지 않고 버린다(다음 저장이 그 묶음 안에서 '성공'한 뒤 사라지지 않게)
+        await c.query("rollback").catch(() => { broken = true; });
         throw e;
       } finally {
-        c.release();
+        c.removeListener("error", quiet);
+        c.release(broken ? true : undefined);
       }
     },
     end: () => pool.end(),

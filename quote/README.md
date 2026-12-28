@@ -740,11 +740,12 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 - 이미지 · 여권 사본 같은 파일(`src/lib/store/files.ts`)은 드라이버와 상관없이 Blob 에 둔다(옮기지 않는다).
 - 화면 · 서비스 코드는 지금처럼 `collection()` · `recordCollection()` · `readDoc()` · `writeDoc()` 만 쓴다. 구현은 셋이다: 로컬 파일(`collection.ts`) · Blob(`blob-collection.ts`) · Postgres(`pg-collection.ts`, 연결 `pg.ts`, 테이블 정의 `pg-schema.ts`).
 - Postgres 의 구조(스키마 `aigl` — `STORE_PG_SCHEMA` 로 바꾼다):
-  - `docs`(collection · id · data · seq) 한 테이블에 모든 컬렉션의 건을 한 줄씩, `singletons` 에 설정 같은 단일 문서를 둔다. `collections` 는 그 컬렉션이 Blob 에서 통째 파일이었는지 건별 파일이었는지 적어 둔다(되돌릴 때 같은 모양으로 쓴다). `meta` 는 복사 기록 · ‘운영이 쓰는 중’ 표시.
+  - `docs`(collection · id · data · seq) 한 테이블에 모든 컬렉션의 건을 한 줄씩, `singletons` 에 설정 같은 단일 문서를 둔다. `collections` 는 코드가 그 컬렉션을 통째 파일로 읽는지 건별 파일로 읽는지 적어 둔다(되돌릴 때 같은 모양으로 쓴다). `meta` 는 복사 기록 · ‘운영이 쓰는 중’ 표시.
   - `data` 열은 `json` 이다(`jsonb` 가 아니다): 저장한 글자를 그대로 돌려줘 키 순서가 바뀌지 않는다. 저장된 값을 `JSON.stringify` 로 견주는 코드가 있다(`inquiries/flow.ts` 의 `isDefaultItinerary`) — `jsonb` 로 바꾸지 않는다.
+  - SQL 은 문서 안을 들여다보지 않는다(id 는 따로 넘긴다 — `->>` 를 쓰지 않는다). 그래서 Blob 이 받던 글자(`\u0000`, 이모지 중간에서 잘린 글자)가 든 건도 그대로 저장되고 그대로 돌아온다. **id 에 그런 글자가 있는 건만 거절한다**(Postgres 의 텍스트 열에 담지 못한다 — 지금 운영 자료에는 없다).
   - 한 건을 저장하면 그 줄만 바뀐다. Blob 의 통째 파일은 다시 읽어 통째로 덮어써서 거의 동시에 저장한 다른 건이 사라질 수 있었다. `replaceAll` 은 지금처럼 주어진 목록으로 통째로 맞춘다(없는 건은 지운다).
-  - 목록의 순서: 통째 파일이던 컬렉션은 넣은 순서(`seq` — 고쳐도 자리는 그대로, 지웠다 다시 넣으면 맨 뒤), 건별 파일이던 컬렉션은 id 순(Blob 의 경로 순과 같다).
-  - 이력(`docs_history` — 고치기 전 값): 트리거가 남긴다. 기본은 30일이고 **지운 건은 남기지 않으며 그 건의 이전 값도 함께 지운다**(개인정보가 든 자료는 삭제가 곧 파기다). 기준 자료(여행상품 · 호텔 · 골프장 · 차량 · 공지 · 분류 등 — `pg-schema.ts` 의 `HISTORY_RULES`)는 90일이고 지운 건도 남긴다. 운임 · 로그 · 여권 정보 · 에이전트 사용량은 남기지 않는다. 같은 내용으로 다시 저장하면 아무것도 남지 않는다. 기간이 지난 이력은 매일 03:17(한국 시각)에 지운다(pg_cron `aigl-purge-history`). 이력을 화면에서 보거나 되살리는 기능은 없다(SQL 로 본다). 보관 일수는 `history_rules` 테이블의 값이다 — 처음 넣은 뒤에는 코드가 덮어쓰지 않는다.
+  - 목록의 순서: 통째 파일이던 컬렉션은 넣은 순서(`seq` — 고쳐도 자리는 그대로, 지웠다 다시 넣으면 맨 뒤), 건별 파일이던 컬렉션은 id 순이다. Blob 은 파일 경로 순이라 대부분 같지만 늘 같지는 않다(`x` 와 `x-2` — 경로로는 `x-2.json` 이 앞이다). 건별 목록의 순서에 기대는 코드는 없고(쓰는 쪽이 정렬한다) 새로 기대지 않는다.
+  - 이력(`docs_history` — 고치기 전 값): 트리거가 남긴다. 기본은 30일이고 **지운 건은 남기지 않으며 그 건의 이전 값도 함께 지운다**(개인정보가 든 자료는 삭제가 곧 파기다). 기준 자료(여행상품 · 호텔 · 골프장 · 차량 · 공지 · 분류 등 — `pg-schema.ts` 의 `HISTORY_RULES`)는 90일이고 지운 건도 남긴다. 운임 · 로그 · 여권 정보 · 에이전트 사용량은 남기지 않는다. 같은 내용으로 다시 저장하면 아무것도 남지 않는다. 기간이 지난 이력은 매일 03:17(한국 시각)에 지운다(pg_cron `aigl-purge-history` — `store:pg init --schema aigl --cron` 이 걸고 `status` 가 있는지 알려 준다. 이 일정이 없으면 고치기 전 값이 기한 없이 남는다). 이력을 화면에서 보거나 되살리는 기능은 없다(SQL 로 본다). 보관 일수는 `history_rules` 테이블의 값이다 — 처음 넣은 뒤에는 코드가 덮어쓰지 않는다.
   - 스키마 `aigl` 은 Supabase 의 Data API 에 열지 않는다(anon · authenticated · service_role 에 권한 없음, RLS 켬 · 정책 없음 — 공개 키로는 읽지 못한다). 앱은 데이터베이스 접속 주소로만 붙는다.
 - 연결(`pg.ts`): node-postgres 풀. Supabase 풀러의 Transaction mode 주소(포트 6543)를 쓴다 — 이름 붙인 prepared statement 를 쓰지 않고, 함수 인스턴스마다 연결은 최대 4개(`STORE_PG_POOL_MAX`). TLS 는 암호화만 한다(`STORE_PG_CA` 에 CA 인증서를 넣으면 서버 인증서도 검증한다). Vercel 에서는 `attachDatabasePool` 로 인스턴스가 쉴 때 연결을 정리한다.
 - 환경 변수: `STORE_DRIVER`, `STORE_DATABASE_URL`(없으면 `POSTGRES_URL` — 데이터베이스 비밀번호가 들어 있어 저장소 · 문서 · 화면에 적지 않고 로그에도 찍지 않는다. 사용자가 넣는다), 선택 `STORE_PG_SCHEMA`(기본 `aigl`) · `STORE_PG_POOL_MAX` · `STORE_PG_CA`.
@@ -753,17 +754,26 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 npm run -s store:pg -- set-url                           # 대시보드에서 복사한 주소(그대로)와 데이터베이스 비밀번호를 화면에 보이지 않게 받아 연결을 확인하고 quote/.env.store.local 에 적는다(이 PC 에만 — .gitignore 의 .env*)
 npm run -s store:pg -- copy-in  --schema aigl_rehearsal  # Blob → Postgres (Blob 은 읽기만 한다)
 npm run -s store:pg -- verify   --schema aigl_rehearsal  # Blob 과 Postgres 를 건마다 글자 그대로 견준다
-npm run -s store:pg -- adapters --schema aigl_rehearsal  # 앱이 쓰는 두 구현(Blob · Postgres)으로 읽은 목록이 순서까지 같은지
+npm run -s store:pg -- adapters --schema aigl_rehearsal  # 앱이 쓰는 두 구현(Blob · Postgres)으로 읽은 목록이 같은지
 npm run -s store:pg -- drop     --schema aigl_rehearsal  # 연습용 스키마 지우기(aigl 은 지우지 않는다)
-npm run -s store:pg -- copy-out --yes                    # Postgres → Blob (되돌릴 때 — Blob 의 JSON 을 덮어쓴다)
+npm run -s store:pg -- copy-out --schema aigl            # Postgres → Blob (되돌릴 때) — 무엇을 쓰고 지울지 세기만 한다. 실제로 하려면 --yes
 ```
-  - 그 밖에 `init`(테이블 만들기) · `status`(건수 · 복사 기록) · `changed-since <시각>`(그 뒤 Blob 에 쓰인 파일 — 전환 직전에 본다) · `live on|off`(‘운영이 쓰는 중’ 표시 — 켜 두면 `copy-in` · `drop` 이 거절된다).
+  - **`--schema` 는 늘 적는다**(운영 `aigl`, 연습용은 `aigl_` 로 시작하는 다른 이름). 적지 않거나, 모르는 옵션 · 남는 글자 · 값 없는 옵션이 있으면 아무것도 하지 않고 멈춘다 — 오타 하나로 운영 스키마를 상대하지 않게.
+  - 그 밖에 `init`(테이블 만들기, `--cron` 은 이력 정리 일정도) · `status`(건수 · 복사 기록 · ‘운영이 쓰는 중’ 표시 · 이력 정리 일정) · `changed-since <시각>`(그 뒤 Blob 에 쓰인 파일 — 전환 직전에 본다. 지워진 파일은 보이지 않으므로 마지막 판정은 `verify` 로 한다) · `changed-since <시각> --pg --schema S`(그 뒤 Postgres 에서 생기거나 바뀐 건 — 되돌린 직후에 본다) · `live on|off`(‘운영이 쓰는 중’ 표시).
   - 접속 주소는 `STORE_DATABASE_URL` 이나 `.env.store.local`, Blob 토큰은 `BLOB_READ_WRITE_TOKEN` 이나 `.env.vercel.local` 에서 읽는다(워크트리에서 돌리면 저장소 본 폴더의 `quote/` 에서도 찾는다).
-  - `copy-in` 은 차 있는 스키마에는 `--replace` 가 있어야 다시 넣는다. 예전 통째 파일(`cms-bookings.json`)은 앱과 같은 규칙으로 합쳐 넣는다(건별 파일이 이긴다). `ai-gl/files/` · `ai-gl/secure/` 는 옮기지 않는다.
-  - `copy-out` 은 건별 컬렉션의 예전 통째 파일을 빈 배열로 비운다(비우지 않으면 Postgres 에서 지운 건이 예전 파일에서 되살아난다).
+  - 컬렉션의 모양(통째 · 건별)은 Blob 에 놓인 모습이 아니라 **코드가 읽는 방식**으로 정한다(`scripts/lib/store-shape.ts` — `recordCollection()` 으로 읽는 이름과, 그 가운데 예전 통째 파일을 함께 읽는 이름. 새 건별 컬렉션을 빠뜨리면 `npm run test:store` 가 알려 준다). 예전 통째 파일은 앱이 함께 읽는 이름(`cms-bookings`)만 합쳐 넣고(건별 파일이 이긴다) 그 밖의 예전 파일은 ‘옮기지 않음’으로 센다. `ai-gl/files/` · `ai-gl/secure/` 는 옮기지 않는다.
+  - 앱이 읽는 것과 달라질 파일은 **‘확인 필요’**로 세고, 하나라도 있으면 `copy-in` 은 넣지 않고 `verify` · `adapters` 는 1 로 끝난다: 통째로 읽는 이름의 폴더, 파일 이름과 안의 id 가 다른 건, 같은 id 의 두 파일, 건별 폴더 속의 다른 것, id 에 담을 수 없는 글자.
+  - `copy-in` 은 차 있는 스키마에는 `--replace` 가 있어야 다시 넣는다. 그때도 **마지막 복사 뒤에 그 스키마에 쓰인 흔적**(생기거나 고쳐진 건 · 달라진 건수)이 있으면 거절한다(`--force` — 앱이 쓰고 있을 수 있다). ‘운영이 쓰는 중’이면 `--force` 로도 넣지 않는다.
+  - `copy-out` 은 그 스키마가 ‘운영이 쓰는 중’일 때만 한다(운영이 Blob 을 쓰는 동안 돌리면 복사 뒤 Blob 에 쌓인 자료가 지워진다). 표시한 뒤에도 Blob 에 쓰인 JSON 이 있으면 멈춘다(앱이 아직 Blob 에 쓰고 있을 수 있다 — 중간에 끊긴 `copy-out` 을 다시 돌릴 때는 확인하고 `--force`). Blob 에만 남은 건별 파일(한 단계)을 지우고, 앱이 함께 읽는 예전 통째 파일(`cms-bookings.json`)만 빈 배열로 비운다(비우지 않으면 Postgres 에서 지운 건이 예전 파일에서 되살아난다). 그 밖의 예전 파일 · 더 깊은 경로 · 파일은 건드리지 않는다.
+  - `adapters` 는 통째 컬렉션은 순서까지, 건별 컬렉션은 내용만 견준다(목록 순서는 위 ‘목록의 순서’). 예전 통째 파일을 함께 읽는 이름은 앱의 목록(건별 ∪ 예전 파일에만 있는 건)과 건마다 견준다.
+  - `drop` 은 이 도구가 만든 `aigl_…` 스키마만 지우고, 그런 스키마가 없으면 ‘지웠습니다’라고 하지 않고 멈춘다. 지운 뒤 남아 있는 스키마 이름을 찍는다.
 - 시험: `npm run test:store` — 같은 시험을 로컬 파일 구현과 Postgres 구현에 돌려 동작이 같은지 보고, 이력 규칙과 복사 → 대조 → 되돌리기 왕복을 본다. 임시 폴더 + 내장 Postgres(PGlite) + 메모리 Blob 이라 운영 · Supabase 에 닿지 않는다. `npm run test:store:real` 은 같은 시험을 실제 Supabase 에(운영 드라이버 · 풀러를 거쳐) 돌린다 — 이름이 매번 다른 시험용 스키마 두 개를 만들어 쓰고 끝나면 지운다(`aigl` 과 Blob 은 건드리지 않는다).
-- 전환 순서(**운영 전환은 사용자 확인 뒤에만**): ① 리허설 — `copy-in` → `verify` → `adapters` → `drop`(연습용 스키마에 개인정보 사본을 남기지 않는다) ② Vercel 에 `STORE_DATABASE_URL` 입력(사용자) ③ 저장이 없는 시간에 `copy-in`(운영 스키마 `aigl`) → `verify` → `live on` ④ `STORE_DRIVER=postgres` 를 넣고 함수 리전을 서울(`icn1`)로 바꿔 배포 ⑤ 화면 확인. 그 사이 Blob 에 쓰인 것이 있는지는 `changed-since` 로 본다.
-- 되돌리기: `live off` → `copy-out --yes`(Postgres 의 지금 내용을 Blob 에 다시 쓴다 — 전환 뒤에 쌓인 변경까지 돌아간다) → `STORE_DRIVER` 를 지우고 배포. 전환 뒤에도 Blob 의 JSON 은 지우지 않고 둔다. `npm run seed:blob` 은 언제나 Blob 에 쓰므로 전환 뒤에는 쓰지 않는다(`STORE_DRIVER=postgres` 면 멈춘다).
+- 전환 순서(**운영 전환은 사용자 확인 뒤에만**): ① 리허설 — `copy-in` → `verify` → `adapters` → `drop`(연습용 스키마에 개인정보 사본을 남기지 않는다) ② Vercel 에 `STORE_DATABASE_URL` 입력(사용자) ③ 저장이 없는 시간에 `copy-in --schema aigl` → `verify` → `live on` → `status`(‘운영이 쓰는 중’ · 이력 정리 일정 ‘있음’을 확인) ④ `STORE_DRIVER=postgres` 를 넣고 함수 리전을 서울(`icn1`)로 바꿔 배포 ⑤ 화면 확인. 복사를 시작한 뒤 Blob 에 쓰인 것이 있는지는 `changed-since` 로 보고, 있으면 `live off` → `copy-in --replace` → `verify` 부터 다시 한다(운영이 Postgres 를 쓰기 시작한 뒤에는 다시 넣지 않는다).
+- 되돌리기(‘운영이 쓰는 중’ 표시는 켠 채로): `copy-out --schema aigl`(세기) → `copy-out --schema aigl --yes`(Postgres 의 지금 내용을 Blob 에 다시 쓴다 — 전환 뒤에 쌓인 변경까지 돌아간다) → `STORE_DRIVER` 를 지우고 배포 → `changed-since <copy-out 이 찍은 읽기 시작 시각> --pg --schema aigl` 로 그 사이 Postgres 에 쓰인 것이 없는지 본다(있으면 그 건은 Blob 에 없다 — 손으로 옮긴다) → `live off`.
+- 전환 뒤에 알아 둘 것:
+  - **유지보수 스크립트의 대상**: `seed:sgl` · `seed:cms` · `purge-fares` · `import-costsheet` 같은 스크립트는 셸의 환경 변수만 본다. `STORE_DRIVER` 없이 Blob 토큰만 있는 셸에서 돌리면 **운영이 아닌 Blob 에 쓰고 정상 종료한다**(운영은 바뀌지 않는다). 전환 뒤에는 `STORE_DRIVER=postgres` 와 접속 주소를 함께 준다. `npm run seed:blob` 은 언제나 Blob 에 쓰므로 전환 뒤에는 쓰지 않는다(`STORE_DRIVER=postgres` 면 멈춘다).
+  - **Blob 에 남는 JSON**: 되돌릴 길로 전환 뒤에도 Blob 의 JSON 은 지우지 않는다. 그동안 전환 뒤에 지운 건(탈퇴한 회원 · 지운 문의)의 전환 시점 사본이 Blob 에 남는다 — 얼마 뒤에 지울지는 정해지지 않았다(지우는 명령도 아직 없다).
+  - 설정처럼 ‘읽고 → 고쳐 → 통째로 저장’하는 단일 문서(`saveSiteSettings` · `saveSettings`)는 읽기가 일시 오류로 실패하면 기본값 위에 저장해 다른 칸이 사라질 수 있다(`readDoc` 이 오류를 기본값으로 바꾼다 — Blob 에서도 같은 틀이다). 고치기 전 값은 이력(`@cms-settings` · `@settings`)에서 되살릴 수 있다. 고치는 일은 사용자 결정 전.
 
 ## SGL 마스터 데이터 시드 (`scripts/seed-sgl-masters.ts`)
 ```bash

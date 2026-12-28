@@ -158,3 +158,14 @@ export function historyRulesSql(schema: string): string {
   const rows = HISTORY_RULES.map((r) => `('${r.collection.replace(/'/g, "''")}', ${r.keepDays}, ${r.keepDeleted})`).join(",\n  ");
   return `insert into "${schema}".history_rules (collection, keep_days, keep_deleted) values\n  ${rows}\non conflict (collection) do nothing;\n`;
 }
+
+export const purgeJobName = (schema: string) => `${schema}-purge-history`;
+/**
+ * 기간이 지난 이력을 매일 03:17(한국 시각 — UTC 18:17)에 지우는 일정(pg_cron). 같은 이름으로 다시 걸면 그 일정을 고친다.
+ * 이 일정이 없으면 고치기 전 값이 기한 없이 남는다 — `store:pg status` 가 있는지 알려 준다.
+ */
+export function purgeScheduleSql(schema: string) {
+  if (!isSchemaName(schema)) throw new Error("invalid schema name");
+  return `create extension if not exists pg_cron with schema pg_catalog;
+select cron.schedule('${purgeJobName(schema)}', '17 18 * * *', $cron$select "${schema}".purge_history()$cron$);`;
+}

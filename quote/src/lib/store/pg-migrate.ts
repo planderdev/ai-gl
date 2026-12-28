@@ -1,4 +1,4 @@
-import type { CollectionKind, Sql } from "./pg-collection";
+import { isStorableId, type CollectionKind, type Sql } from "./pg-collection";
 import { historyRulesSql, isSchemaName, schemaSql } from "./pg-schema";
 
 /**
@@ -21,66 +21,87 @@ export interface SnapshotCollection { kind: CollectionKind; items: { id: string;
 export interface Snapshot {
   collections: Map<string, SnapshotCollection>;
   singletons: Map<string, string>;
-  /** 옮기지 않은 것(파일 · 모르는 모양)과 그 까닭 — 경로가 아니라 묶음 이름으로 센다 */
+  /** 옮기지 않은 것(파일 · 앱이 읽지 않는 예전 파일)과 그 까닭 — 경로가 아니라 묶음 이름으로 센다 */
   skipped: Map<string, number>;
+  /** 사람이 봐야 하는 것: 앱이 읽는 모양과 어긋나 그대로 옮기면 전환 뒤 읽히는 내용이 달라질 파일(이름 · 건수만). 하나라도 있으면 넣지 않는다 */
+  problems: Map<string, number>;
 }
-const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+/**
+ * 컬렉션의 모양은 **코드가 읽는 방식**으로 정한다(Blob 에 놓인 모양이 아니라):
+ * `record` = `recordCollection()` 으로 읽는 이름, `legacyMerge` = 그 가운데 예전 통째 파일을 함께 읽는 이름(`cms/service.ts` 의 `legacySingle`).
+ */
+export interface StoreShape { record: ReadonlySet<string>; legacyMerge: ReadonlySet<string> }
+const bump = (m: Map<string, number>, k: string, n = 1) => m.set(k, (m.get(k) ?? 0) + n);
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
- * Blob 의 JSON 을 읽어 한 덩어리로 만든다.
- * - `<prefix>/<이름>.json` : 배열이면 통째 파일 컬렉션, 객체면 단일 문서.
- * - `<prefix>/<이름>/<id>.json` : 건별 파일 컬렉션.
- * - 같은 이름이 두 모양으로 다 있으면(건별 저장으로 바꾸기 전의 파일이 남은 경우) 건별이 기준이다. 예전 파일의 건은
- *   `legacyMerge` 에 든 이름일 때만 합친다 — 앱이 그 이름에서만 예전 파일을 함께 읽기 때문이다(`cms/service.ts` 의 `legacySingle`).
- * - 그 밖(`files/` · `secure/` 의 파일, 더 깊은 경로)은 옮기지 않는다 — 파일은 Blob 에 그대로 둔다.
+ * Blob 의 JSON 을 앱의 Blob 구현이 읽는 규칙 그대로 읽어 한 덩어리로 만든다.
+ * - 건별 이름(`shape.record`): `<prefix>/<이름>/<encodeURIComponent(id)>.json` 한 건씩. 예전 통째 파일 `<이름>.json` 의 건은
+ *   `shape.legacyMerge` 일 때만 합친다(건별이 이긴다) — 아니면 앱이 읽지 않는 파일이라 옮기지 않는다.
+ * - 그 밖의 이름: `<prefix>/<이름>.json` 이 배열이면 통째 파일 컬렉션, 객체면 단일 문서.
+ * - `files/` · `secure/` 는 파일이라 옮기지 않는다(Blob 에 그대로 둔다).
+ * - 이 규칙에 맞지 않는 것(건별이 아닌 이름의 폴더, 파일 이름과 다른 id, 같은 id 의 두 파일, 더 깊은 경로 등)은 `problems` 에 센다.
+ * 오류 문구 · 집계에는 컬렉션 이름과 건수만 싣는다(건의 내용 · id · 경로는 싣지 않는다).
  */
-export async function readBlobSnapshot(files: JsonFiles, prefix: string, legacyMerge: ReadonlySet<string>, concurrency = 16): Promise<Snapshot> {
+export async function readBlobSnapshot(files: JsonFiles, prefix: string, shape: StoreShape, concurrency = 16): Promise<Snapshot> {
   const root = `${prefix.replace(/\/+$/, "")}/`;
   const paths = (await files.list(root)).map((b) => b.pathname).filter((p) => p.startsWith(root)).sort();
-  const whole = new Map<string, string>(), records = new Map<string, string[]>(), skipped = new Map<string, number>();
+  const whole = new Map<string, string>(), records = new Map<string, string[]>();
+  const skipped = new Map<string, number>(), problems = new Map<string, number>();
   for (const p of paths) {
-    const parts = p.slice(root.length).split("/");
-    if (!p.endsWith(".json")) bump(skipped, `${parts[0]}/ (JSON 아님)`);
-    else if (parts.length === 1) whole.set(parts[0].slice(0, -5), p);
-    else if (parts.length === 2 && parts[0] !== "files" && parts[0] !== "secure") records.set(parts[0], [...(records.get(parts[0]) ?? []), p]);
-    else bump(skipped, `${parts[0]}/ (파일 · 옮기지 않음)`);
+    const parts = p.slice(root.length).split("/"), top = parts[0];
+    if (parts.length > 1 && (top === "files" || top === "secure")) bump(skipped, `${top}/ (파일 · 옮기지 않음)`);
+    else if (parts.length === 1) { if (p.endsWith(".json")) whole.set(top.slice(0, -5), p); else bump(skipped, `${top} (JSON 이 아닌 파일 · 앱이 읽지 않음)`); }
+    else if (!shape.record.has(top)) bump(problems, `${top}/ (코드가 건별로 읽지 않는 이름인데 폴더에 파일이 있음)`);
+    else if (parts.length > 2 || !p.endsWith(".json")) bump(problems, `${top}/ (건별 파일이 아닌 것이 폴더에 있음 — 앱은 읽으려 한다)`);
+    else records.set(top, [...(records.get(top) ?? []), p]);
   }
   const texts = new Map<string, string>();
   const all = [...whole.values(), ...[...records.values()].flat()];
   for (let i = 0; i < all.length; i += concurrency) {
     await Promise.all(all.slice(i, i + concurrency).map(async (p) => {
       const t = await files.read(p);
-      if (t === null) throw new Error(`[migrate] 읽는 사이에 사라진 파일이 있습니다(${p.slice(root.length).split("/")[0]})`);
+      if (t === null) throw new Error(`[migrate] 읽는 사이에 사라진 파일이 있습니다(${p.slice(root.length).split("/")[0].replace(/\.json$/, "")})`);
       texts.set(p, t);
     }));
   }
-  const snap: Snapshot = { collections: new Map(), singletons: new Map(), skipped };
-  const item = (v: unknown, where: string) => {
+  const snap: Snapshot = { collections: new Map(), singletons: new Map(), skipped, problems };
+  // JSON.parse 의 오류 문구에는 원문 조각이 섞인다 — 이름만 남기고 다시 던진다
+  const parseAt = (p: string, name: string): unknown => { try { return JSON.parse(texts.get(p)!); } catch { throw new Error(`[migrate] ${name}: JSON 으로 읽지 못한 파일이 있습니다`); } };
+  const item = (v: unknown, name: string) => {
     const id = (v as { id?: unknown } | null)?.id;
-    if (typeof id !== "string" || !id) throw new Error(`[migrate] ${where}: id 가 없는 건이 있습니다`);
+    if (typeof id !== "string" || !id) throw new Error(`[migrate] ${name}: id 가 없는 건이 있습니다`);
     return { id, text: JSON.stringify(v) };
   };
+  /** 통째 파일 안의 같은 id 는 앱(Map)과 같게: 자리는 처음 것, 값은 마지막 것 */
   const dedupe = (items: { id: string; text: string }[]) => { const m = new Map<string, { id: string; text: string }>(); for (const it of items) m.set(it.id, it); return [...m.values()]; };
+  const storable = (name: string, items: { id: string; text: string }[]) => items.filter((x) => isStorableId(x.id) || (bump(problems, `${name} (id 에 저장할 수 없는 글자)`), false));
 
   for (const [name, ps] of records) {
-    const items = dedupe(ps.map((p) => item(JSON.parse(texts.get(p)!), name)));
-    snap.collections.set(name, { kind: "record", items });
+    const seen = new Map<string, { id: string; text: string }>();
+    for (const p of ps) {
+      const it = item(parseAt(p, name), name);
+      if (p !== `${root}${name}/${encodeURIComponent(it.id)}.json`) bump(problems, `${name}/ (파일 이름과 안의 id 가 다름)`);
+      if (seen.has(it.id)) bump(problems, `${name}/ (같은 id 가 두 파일에 있음)`);
+      seen.set(it.id, it);
+    }
+    snap.collections.set(name, { kind: "record", items: storable(name, [...seen.values()]) });
   }
   for (const [name, p] of whole) {
-    const v: unknown = JSON.parse(texts.get(p)!);
-    const rec = snap.collections.get(name);
-    if (Array.isArray(v)) {
-      const items = dedupe(v.map((x) => item(x, name)));
-      if (!rec) snap.collections.set(name, { kind: "file", items });
-      else if (legacyMerge.has(name)) { const have = new Set(rec.items.map((x) => x.id)); rec.items.push(...items.filter((x) => !have.has(x.id))); }
-      else if (items.length) bump(skipped, `${name}.json (건별 저장으로 바뀌기 전의 파일 · 앱이 읽지 않음)`);
-    } else if (v && typeof v === "object") {
-      if (rec) bump(skipped, `${name}.json (같은 이름의 건별 컬렉션이 있는 단일 문서)`);
-      else snap.singletons.set(name, JSON.stringify(v));
-    } else bump(skipped, `${name}.json (배열 · 객체가 아님)`);
+    const v = parseAt(p, name);
+    if (shape.record.has(name)) {
+      if (!Array.isArray(v)) { bump(problems, `${name}.json (건별 이름인데 배열이 아닌 파일)`); continue; }
+      const items = storable(name, dedupe(v.map((x) => item(x, name))));
+      if (!shape.legacyMerge.has(name)) { if (items.length) bump(skipped, `${name}.json (건별 저장으로 바뀌기 전의 파일 · 앱이 읽지 않음)`, items.length); continue; }
+      const rec = snap.collections.get(name) ?? { kind: "record" as const, items: [] };
+      const have = new Set(rec.items.map((x) => x.id));
+      rec.items.push(...items.filter((x) => !have.has(x.id)));
+      if (rec.items.length) snap.collections.set(name, rec);
+    } else if (Array.isArray(v)) snap.collections.set(name, { kind: "file", items: storable(name, dedupe(v.map((x) => item(x, name)))) });
+    else if (v && typeof v === "object") snap.singletons.set(name, JSON.stringify(v));
+    else bump(problems, `${name}.json (배열 · 객체가 아님)`);
   }
-  for (const c of snap.collections.values()) if (c.kind === "record") c.items.sort(byId); // 건별 컬렉션의 순서는 id 순
+  for (const c of snap.collections.values()) if (c.kind === "record") c.items.sort(byId); // 건별 컬렉션은 id 순으로 견준다(목록 순서에 뜻이 없다)
   return snap;
 }
 
@@ -111,11 +132,21 @@ export const countsOf = (s: Snapshot): Counts => ({ collections: s.collections.s
  * 덩어리를 Postgres 에 넣는다(한 묶음 — 중간에 실패하면 아무것도 바뀌지 않는다).
  * 비어 있지 않은 스키마에는 `replace` 가 있어야 넣고, 그때는 먼저 모두 비운다. 운영이 쓰는 중(`live`)이면 거절한다.
  */
-export async function loadSnapshot(sql: Sql, schema: string, snap: Snapshot, opts: { replace?: boolean; source?: string } = {}): Promise<Counts> {
+/**
+ * 덩어리를 스키마에 넣는다(한 묶음 — 실패하면 아무것도 남지 않는다).
+ * 차 있는 스키마는 `replace` 가 있어야 비우고 다시 넣는다. 그때도 **마지막 복사 뒤에 누가 쓴 흔적**(새로 생기거나 고쳐진 건 · 달라진 건수)이 있으면
+ * 앱이 쓰고 있을 수 있으므로 거절한다(`force` 가 있어야 한다) — ‘운영이 쓰는 중’ 표시를 깜빡했더라도 전환 뒤의 저장을 지우지 않게.
+ */
+export async function loadSnapshot(sql: Sql, schema: string, snap: Snapshot, opts: { replace?: boolean; force?: boolean; source?: string; startedAt?: string } = {}): Promise<Counts> {
   const t = T(schema);
+  if (snap.problems.size) throw new Error(`[migrate] 앱이 읽는 모양과 어긋난 파일이 있어 넣지 않습니다 — ${formatCounts(snap.problems)}`);
   if (await isLive(sql, schema)) throw new Error(`[migrate] ${schema} 는 운영이 쓰고 있는 스키마입니다 — 덮어쓰지 않습니다`);
   const [{ n }] = await sql.query<{ n: number }>(`select ((select count(*) from ${t}.docs) + (select count(*) from ${t}.singletons))::int as n`);
   if (n > 0 && !opts.replace) throw new Error(`[migrate] ${schema} 에 이미 ${n}건이 있습니다 — 다시 넣으려면 --replace`);
+  if (n > 0 && !opts.force) {
+    const touched = await writesSinceLoad(sql, schema);
+    if (touched !== 0) throw new Error(`[migrate] ${schema}: ${touched < 0 ? "이 도구로 복사한 기록이 없는데 자료가 있습니다" : `마지막 복사 뒤에 쓰인 흔적이 ${touched}건 있습니다`} — 앱이 이 스키마를 쓰고 있을 수 있어 덮어쓰지 않습니다(그래도 하려면 --force)`);
+  }
   await sql.tx(async (query) => {
     if (n > 0) await query(`truncate ${t}.docs, ${t}.singletons, ${t}.collections, ${t}.docs_history`);
     for (const [name, c] of snap.collections) {
@@ -123,22 +154,38 @@ export async function loadSnapshot(sql: Sql, schema: string, snap: Snapshot, opt
       for (let i = 0; i < c.items.length; i += 500) {
         const part = c.items.slice(i, i + 500);
         await query(
+          // id 는 문서에서 꺼내지 않고 따로 넘긴다 — `->>` 는 그 건의 모든 문자열을 풀어 읽어, Blob 은 받던 글자(\u0000 · 잘린 이모지)에서 멈춘다
           `insert into ${t}.docs (collection, id, data, seq)
-           select $1::text, e.elem->>'id', e.elem, $3::bigint + e.ord from json_array_elements($2::json) with ordinality as e(elem, ord)`,
-          [name, `[${part.map((x) => x.text).join(",")}]`, i],
-        );
+           select $1::text, i.id, e.elem, $4::bigint + e.ord
+             from json_array_elements($2::json) with ordinality as e(elem, ord)
+             join json_array_elements_text($3::json) with ordinality as i(id, ord) using (ord)`,
+          [name, `[${part.map((x) => x.text).join(",")}]`, JSON.stringify(part.map((x) => x.id)), i],
+        ).catch((e) => { throw Object.assign(new Error(`[migrate] ${name}: 넣지 못했습니다(${(e as { code?: string }).code ?? (e as Error).name})`), { code: (e as { code?: string }).code }); });
       }
     }
     for (const [name, text] of snap.singletons) await query(`insert into ${t}.singletons (name, data) values ($1, $2::json)`, [name, text]);
-    await writeMeta(sql, schema, "loaded", { at: new Date().toISOString(), source: opts.source ?? "blob", ...countsOf(snap) }, query);
+    // dbAt = 이 묶음이 시작된 때(서버 시계) — 이 복사로 들어간 줄의 created_at 과 같고, 그 뒤의 저장은 이보다 늦다
+    const [{ at }] = await query<{ at: string }>(`select now()::text as at`);
+    await writeMeta(sql, schema, "loaded", { at: new Date().toISOString(), dbAt: at, startedAt: opts.startedAt ?? null, source: opts.source ?? "blob", ...countsOf(snap) }, query);
   });
   return countsOf(snap);
+}
+
+/** 마지막 복사 뒤에 스키마에 쓰인 흔적의 수(새로 생기거나 고쳐진 건 + 달라진 건수). 복사 기록이 없으면 -1 */
+export async function writesSinceLoad(sql: Sql, schema: string): Promise<number> {
+  const t = T(schema), loaded = await readMeta<{ dbAt?: string; docs?: number; singletons?: number }>(sql, schema, "loaded");
+  if (!loaded?.dbAt) return -1;
+  const [r] = await sql.query<{ touched: number; docs: number; singles: number }>(
+    `select ((select count(*) from ${t}.docs where created_at > $1::timestamptz or updated_at > $1::timestamptz)
+           + (select count(*) from ${t}.singletons where updated_at > $1::timestamptz))::int as touched,
+            (select count(*) from ${t}.docs)::int as docs, (select count(*) from ${t}.singletons)::int as singles`, [loaded.dbAt]);
+  return r.touched + Math.abs(r.docs - (loaded.docs ?? 0)) + Math.abs(r.singles - (loaded.singletons ?? 0));
 }
 
 /** Postgres 에 있는 것을 같은 모양의 덩어리로 읽는다. 내용은 저장된 원문 그대로다 */
 export async function readPgSnapshot(sql: Sql, schema: string): Promise<Snapshot> {
   const t = T(schema);
-  const snap: Snapshot = { collections: new Map(), singletons: new Map(), skipped: new Map() };
+  const snap: Snapshot = { collections: new Map(), singletons: new Map(), skipped: new Map(), problems: new Map() };
   for (const r of await sql.query<{ name: string; kind: CollectionKind }>(`select name, kind from ${t}.collections order by name`)) snap.collections.set(r.name, { kind: r.kind, items: [] });
   for (const r of await sql.query<{ collection: string; id: string; text: string }>(`select collection, id, data::text as text from ${t}.docs order by collection, seq, id collate "C"`)) {
     let c = snap.collections.get(r.collection);
@@ -180,25 +227,31 @@ export function diffSnapshots(a: Snapshot, b: Snapshot): Diff {
 
 /**
  * 덩어리를 Blob 의 JSON 파일로 쓴다(Postgres → Blob, 되돌릴 때). 앱의 Blob 구현이 읽는 모양 그대로 쓴다:
- * 통째 파일은 배열 한 파일, 건별은 건마다 한 파일. Blob 에만 남은 건별 파일은 지우고, 건별 컬렉션에 예전 통째 파일이 남아 있으면 비운다
- * (비우지 않으면 Postgres 에서 지운 건이 예전 파일에서 되살아난다). `files/` · `secure/` 는 건드리지 않는다.
+ * 통째 파일은 배열 한 파일, 건별은 건마다 한 파일. Blob 에만 남은 건별 파일(`<이름>/<파일>.json` 한 단계)은 지운다.
+ * 예전 통째 파일은 앱이 함께 읽는 이름(`legacyMerge`)일 때만 비운다 — 비우지 않으면 Postgres 에서 지운 건이 예전 파일에서 되살아난다.
+ * 앱이 읽지 않는 예전 파일 · `files/` · `secure/` 는 건드리지 않는다. `dryRun` 이면 세기만 한다.
  */
-export async function writeSnapshotToBlob(files: JsonFiles, prefix: string, snap: Snapshot, concurrency = 16): Promise<{ written: number; removed: number }> {
-  const root = `${prefix.replace(/\/+$/, "")}/`;
+export async function writeSnapshotToBlob(files: JsonFiles, prefix: string, snap: Snapshot, opts: { legacyMerge?: ReadonlySet<string>; dryRun?: boolean; concurrency?: number } = {}): Promise<{ written: number; removed: number }> {
+  const root = `${prefix.replace(/\/+$/, "")}/`, concurrency = opts.concurrency ?? 16;
   const existing = new Set((await files.list(root)).map((b) => b.pathname));
   const writes: [string, string][] = [], removes: string[] = [];
   for (const [name, c] of snap.collections) {
     if (c.kind === "file") { writes.push([`${root}${name}.json`, `[${c.items.map((x) => x.text).join(",")}]`]); continue; }
-    const keep = new Set<string>();
-    for (const it of c.items) { const p = `${root}${name}/${encodeURIComponent(it.id)}.json`; keep.add(p); writes.push([p, it.text]); }
-    for (const p of existing) if (p.startsWith(`${root}${name}/`) && p.endsWith(".json") && !keep.has(p)) removes.push(p);
-    if (existing.has(`${root}${name}.json`)) writes.push([`${root}${name}.json`, "[]"]);
+    const dir = `${root}${name}/`, keep = new Set<string>();
+    for (const it of c.items) { const p = `${dir}${encodeURIComponent(it.id)}.json`; keep.add(p); writes.push([p, it.text]); }
+    for (const p of existing) if (p.startsWith(dir) && p.endsWith(".json") && !p.slice(dir.length).includes("/") && !keep.has(p)) removes.push(p);
+    if (opts.legacyMerge?.has(name) && existing.has(`${root}${name}.json`)) writes.push([`${root}${name}.json`, "[]"]);
   }
   for (const [name, text] of snap.singletons) writes.push([`${root}${name}.json`, text]);
-  for (let i = 0; i < writes.length; i += concurrency) await Promise.all(writes.slice(i, i + concurrency).map(([p, t]) => files.write(p, t)));
-  for (let i = 0; i < removes.length; i += concurrency) await Promise.all(removes.slice(i, i + concurrency).map((p) => files.remove(p)));
+  if (!opts.dryRun) {
+    for (let i = 0; i < writes.length; i += concurrency) await Promise.all(writes.slice(i, i + concurrency).map(([p, t]) => files.write(p, t)));
+    for (let i = 0; i < removes.length; i += concurrency) await Promise.all(removes.slice(i, i + concurrency).map((p) => files.remove(p)));
+  }
   return { written: writes.length, removed: removes.length };
 }
+
+/** `이름 N개` 를 한 줄로(이름 · 건수만) */
+export const formatCounts = (m: ReadonlyMap<string, number>) => [...m].sort().map(([k, n]) => `${k} ${n}개`).join(" · ");
 
 /** 표로 찍을 줄(이름 · 건수만) */
 export function formatDiff(d: Diff, labelA: string, labelB: string): string {

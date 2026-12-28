@@ -1,18 +1,20 @@
 /**
  * 데이터 저장소를 Vercel Blob(JSON 파일)에서 Postgres(Supabase)로 옮기고 · 맞춰 보고 · 되돌리는 명령.
  *
- *   npm run -s store:pg -- set-url                          # 복사한 접속 주소와 비밀번호를 받아 이 PC 에만 적어 둔다(화면에 보이지 않게 받는다)
- *   npm run -s store:pg -- init      [--schema S]            # 테이블 만들기(이미 있으면 그대로)
- *   npm run -s store:pg -- copy-in   [--schema S] [--replace]  # Blob → Postgres (Blob 은 읽기만)
- *   npm run -s store:pg -- verify    [--schema S]            # Blob 과 Postgres 를 건마다 견준다(읽기만)
- *   npm run -s store:pg -- adapters  [--schema S]            # 앱이 쓰는 두 구현으로 읽은 목록이 같은지 본다(읽기만)
- *   npm run -s store:pg -- status    [--schema S]            # Postgres 에 든 건수 · 복사 기록(읽기만)
- *   npm run -s store:pg -- changed-since <ISO 시각>          # 그 뒤 Blob 에 쓰인 JSON(이름 · 건수만, 읽기만)
- *   npm run -s store:pg -- copy-out  [--schema S] --yes      # Postgres → Blob (되돌릴 때 — Blob 의 JSON 을 덮어쓴다)
- *   npm run -s store:pg -- drop      --schema S              # 연습용 스키마 지우기(aigl 은 지우지 않는다)
- *   npm run -s store:pg -- live on|off [--schema S]          # ‘운영이 쓰는 중’ 표시 — 켜 두면 copy-in · drop 이 거절된다(전환할 때 켠다)
+ *   npm run -s store:pg -- set-url                           # 복사한 접속 주소와 비밀번호를 받아 이 PC 에만 적어 둔다(화면에 보이지 않게 받는다)
+ *   npm run -s store:pg -- init      --schema S [--cron]     # 테이블 만들기(이미 있으면 그대로). --cron 은 이력 정리 일정도 건다
+ *   npm run -s store:pg -- copy-in   --schema S [--replace]  # Blob → Postgres (Blob 은 읽기만). 복사 뒤에 쓰인 흔적이 있으면 --replace 도 거절된다
+ *   npm run -s store:pg -- verify    --schema S              # Blob 과 Postgres 를 건마다 견준다(읽기만)
+ *   npm run -s store:pg -- adapters  --schema S              # 앱이 쓰는 두 구현으로 읽은 목록이 같은지 본다(읽기만)
+ *   npm run -s store:pg -- status    --schema S              # Postgres 에 든 건수 · 복사 기록 · 이력 정리 일정(읽기만)
+ *   npm run -s store:pg -- changed-since <ISO 시각>           # 그 뒤 Blob 에 쓰인 JSON(이름 · 건수만, 읽기만)
+ *   npm run -s store:pg -- changed-since <ISO 시각> --pg --schema S   # 그 뒤 Postgres 에서 생기거나 바뀐 건(이름 · 건수만, 읽기만)
+ *   npm run -s store:pg -- live on|off --schema S            # ‘운영이 쓰는 중’ 표시 — 켜 두면 copy-in · drop 이 거절된다(전환할 때 켠다)
+ *   npm run -s store:pg -- copy-out  --schema S [--yes]      # Postgres → Blob (되돌릴 때 — Blob 의 JSON 을 덮어쓴다). --yes 가 없으면 세기만 한다
+ *   npm run -s store:pg -- drop      --schema aigl_…         # 연습용 스키마 지우기(이 도구가 만든 aigl_… 만)
  *
- * - 스키마를 적지 않으면 `STORE_PG_SCHEMA`(없으면 aigl)다. 리허설은 `--schema aigl_rehearsal` 처럼 다른 이름으로 한다.
+ * - **스키마는 늘 적는다**(`--schema 이름` 이나 `--schema=이름`): 운영은 aigl, 리허설은 `aigl_rehearsal` 처럼 `aigl_` 로 시작하는 다른 이름.
+ *   적지 않거나 모르는 옵션 · 남는 글자가 있으면 아무것도 하지 않고 멈춘다(오타 하나로 운영 스키마를 상대하지 않게).
  * - 접속 주소는 `STORE_DATABASE_URL`(환경 변수)이나 `.env.store.local`, Blob 토큰은 `BLOB_READ_WRITE_TOKEN` 이나 `.env.vercel.local` 에서 읽는다
  *   (이 폴더에 없으면 저장소 본 폴더의 `quote/`). 두 값 모두 찍지 않는다.
  * - 화면에는 컬렉션 이름과 건수만 찍는다. 건의 내용 · id 는 찍지 않는다.
@@ -21,10 +23,16 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Sql } from "../src/lib/store/pg-collection";
 import type { JsonFiles } from "../src/lib/store/pg-migrate";
 import { STORE_URL_FILE, loadBlobToken, loadStoreUrl, quoteDir, readStoreUrl, withStorePassword } from "./lib/local-env";
+import { storeShape } from "./lib/store-shape";
 
-const say = (s = "") => process.stderr.write(`${s}\n`);
+const toStderr = (s: string) => { process.stderr.write(`${s}\n`); };
+let sink = toStderr;
+const say = (s = "") => sink(s);
+/** 시험에서 갈아 끼우는 것: 데이터베이스 · Blob · 출력. 실제 명령에서는 비어 있다 */
+export interface Deps { sql?: Sql; files?: JsonFiles; say?: (s: string) => void }
 class Stop extends Error {}
 function needDb() {
   if (!loadStoreUrl()) throw new Stop(`접속 주소가 없습니다. 먼저 \`npm run -s store:pg -- set-url\` 로 적어 둡니다(${STORE_URL_FILE}).`);
@@ -57,13 +65,7 @@ async function blobFiles(): Promise<JsonFiles> {
   };
 }
 
-/** 예전 통째 파일을 함께 읽는 컬렉션(앱과 같은 규칙) */
-async function legacyNames(): Promise<Set<string>> {
-  const { COLLECTIONS } = await import("../src/lib/cms/schema");
-  return new Set(COLLECTIONS.filter((c) => c.perRecord && c.legacySingle).map((c) => `cms-${c.id}`));
-}
-
-/** 한 줄을 화면에 보이지 않게 받는다(파이프면 한 줄 읽는다) */
+/** 한 줄을 화면에 보이지 않게 받는다(파이프면 한 줄씩 읽는다) */
 let piped: string[] | null = null;
 async function askHidden(question: string): Promise<string> {
   const { stdin } = process;
@@ -123,113 +125,218 @@ async function setUrl() {
   say(`  연결 확인. ${path.relative(process.cwd(), file) || file} 에 적어 두었습니다.`);
 }
 
-async function main() {
-  const [cmd, ...rest] = process.argv.slice(2);
-  const flag = (k: string) => rest.includes(k);
-  const opt = (k: string) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : undefined; };
-  if (!cmd || cmd === "help" || cmd === "--help") { say(readFileSync(fileURLToPath(import.meta.url), "utf8").split("*/")[0].replace(/^\/\*\*\n?/, "").replace(/^ \* ?/gm, "")); return; }
-  if (cmd === "set-url") return setUrl();
+/**
+ * 인자를 엄격히 읽는다: 값 옵션은 `--k v` · `--k=v`, 모르는 옵션 · 값 없는 옵션 · 남는 글자는 멈춘다.
+ * 남는 글자는 되찍지 않는다(잘못 붙여 넣은 주소 · 비밀번호일 수 있다).
+ */
+export function parseArgs(argv: string[], posCount: (cmd: string) => number) {
+  const VALUE = new Set(["--schema", "--prefix"]), FLAG = new Set(["--replace", "--yes", "--force", "--pg", "--cron"]);
+  const [cmd = "", ...rest] = argv;
+  const values = new Map<string, string>(), flags = new Set<string>(), pos: string[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i], eq = a.startsWith("--") ? a.indexOf("=") : -1, key = eq > 0 ? a.slice(0, eq) : a;
+    if (VALUE.has(key)) {
+      const v = eq > 0 ? a.slice(eq + 1) : rest[++i];
+      if (v === undefined || v === "" || v.startsWith("-")) throw new Stop(`${key} 뒤에 값이 없습니다.`);
+      if (values.has(key)) throw new Stop(`${key} 를 두 번 적었습니다.`);
+      values.set(key, v);
+    } else if (FLAG.has(a)) flags.add(a);
+    else if (a.startsWith("-")) throw new Stop(`모르는 옵션입니다: ${key.slice(0, 24)} (help 로 목록을 봅니다)`);
+    else pos.push(a);
+  }
+  if (pos.length !== posCount(cmd)) throw new Stop(`${cmd}: 인자의 수가 맞지 않습니다(남거나 빠진 글자가 있습니다). \`npm run -s store:pg -- ${cmd} …\` 처럼 \`--\` 뒤에 적었는지, 옵션 앞의 \`--\` 를 빠뜨리지 않았는지 봅니다.`);
+  return { cmd, values, flags, pos };
+}
 
-  const { DEFAULT_PG_SCHEMA, isSchemaName, pgSchemaName } = await import("../src/lib/store/pg-schema");
-  const schema = opt("--schema") ?? pgSchemaName();
-  if (!isSchemaName(schema)) throw new Stop("--schema 는 영문 소문자 · 숫자 · 밑줄만 씁니다.");
-  const prefix = opt("--prefix") ?? process.env.BLOB_PREFIX ?? "ai-gl";
+/** 명령 하나를 돌린다. 돌려주는 값은 종료 코드(0 = 같음 · 됨, 1 = 다른 곳이 있음). 멈춰야 하는 경우는 던진다 */
+export async function main(argv: string[] = process.argv.slice(2), deps: Deps = {}): Promise<number> {
+  let code = 0;
+  sink = deps.say ?? toStderr;
+  try { await run(argv, deps, () => { code = 1; }); } finally { sink = toStderr; }
+  return code;
+}
+async function run(argv: string[], deps: Deps, fail: () => void) {
+  if (!argv.length || argv[0] === "help" || argv[0] === "--help") { say(readFileSync(fileURLToPath(import.meta.url), "utf8").split("*/")[0].replace(/^\/\*\*\n?/, "").replace(/^ \* ?/gm, "")); return; }
+  const COMMANDS = ["set-url", "init", "copy-in", "verify", "adapters", "status", "changed-since", "live", "copy-out", "drop"];
+  if (!COMMANDS.includes(argv[0])) throw new Stop("모르는 명령입니다(help 로 목록을 봅니다).");
+  const { cmd, values, flags, pos } = parseArgs(argv, (c) => (c === "changed-since" || c === "live" ? 1 : 0));
+  if (cmd === "set-url") { if (values.size || flags.size) throw new Stop("set-url 에는 옵션이 없습니다."); return setUrl(); }
+
+  const { DEFAULT_PG_SCHEMA, isSchemaName, purgeJobName, purgeScheduleSql } = await import("../src/lib/store/pg-schema");
   const M = await import("../src/lib/store/pg-migrate");
   const { pgSql, pgEnd } = await import("../src/lib/store/pg");
+  const prefix = values.get("--prefix") ?? process.env.BLOB_PREFIX ?? "ai-gl";
+  const shape = storeShape();
   const fmt = (c: { collections: number; docs: number; singletons: number }) => `컬렉션 ${c.collections}개 · ${c.docs}건 · 단일 문서 ${c.singletons}개`;
-  const skippedLines = (m: Map<string, number>) => [...m].map(([k, n]) => `  옮기지 않음: ${k} ${n}개`);
+  const notes = (snap: { skipped: Map<string, number>; problems: Map<string, number> }) => {
+    for (const [k, n] of [...snap.skipped].sort()) say(`  옮기지 않음: ${k} ${n}개`);
+    for (const [k, n] of [...snap.problems].sort()) say(`  확인 필요: ${k} ${n}개`);
+  };
+  const usesDb = !(cmd === "changed-since" && !flags.has("--pg"));
+  const allowed: Record<string, string[]> = { init: ["--cron"], "copy-in": ["--replace", "--force"], "copy-out": ["--yes", "--force"], "changed-since": ["--pg"] };
+  for (const f of flags) if (!(allowed[cmd] ?? []).includes(f)) throw new Stop(`${cmd} 에는 ${f} 를 쓰지 않습니다.`);
+  if (values.has("--prefix") && !["copy-in", "verify", "copy-out", "changed-since"].includes(cmd)) throw new Stop(`${cmd} 에는 --prefix 를 쓰지 않습니다.`);
 
+  if (!usesDb) {
+    if (values.has("--schema")) throw new Stop("Blob 쪽 changed-since 에는 --schema 를 쓰지 않습니다(Postgres 쪽은 --pg 를 붙입니다).");
+    const since = new Date(pos[0]); if (Number.isNaN(since.getTime())) throw new Stop("사용법: changed-since 2026-12-29T03:00:00+09:00");
+    const hits = (await (deps.files ?? (needBlob(), await blobFiles())).list(`${prefix}/`)).filter((b) => b.uploadedAt && new Date(b.uploadedAt) > since);
+    const by = new Map<string, number>();
+    for (const b of hits) { const parts = b.pathname.slice(prefix.length + 1).split("/"); const k = parts.length > 1 ? `${parts[0]}/` : parts[0]; by.set(k, (by.get(k) ?? 0) + 1); }
+    say(hits.length ? `${since.toISOString()} 뒤에 쓰인 파일 ${hits.length}개:` : `${since.toISOString()} 뒤에 쓰인 파일이 없습니다.`);
+    for (const [k, n] of [...by].sort()) say(`  ${k} ${n}개`);
+    say("  (지워진 건별 파일은 보이지 않습니다 — 지운 건까지 보려면 verify 로 다시 견줍니다.)");
+    return;
+  }
+
+  const schema = values.get("--schema");
+  if (!schema) throw new Stop(`--schema 를 적습니다(운영은 ${DEFAULT_PG_SCHEMA}, 리허설은 ${DEFAULT_PG_SCHEMA}_rehearsal 처럼 다른 이름). 적지 않으면 아무것도 하지 않습니다.`);
+  if (!isSchemaName(schema)) throw new Stop("--schema 는 영문 소문자 · 숫자 · 밑줄만 씁니다.");
+  if (schema !== DEFAULT_PG_SCHEMA && !schema.startsWith(`${DEFAULT_PG_SCHEMA}_`)) throw new Stop(`스키마 이름은 ${DEFAULT_PG_SCHEMA} 이거나 ${DEFAULT_PG_SCHEMA}_ 로 시작해야 합니다.`);
+
+  const source = deps.sql ? async () => deps.sql! : pgSql;
   try {
-    if (cmd === "changed-since") {
-      const since = new Date(rest[0] ?? ""); if (Number.isNaN(since.getTime())) throw new Stop("사용법: changed-since 2026-12-29T03:00:00+09:00");
-      needBlob();
-      const hits = (await (await blobFiles()).list(`${prefix}/`)).filter((b) => b.uploadedAt && new Date(b.uploadedAt) > since);
-      const by = new Map<string, number>();
-      for (const b of hits) { const parts = b.pathname.slice(prefix.length + 1).split("/"); by.set(parts.length > 1 ? `${parts[0]}/` : parts[0], (by.get(parts.length > 1 ? `${parts[0]}/` : parts[0]) ?? 0) + 1); }
-      say(hits.length ? `${since.toISOString()} 뒤에 쓰인 파일 ${hits.length}개:` : `${since.toISOString()} 뒤에 쓰인 파일이 없습니다.`);
-      for (const [k, n] of [...by].sort()) say(`  ${k} ${n}개`);
+    if (!deps.sql) needDb();
+    const sql = await source();
+    /** 이 도구가 만든 스키마인가(meta 테이블이 있는가) */
+    const exists = async () => (await sql.query<{ has: boolean }>(`select to_regclass($1) is not null as has`, [`"${schema}".meta`]))[0].has;
+    const needSchema = async () => { if (!(await exists())) throw new Stop(`${schema}: 그런 스키마가 없습니다(이름을 다시 봅니다). 한 일이 없습니다.`); };
+
+    if (cmd === "init") {
+      await M.initSchema(sql, schema);
+      say(`${schema}: 테이블을 준비했습니다.`);
+      if (flags.has("--cron")) { await sql.exec(purgeScheduleSql(schema)); say(`${schema}: 이력 정리 일정(${purgeJobName(schema)} — 매일 03:17 한국 시각)을 걸었습니다.`); }
       return;
     }
-
-    needDb();
-    const sql = await pgSql();
-    if (cmd === "init") { await M.initSchema(sql, schema); say(`${schema}: 테이블을 준비했습니다.`); return; }
     if (cmd === "drop") {
-      if (!opt("--schema")) throw new Stop("drop 은 --schema 를 꼭 적습니다.");
       if (schema === DEFAULT_PG_SCHEMA) throw new Stop(`${DEFAULT_PG_SCHEMA} 는 이 명령으로 지우지 않습니다.`);
-      if (await M.isLive(sql, schema).catch(() => false)) throw new Stop(`${schema} 는 운영이 쓰고 있는 스키마입니다. 지우지 않습니다.`);
-      await sql.exec(`drop schema if exists "${schema}" cascade`); say(`${schema}: 지웠습니다.`); return;
+      await needSchema();
+      if (await M.isLive(sql, schema)) throw new Stop(`${schema} 는 운영이 쓰고 있는 스키마입니다. 지우지 않습니다.`);
+      await sql.exec(`drop schema "${schema}" cascade`);
+      const left = (await sql.query<{ nspname: string }>(`select nspname from pg_namespace where nspname = $1 or nspname like $2 order by 1`, [DEFAULT_PG_SCHEMA, `${DEFAULT_PG_SCHEMA}\\_%`])).map((r) => r.nspname);
+      if (left.includes(schema)) throw new Stop(`${schema}: 지우지 못했습니다(아직 남아 있습니다).`);
+      say(`${schema}: 지웠습니다. 남아 있는 스키마: ${left.join(", ") || "(없음)"}`);
+      return;
     }
     if (cmd === "live") {
-      const on = rest.includes("on"); if (!on && !rest.includes("off")) throw new Stop("사용법: live on|off [--schema S]");
-      await M.initSchema(sql, schema);
-      await M.writeMeta(sql, schema, "live", { on, at: new Date().toISOString() });
-      say(`${schema}: ${on ? "운영이 쓰는 스키마로 표시했습니다(copy-in · drop 이 거절됩니다)." : "표시를 풀었습니다."}`); return;
+      const on = pos[0] === "on"; if (!on && pos[0] !== "off") throw new Stop("사용법: live on|off --schema S");
+      await needSchema();
+      // onAt = 마지막으로 켠 때(꺼도 남는다) — copy-out 이 ‘그 뒤에도 Blob 에 쓰였는지’를 볼 때 쓴다
+      const now = new Date().toISOString(), prev = await M.readMeta<{ on?: boolean; onAt?: string | null }>(sql, schema, "live");
+      await M.writeMeta(sql, schema, "live", { on, at: now, onAt: on ? (prev?.on && prev.onAt ? prev.onAt : now) : prev?.onAt ?? null });
+      say(`${schema}: ${on ? "운영이 쓰는 스키마로 표시했습니다(copy-in · drop 이 거절됩니다)." : "표시를 풀었습니다."}`);
+      return;
     }
     if (cmd === "status") {
+      await needSchema();
       const snap = await M.readPgSnapshot(sql, schema);
-      say(`${schema}: ${fmt(M.countsOf(snap))}${(await M.isLive(sql, schema)) ? " · 운영이 쓰는 중" : ""}`);
+      say(`${schema}: ${fmt(M.countsOf(snap))}${(await M.isLive(sql, schema)) ? " · 운영이 쓰는 중" : " · 운영 표시 없음"}`);
       const loaded = await M.readMeta<{ at?: string }>(sql, schema, "loaded"); if (loaded?.at) say(`  마지막 복사: ${loaded.at}`);
       const [{ n }] = await sql.query<{ n: number }>(`select count(*)::int as n from "${schema}".docs_history`); say(`  이력 ${n}건`);
+      const job = await sql.query<{ n: number }>(`select count(*)::int as n from cron.job where jobname = $1 and active`, [purgeJobName(schema)]).then((r) => r[0].n, () => -1);
+      say(`  이력 정리 일정: ${job > 0 ? "있음" : job === 0 ? `없음${schema === DEFAULT_PG_SCHEMA ? " — 기간이 지난 이력이 지워지지 않습니다(init --cron 으로 겁니다)" : "(연습용 스키마에는 필요 없습니다)"}` : "확인하지 못함(pg_cron 을 읽지 못했습니다)"}`);
       for (const [name, c] of [...snap.collections].sort()) say(`  ${name.padEnd(28)} ${c.kind === "record" ? "건별" : "통째"} ${String(c.items.length).padStart(6)}`);
       for (const name of [...snap.singletons.keys()].sort()) say(`  ${name.padEnd(28)} 단일`);
       return;
     }
-
-    needBlob();
-    const files = await blobFiles();
-    if (cmd === "copy-in") {
-      await M.initSchema(sql, schema);
-      const snap = await M.readBlobSnapshot(files, prefix, await legacyNames());
-      const n = await M.loadSnapshot(sql, schema, snap, { replace: flag("--replace"), source: `blob:${prefix}` });
-      say(`${schema}: Blob 에서 ${fmt(n)}를 넣었습니다.`); for (const l of skippedLines(snap.skipped)) say(l);
+    if (cmd === "changed-since") {
+      const since = new Date(pos[0]); if (Number.isNaN(since.getTime())) throw new Stop("사용법: changed-since 2026-12-29T03:00:00+09:00 --pg --schema S");
+      await needSchema();
+      const rows = await sql.query<{ name: string; n: number }>(
+        `select collection as name, count(*)::int as n from "${schema}".docs where created_at > $1 or updated_at > $1 group by 1
+         union all select '(단일) ' || name, 1 from "${schema}".singletons where updated_at > $1 order by 1`, [since.toISOString()]);
+      say(rows.length ? `${since.toISOString()} 뒤에 ${schema} 에서 생기거나 바뀐 건:` : `${since.toISOString()} 뒤에 ${schema} 에서 생기거나 바뀐 건이 없습니다.`);
+      for (const r of rows) say(`  ${r.name} ${r.n}건`);
+      say("  (지운 건은 보이지 않습니다.)");
       return;
     }
+
+    const files = deps.files ?? (needBlob(), await blobFiles());
+    if (cmd === "copy-in") {
+      const startedAt = new Date().toISOString();
+      const snap = await M.readBlobSnapshot(files, prefix, shape);
+      notes(snap);
+      if (snap.problems.size) throw new Stop("앱이 읽는 모양과 어긋난 파일이 있어 넣지 않았습니다(위 ‘확인 필요’). Blob 의 그 파일들을 먼저 봅니다.");
+      await M.initSchema(sql, schema);
+      const n = await M.loadSnapshot(sql, schema, snap, { replace: flags.has("--replace"), force: flags.has("--force"), source: `blob:${prefix}`, startedAt });
+      say(`${schema}: Blob 에서 ${fmt(n)}를 넣었습니다.`);
+      return;
+    }
+    await needSchema();
     if (cmd === "verify") {
-      const a = await M.readBlobSnapshot(files, prefix, await legacyNames()), b = await M.readPgSnapshot(sql, schema);
+      const a = await M.readBlobSnapshot(files, prefix, shape), b = await M.readPgSnapshot(sql, schema);
       const d = M.diffSnapshots(a, b);
-      say(M.formatDiff(d, "Blob", "Postgres")); for (const l of skippedLines(a.skipped)) say(l);
-      say(d.same ? `\n같습니다 — ${fmt(M.countsOf(a))}.` : "\n다른 곳이 있습니다(위 표).");
-      if (!d.same) process.exitCode = 1;
+      say(M.formatDiff(d, "Blob", "Postgres")); notes(a);
+      const ok = d.same && !a.problems.size;
+      say(ok ? `\n같습니다 — ${fmt(M.countsOf(a))}.` : d.same ? "\n건은 같지만 앱이 읽는 모양과 어긋난 파일이 있습니다(위 ‘확인 필요’)." : "\n다른 곳이 있습니다(위 표).");
+      if (!ok) fail();
       return;
     }
     if (cmd === "adapters") {
-      // 앱이 실제로 쓰는 두 구현(Blob · Postgres)으로 같은 컬렉션을 읽어 목록이 순서까지 같은지 본다
-      const { BlobCollection, BlobRecordCollection } = await import("../src/lib/store/blob-collection");
-      const { PgCollection } = await import("../src/lib/store/pg-collection");
-      const legacy = await legacyNames(), snap = await M.readPgSnapshot(sql, schema);
-      let bad = 0;
-      for (const [name, c] of [...snap.collections].sort()) {
-        const fromBlob = await (c.kind === "record" ? new BlobRecordCollection<{ id: string }>(name) : new BlobCollection<{ id: string }>(name)).list();
-        const fromPg = await new PgCollection<{ id: string }>(pgSql, schema, name, c.kind).list();
-        const same = JSON.stringify(fromBlob) === JSON.stringify(fromPg);
-        const sameSet = same || JSON.stringify([...fromBlob].sort((x, y) => (x.id < y.id ? -1 : 1))) === JSON.stringify([...fromPg].sort((x, y) => (x.id < y.id ? -1 : 1)));
-        const note = same ? "같음" : legacy.has(name) && fromPg.length >= fromBlob.length ? "예전 파일의 건이 합쳐짐(앱도 합쳐 읽는다)" : sameSet ? "내용은 같고 순서가 다름" : "다름";
-        if (!same && !(legacy.has(name) && fromPg.length >= fromBlob.length)) bad++;
-        say(`  ${name.padEnd(28)} ${c.kind === "record" ? "건별" : "통째"} Blob ${String(fromBlob.length).padStart(5)} · Postgres ${String(fromPg.length).padStart(5)}  ${note}`);
+      // 앱이 실제로 쓰는 두 구현(Blob · Postgres)으로 같은 컬렉션을 읽어 견준다. 모양(통째 · 건별)은 코드가 읽는 방식으로 고른다
+      const { BlobCollection, BlobRecordCollection, blobReadJson } = await import("../src/lib/store/blob-collection");
+      const { PgCollection, pgReadDoc } = await import("../src/lib/store/pg-collection");
+      type Item = { id: string };
+      const blobSnap = await M.readBlobSnapshot(files, prefix, shape), pgSnap = await M.readPgSnapshot(sql, schema);
+      notes(blobSnap);
+      const byId = (x: Item, y: Item) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0), sorted = (a: Item[]) => JSON.stringify([...a].sort(byId));
+      let bad = blobSnap.problems.size ? 1 : 0;
+      for (const name of [...new Set([...blobSnap.collections.keys(), ...pgSnap.collections.keys()])].sort()) {
+        const kind = shape.record.has(name) ? "record" : "file";
+        const fromBlob: Item[] = await (kind === "record" ? new BlobRecordCollection<Item>(name) : new BlobCollection<Item>(name)).list();
+        // 예전 통째 파일을 함께 읽는 이름은 앱(`cms/service.ts` 의 listItems)과 같게: 건별 ∪ 예전 파일에만 있는 건
+        let expected = fromBlob, merged = 0;
+        if (shape.legacyMerge.has(name)) {
+          const have = new Set(fromBlob.map((x) => x.id)), legacy = ((await blobReadJson<Item[]>(name)) ?? []).filter((x) => !have.has(x.id));
+          expected = [...fromBlob, ...legacy]; merged = legacy.length;
+        }
+        const fromPg = await new PgCollection<Item>(source, schema, name, kind).list();
+        const exact = JSON.stringify(expected) === JSON.stringify(fromPg), sameSet = exact || sorted(expected) === sorted(fromPg);
+        const ok = kind === "file" ? exact : sameSet; // 건별 컬렉션의 목록 순서에는 뜻이 없다(Blob 은 경로 순, Postgres 는 id 순 — 호출하는 쪽이 다시 정렬한다)
+        if (!ok) bad++;
+        const note = exact ? "같음" : sameSet ? (kind === "record" ? "같음(목록 순서만 다름 — 건별은 순서를 견주지 않습니다)" : "내용은 같고 순서가 다름") : "다름";
+        say(`  ${name.padEnd(28)} ${kind === "record" ? "건별" : "통째"} Blob ${String(expected.length).padStart(5)} · Postgres ${String(fromPg.length).padStart(5)}  ${note}${merged ? ` · 예전 파일에만 있던 ${merged}건 포함` : ""}`);
       }
-      say(bad ? `\n다른 컬렉션 ${bad}개.` : "\n두 구현이 같은 목록을 돌려줍니다.");
-      if (bad) process.exitCode = 1;
+      for (const name of [...new Set([...blobSnap.singletons.keys(), ...pgSnap.singletons.keys()])].sort()) {
+        const same = JSON.stringify(await blobReadJson<unknown>(name)) === JSON.stringify(await pgReadDoc<unknown>(source, schema, name));
+        if (!same) bad++;
+        say(`  ${name.padEnd(28)} 단일 ${same ? "같음" : "다름"}`);
+      }
+      say(bad ? `\n다른 곳 ${bad}개.` : "\n두 구현이 같은 내용을 돌려줍니다.");
+      if (bad) fail();
       return;
     }
     if (cmd === "copy-out") {
-      if (!flag("--yes")) throw new Stop(`copy-out 은 Blob(${prefix}/)의 JSON 을 ${schema} 의 내용으로 덮어씁니다. 되돌릴 때만 쓰고, 하려면 --yes 를 붙입니다.`);
+      // 되돌리기 전용: 운영이 이 스키마를 쓰던 것을 Blob 으로 돌릴 때만. 운영이 아직 Blob 에 쓰고 있으면 Blob 의 새 자료가 지워진다
+      const live = await M.readMeta<{ on?: boolean; at?: string; onAt?: string | null }>(sql, schema, "live");
+      if (live?.on !== true && !flags.has("--force")) throw new Stop(`${schema} 는 ‘운영이 쓰는 중’으로 표시돼 있지 않습니다. copy-out 은 운영이 Postgres 를 쓰던 것을 Blob 으로 되돌릴 때만 씁니다 — 운영이 Blob 을 쓰고 있다면 복사 뒤에 Blob 에 쌓인 자료가 지워집니다. 한 일이 없습니다(그래도 하려면 --force).`);
+      if (live?.on === true && (live.onAt ?? live.at) && !flags.has("--force")) {
+        // 끝까지 간 지난 copy-out 이 쓴 파일은 앱이 쓴 것이 아니다 — 그 뒤의 것만 본다(중간에 끊긴 copy-out 을 다시 돌릴 때는 --force)
+        const prev = await M.readMeta<{ at?: string }>(sql, schema, "copied_out");
+        const since = new Date([live.onAt ?? live.at!, prev?.at ?? ""].sort().at(-1)!);
+        const late = (await files.list(`${prefix}/`)).filter((b) => b.pathname.endsWith(".json") && !/^(files|secure)\//.test(b.pathname.slice(prefix.length + 1)) && b.uploadedAt && new Date(b.uploadedAt) > since).length;
+        if (late) throw new Stop(`${schema} 를 운영으로 표시한 뒤에도 Blob 에 쓰인 JSON 이 ${late}개 있습니다 — 앱이 아직 Blob 에 쓰고 있을 수 있습니다. 한 일이 없습니다(changed-since 로 보고, 그래도 하려면 --force).`);
+      }
+      const startedAt = new Date().toISOString();
       const snap = await M.readPgSnapshot(sql, schema);
       if (!M.countsOf(snap).docs && !snap.singletons.size) throw new Stop(`${schema} 가 비어 있습니다. Blob 을 비우지 않도록 멈춥니다.`);
-      const r = await M.writeSnapshotToBlob(files, prefix, snap);
-      await M.writeMeta(sql, schema, "copied_out", { at: new Date().toISOString(), prefix, ...M.countsOf(snap) });
-      say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개 씀 · ${r.removed}개 지움.`);
+      const dryRun = !flags.has("--yes");
+      const r = await M.writeSnapshotToBlob(files, prefix, snap, { legacyMerge: shape.legacyMerge, dryRun });
+      if (dryRun) { say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개를 쓰고 ${r.removed}개를 지우게 됩니다. 아직 한 일이 없습니다 — 하려면 --yes 를 붙입니다.`); return; }
+      await M.writeMeta(sql, schema, "copied_out", { at: new Date().toISOString(), startedAt, prefix, ...M.countsOf(snap) });
+      say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개 씀 · ${r.removed}개 지움. (읽기 시작 ${startedAt} — 배포를 바꾼 뒤 \`changed-since ${startedAt} --pg --schema ${schema}\` 로 그 사이 Postgres 에 쓰인 것이 없는지 봅니다.)`);
       return;
     }
-    throw new Stop(`모르는 명령: ${cmd} (help 로 목록을 봅니다)`);
   } finally {
-    await pgEnd();
+    if (!deps.sql) await pgEnd();
   }
 }
 /** 오류 문구에 접속 주소가 섞여 나가지 않게 가린다 */
 const scrub = (s: string) => s.replace(/postgres(ql)?:\/\/\S+/gi, "postgresql://(가림)");
-main().catch((e) => {
-  if (e instanceof Stop) console.error(e.message);
-  else console.error(`실패: ${scrub(String((e as Error)?.message ?? e))}${(e as { code?: string })?.code ? ` (${(e as { code?: string }).code})` : ""}`);
-  process.exit(1);
-});
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  main().then((code) => { if (code) process.exitCode = code; }).catch((e) => {
+    if (e instanceof Stop) console.error(e.message);
+    else console.error(`실패: ${scrub(String((e as Error)?.message ?? e))}${(e as { code?: string })?.code ? ` (${(e as { code?: string }).code})` : ""}`);
+    process.exit(1);
+  });
+}
