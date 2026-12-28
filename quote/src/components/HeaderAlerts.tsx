@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ALERTS, type AlertItem, type AlertKey } from "@/lib/alerts/labels";
+import { ALERTS, ALERTS_CHANGED, type AlertItem, type AlertKey } from "@/lib/alerts/labels";
 
 /**
  * 머리줄 알림: 새 문의 · VIP 신청 · 예약 대기 · 결재. 숫자를 누르면 그 건만 걸러진 화면으로 간다.
@@ -27,10 +27,11 @@ export default function HeaderAlerts({ canApprove }: { canApprove: boolean }) {
     const run = (force: boolean) => { if (document.visibilityState === "visible") void load(force); };
     const first = setTimeout(() => run(false), 0);
     const tick = setInterval(() => run(true), EVERY_MS);
-    const back = () => run(false);
+    const back = () => run(false), changed = () => run(true);
     document.addEventListener("visibilitychange", back);
     window.addEventListener("focus", back);
-    return () => { clearTimeout(first); clearInterval(tick); document.removeEventListener("visibilitychange", back); window.removeEventListener("focus", back); };
+    window.addEventListener(ALERTS_CHANGED, changed);
+    return () => { clearTimeout(first); clearInterval(tick); document.removeEventListener("visibilitychange", back); window.removeEventListener("focus", back); window.removeEventListener(ALERTS_CHANGED, changed); };
   }, [path, load]);
   const defs = ALERTS.filter((a) => !a.perm || canApprove);
   return (

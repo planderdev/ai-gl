@@ -2,12 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import PageHead from "@/components/PageHead";
 import CmsRowActions from "@/components/CmsRowActions";
+import VipBulkContact, { VipPickAll, VipPickBox } from "@/components/VipBulkContact";
 import { ledgerHref } from "@/lib/trips/labels";
 import { decodeId } from "@/lib/api";
 import { collectionById, optionsOf, searchHint, type ColumnDef } from "@/lib/cms/schema";
 import { isSeedItem, listItems } from "@/lib/cms/service";
 import { currentActor } from "@/lib/auth/access";
 import { canActor, whoCan } from "@/lib/auth/roles";
+import { VIP_APPLICATION_COLLECTION } from "@/lib/members/vip-match";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +43,28 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
   const canCreate = !c.noCreate && (!readOnly || !!c.createOpen); // 거래처 등록은 담당자도 한다. 회원은 카카오 로그인으로만 생긴다
   const all = status || q ? await listItems(c) : items;
   const stats = c.statusOptions ? c.statusOptions.map(([k, lab]) => ({ label: lab, value: all.filter((it) => String(it[c.statusField!]) === k).length })) : [];
+  const vip = c.id === VIP_APPLICATION_COLLECTION; // 신규 신청을 골라 한꺼번에 ‘안내완료’로 바꾼다
+  const table = (
+    <div className="admin-card__body admin-card__body--flush overflow-x-auto">
+      <table className="admin-table">
+        <thead><tr>{vip && <th className="w-10"><VipPickAll /></th>}{c.columns.map((col) => <th key={col.key} className={col.type === "number" || col.type === "money" ? "num" : ""} style={col.width ? { width: col.width } : undefined}>{col.label}</th>)}<th className="num">관리</th></tr></thead>
+        <tbody>
+          {rows.map((it) => (
+            <tr key={it.id}>
+              {vip && <td><VipPickBox id={it.id} name={String(it.name ?? "")} /></td>}
+              {c.columns.map((col, i) => (
+                <td key={col.key} className={col.type === "number" || col.type === "money" ? "num" : vip && i < 2 ? "whitespace-nowrap" : ""}>
+                  {i === 0 ? <Link href={`/mng/cms/${c.id}/${encodeURIComponent(it.id)}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{String(it[col.key] ?? it[c.titleField] ?? it.id)}</Link> : <Cell col={col} v={it[col.key]} options={optionsOf(c, col.key)} />}
+                </td>
+              ))}
+              <td className="num"><span className="inline-flex items-center gap-1">{c.id === "bookings" && <Link href={ledgerHref(it.id)} className="admin-btn admin-btn--light admin-btn--xs" title="예약 한 건의 화면: 진행 띠 · 예약 정보 · 정산">진행 · 정산</Link>}<CmsRowActions collectionId={c.id} id={it.id} singular={c.singular} deletable={!isSeedItem(c, it.id)} readOnly={readOnly} /></span></td>
+            </tr>
+          ))}
+          {!items.length && <tr><td colSpan={c.columns.length + (vip ? 2 : 1)} className="py-8 text-center text-[var(--admin-text-muted)]">데이터가 없습니다.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
   return (
     <>
       <PageHead crumb={c.label} title={c.label} desc={c.desc ?? `${c.singular} ${all.length}건. 캐디스 관리자(PHP)에서 관리하던 데이터를 같은 구조로 관리합니다.`} stats={[{ label: "전체", value: all.length }, ...stats]}
@@ -56,24 +80,7 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
           </form>
           <span className="text-xs text-[var(--admin-text-muted)] tabular-nums">{pages > 1 ? `${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + rows.length} / ` : ""}{items.length.toLocaleString("ko-KR")}건</span>
         </div>
-        <div className="admin-card__body admin-card__body--flush overflow-x-auto">
-          <table className="admin-table">
-            <thead><tr>{c.columns.map((col) => <th key={col.key} className={col.type === "number" || col.type === "money" ? "num" : ""} style={col.width ? { width: col.width } : undefined}>{col.label}</th>)}<th className="num">관리</th></tr></thead>
-            <tbody>
-              {rows.map((it) => (
-                <tr key={it.id}>
-                  {c.columns.map((col, i) => (
-                    <td key={col.key} className={col.type === "number" || col.type === "money" ? "num" : ""}>
-                      {i === 0 ? <Link href={`/mng/cms/${c.id}/${encodeURIComponent(it.id)}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{String(it[col.key] ?? it[c.titleField] ?? it.id)}</Link> : <Cell col={col} v={it[col.key]} options={optionsOf(c, col.key)} />}
-                    </td>
-                  ))}
-                  <td className="num"><span className="inline-flex items-center gap-1">{c.id === "bookings" && <Link href={ledgerHref(it.id)} className="admin-btn admin-btn--light admin-btn--xs" title="예약 한 건의 화면: 진행 띠 · 예약 정보 · 정산">진행 · 정산</Link>}<CmsRowActions collectionId={c.id} id={it.id} singular={c.singular} deletable={!isSeedItem(c, it.id)} readOnly={readOnly} /></span></td>
-                </tr>
-              ))}
-              {!items.length && <tr><td colSpan={c.columns.length + 1} className="py-8 text-center text-[var(--admin-text-muted)]">데이터가 없습니다.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        {vip ? <VipBulkContact newIds={rows.filter((it) => it.status === "new").map((it) => it.id)}>{table}</VipBulkContact> : table}
         {pages > 1 && (
           <nav aria-label="쪽 넘기기" className="flex items-center justify-center gap-3 border-t border-[var(--admin-border)] px-4 py-3 text-sm">
             {page > 1 ? <Link href={pageHref(page - 1)} className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-arrow-left-s-line" /> 이전</Link> : <span className="admin-btn admin-btn--light admin-btn--xs opacity-40" aria-disabled="true"><i className="ri-arrow-left-s-line" /> 이전</span>}

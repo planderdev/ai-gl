@@ -39,6 +39,9 @@ async function count(): Promise<Counts> {
   };
 }
 
+/** 담아 둔 건수를 버린다(건수가 한 번에 많이 바뀌는 일을 한 뒤 — 다음 읽기가 새로 센다). 다른 인스턴스가 담아 둔 값은 60초 안에 저절로 바뀐다 */
+export const dropAlertCounts = () => { g.__aiglAlerts = undefined; };
+
 /** 그 사람이 볼 알림만(결재는 결재할 수 있는 사람에게만 — 관리자와 관리자가 결재를 열어 준 계정) */
 export async function headerAlerts(actor: Pick<Actor, "role" | "pending" | "grants"> | null | undefined): Promise<AlertItem[]> {
   if (!g.__aiglAlerts || Date.now() - g.__aiglAlerts.at > TTL_MS) g.__aiglAlerts = await count();

@@ -21,5 +21,7 @@ export const ALERTS: AlertDef[] = [
   { key: "bookings", label: "예약 대기", what: "결제(입금 확인)를 기다리는 예약", unit: "건", icon: "ri-calendar-check-line", href: "/mng/bookings/status?status=pending" },
   { key: "vouchers", label: "결재", what: "결재를 기다리는 지출결의서", unit: "장", icon: "ri-file-paper-2-line", href: "/mng/expenses?status=submitted", perm: "voucher.approve" },
 ];
+/** 화면에서 처리할 일을 바꾼 뒤 이 이름의 window 이벤트를 보내면 머리줄이 건수를 바로 다시 받는다 */
+export const ALERTS_CHANGED = "aigl:alerts-changed";
 /** 건수는 세지 못했으면 null(화면은 숫자를 비워 둔다 — 0 으로 보이지 않게) */
 export interface AlertItem { key: AlertKey; n: number | null; href: string }
