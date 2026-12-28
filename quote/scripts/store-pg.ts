@@ -20,7 +20,7 @@
  * - 화면에는 컬렉션 이름과 건수만 찍는다. 건의 내용 · id 는 찍지 않는다.
  * - 앱이 어느 저장소를 쓰는지는 이 명령이 바꾸지 않는다 — `STORE_DRIVER` 환경 변수와 배포가 정한다.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Sql } from "../src/lib/store/pg-collection";
@@ -141,7 +141,8 @@ export function parseArgs(argv: string[], posCount: (cmd: string) => number) {
       if (values.has(key)) throw new Stop(`${key} 를 두 번 적었습니다.`);
       values.set(key, v);
     } else if (FLAG.has(a)) flags.add(a);
-    else if (a.startsWith("-")) throw new Stop(`모르는 옵션입니다: ${key.slice(0, 24)} (help 로 목록을 봅니다)`);
+    // 모양이 옵션 이름일 때만 되찍는다(‘-’ 로 시작하는 비밀번호를 잘못 붙였을 수 있다)
+    else if (a.startsWith("-")) throw new Stop(`모르는 옵션이 있습니다${/^--[a-z][a-z-]{0,20}$/.test(key) ? `: ${key}` : ""} (help 로 목록을 봅니다)`);
     else pos.push(a);
   }
   if (pos.length !== posCount(cmd)) throw new Stop(`${cmd}: 인자의 수가 맞지 않습니다(남거나 빠진 글자가 있습니다). \`npm run -s store:pg -- ${cmd} …\` 처럼 \`--\` 뒤에 적었는지, 옵션 앞의 \`--\` 를 빠뜨리지 않았는지 봅니다.`);
@@ -165,7 +166,11 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
   const { DEFAULT_PG_SCHEMA, isSchemaName, purgeJobName, purgeScheduleSql } = await import("../src/lib/store/pg-schema");
   const M = await import("../src/lib/store/pg-migrate");
   const { pgSql, pgEnd } = await import("../src/lib/store/pg");
-  const prefix = values.get("--prefix") ?? process.env.BLOB_PREFIX ?? "ai-gl";
+  const prefix = (values.get("--prefix") ?? process.env.BLOB_PREFIX ?? "ai-gl").replace(/\/+$/, "");
+  if (!prefix) throw new Stop("Blob 접두어(--prefix · BLOB_PREFIX)가 비어 있습니다.");
+  /** PC 시계와 Blob · 데이터베이스 서버 시계가 어긋나도 놓치지 않게 두는 여유 */
+  const MARGIN_S = 120;
+  const back = (iso: string) => new Date(new Date(iso).getTime() - MARGIN_S * 1000).toISOString();
   const shape = storeShape();
   const fmt = (c: { collections: number; docs: number; singletons: number }) => `컬렉션 ${c.collections}개 · ${c.docs}건 · 단일 문서 ${c.singletons}개`;
   const notes = (snap: { skipped: Map<string, number>; problems: Map<string, number> }) => {
@@ -231,7 +236,11 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       await needSchema();
       const snap = await M.readPgSnapshot(sql, schema);
       say(`${schema}: ${fmt(M.countsOf(snap))}${(await M.isLive(sql, schema)) ? " · 운영이 쓰는 중" : " · 운영 표시 없음"}`);
-      const loaded = await M.readMeta<{ at?: string }>(sql, schema, "loaded"); if (loaded?.at) say(`  마지막 복사: ${loaded.at}`);
+      const loaded = await M.readMeta<{ at?: string; startedAt?: string | null }>(sql, schema, "loaded");
+      if (loaded?.at) say(`  마지막 복사: ${loaded.at}${loaded.startedAt ? ` (Blob 읽기 시작 ${loaded.startedAt})` : ""}`);
+      const liveMeta = await M.readMeta<{ on?: boolean; onAt?: string | null }>(sql, schema, "live");
+      if (liveMeta?.onAt) say(`  운영 표시를 켠 때: ${liveMeta.onAt}${liveMeta.on ? "" : " (지금은 꺼짐)"}`);
+      say(`  정의 지문: ${await M.schemaFingerprint(sql, schema)} (같은 코드로 만든 스키마는 값이 같습니다)`);
       const [{ n }] = await sql.query<{ n: number }>(`select count(*)::int as n from "${schema}".docs_history`); say(`  이력 ${n}건`);
       const job = await sql.query<{ n: number }>(`select count(*)::int as n from cron.job where jobname = $1 and active`, [purgeJobName(schema)]).then((r) => r[0].n, () => -1);
       say(`  이력 정리 일정: ${job > 0 ? "있음" : job === 0 ? `없음${schema === DEFAULT_PG_SCHEMA ? " — 기간이 지난 이력이 지워지지 않습니다(init --cron 으로 겁니다)" : "(연습용 스키마에는 필요 없습니다)"}` : "확인하지 못함(pg_cron 을 읽지 못했습니다)"}`);
@@ -257,9 +266,10 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       const snap = await M.readBlobSnapshot(files, prefix, shape);
       notes(snap);
       if (snap.problems.size) throw new Stop("앱이 읽는 모양과 어긋난 파일이 있어 넣지 않았습니다(위 ‘확인 필요’). Blob 의 그 파일들을 먼저 봅니다.");
+      if (!snap.collections.size && !snap.singletons.size) throw new Stop(`Blob(${prefix}/)에서 읽은 것이 없습니다 — 접두어와 Blob 토큰을 확인합니다. 넣지 않았습니다.`);
       await M.initSchema(sql, schema);
       const n = await M.loadSnapshot(sql, schema, snap, { replace: flags.has("--replace"), force: flags.has("--force"), source: `blob:${prefix}`, startedAt });
-      say(`${schema}: Blob 에서 ${fmt(n)}를 넣었습니다.`);
+      say(`${schema}: Blob 에서 ${fmt(n)}를 넣었습니다. (Blob 읽기 시작 ${startedAt} — 그 뒤 Blob 에 쓰인 것은 \`changed-since ${back(startedAt)}\` 로 봅니다.)`);
       return;
     }
     await needSchema();
@@ -292,7 +302,7 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
         }
         const fromPg = await new PgCollection<Item>(source, schema, name, kind).list();
         const exact = JSON.stringify(expected) === JSON.stringify(fromPg), sameSet = exact || sorted(expected) === sorted(fromPg);
-        const ok = kind === "file" ? exact : sameSet; // 건별 컬렉션의 목록 순서에는 뜻이 없다(Blob 은 경로 순, Postgres 는 id 순 — 호출하는 쪽이 다시 정렬한다)
+        const ok = kind === "file" ? exact : sameSet; // 건별 컬렉션은 내용만 견준다(Blob 은 경로 순, Postgres 는 id 순 — 화면에 보이는 목록은 쓰는 쪽이 정렬한다)
         if (!ok) bad++;
         const note = exact ? "같음" : sameSet ? (kind === "record" ? "같음(목록 순서만 다름 — 건별은 순서를 견주지 않습니다)" : "내용은 같고 순서가 다름") : "다름";
         say(`  ${name.padEnd(28)} ${kind === "record" ? "건별" : "통째"} Blob ${String(expected.length).padStart(5)} · Postgres ${String(fromPg.length).padStart(5)}  ${note}${merged ? ` · 예전 파일에만 있던 ${merged}건 포함` : ""}`);
@@ -310,21 +320,28 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       // 되돌리기 전용: 운영이 이 스키마를 쓰던 것을 Blob 으로 돌릴 때만. 운영이 아직 Blob 에 쓰고 있으면 Blob 의 새 자료가 지워진다
       const live = await M.readMeta<{ on?: boolean; at?: string; onAt?: string | null }>(sql, schema, "live");
       if (live?.on !== true && !flags.has("--force")) throw new Stop(`${schema} 는 ‘운영이 쓰는 중’으로 표시돼 있지 않습니다. copy-out 은 운영이 Postgres 를 쓰던 것을 Blob 으로 되돌릴 때만 씁니다 — 운영이 Blob 을 쓰고 있다면 복사 뒤에 Blob 에 쌓인 자료가 지워집니다. 한 일이 없습니다(그래도 하려면 --force).`);
-      if (live?.on === true && (live.onAt ?? live.at) && !flags.has("--force")) {
-        // 끝까지 간 지난 copy-out 이 쓴 파일은 앱이 쓴 것이 아니다 — 그 뒤의 것만 본다(중간에 끊긴 copy-out 을 다시 돌릴 때는 --force)
-        const prev = await M.readMeta<{ at?: string }>(sql, schema, "copied_out");
-        const since = new Date([live.onAt ?? live.at!, prev?.at ?? ""].sort().at(-1)!);
-        const late = (await files.list(`${prefix}/`)).filter((b) => b.pathname.endsWith(".json") && !/^(files|secure)\//.test(b.pathname.slice(prefix.length + 1)) && b.uploadedAt && new Date(b.uploadedAt) > since).length;
-        if (late) throw new Stop(`${schema} 를 운영으로 표시한 뒤에도 Blob 에 쓰인 JSON 이 ${late}개 있습니다 — 앱이 아직 Blob 에 쓰고 있을 수 있습니다. 한 일이 없습니다(changed-since 로 보고, 그래도 하려면 --force).`);
-      }
-      const startedAt = new Date().toISOString();
+      // Blob 에 ‘늦게’ 쓰인 JSON = Postgres 에 없을 수 있는 것: copy-in 이 Blob 을 읽기 시작한 뒤(여유를 둔다)에 쓰인 파일.
+      // 전환 직전의 저장(복사 ~ 새 배포 사이)과, 앱이 아직 Blob 에 쓰고 있는 경우가 모두 여기에 잡힌다. 끝까지 간 지난 copy-out 이 쓴 파일은 뺀다.
+      const loaded = await M.readMeta<{ startedAt?: string | null }>(sql, schema, "loaded");
+      const prev = await M.readMeta<{ at?: string }>(sql, schema, "copied_out");
+      const base = [loaded?.startedAt ? back(loaded.startedAt) : null, live?.onAt ?? live?.at ?? null].filter((x): x is string => !!x).sort()[0] ?? null;
+      const since = [base, prev?.at ?? null].filter((x): x is string => !!x).sort().at(-1) ?? null;
+      const late = since ? (await files.list(`${prefix}/`)).filter((f) => f.pathname.endsWith(".json") && !/^(files|secure)\//.test(f.pathname.slice(prefix.length + 1)) && f.uploadedAt && new Date(f.uploadedAt) > new Date(since)).length : 0;
+      const dryRun = !flags.has("--yes");
+      const lateNote = late ? `${since} 뒤에 Blob 에 쓰인 JSON 이 ${late}개 있습니다 — 그 내용은 Postgres 에 없을 수 있고(전환 직전의 저장), 앱이 아직 Blob 에 쓰고 있을 수도 있습니다. copy-out 은 그 파일을 덮거나 지웁니다` : "";
+      if (late && !dryRun && !flags.has("--force")) throw new Stop(`${lateNote}. 한 일이 없습니다(\`changed-since ${since}\` 로 보고, 그래도 하려면 --force).`);
+      // ‘읽기 시작’은 서버 시계로(여유를 둔다) — 되돌린 뒤 changed-since --pg 가 견주는 created_at · updated_at 이 서버 시계다
+      const startedAt = await M.dbTime(sql, MARGIN_S);
       const snap = await M.readPgSnapshot(sql, schema);
       if (!M.countsOf(snap).docs && !snap.singletons.size) throw new Stop(`${schema} 가 비어 있습니다. Blob 을 비우지 않도록 멈춥니다.`);
-      const dryRun = !flags.has("--yes");
       const r = await M.writeSnapshotToBlob(files, prefix, snap, { legacyMerge: shape.legacyMerge, dryRun });
-      if (dryRun) { say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개를 쓰고 ${r.removed}개를 지우게 됩니다. 아직 한 일이 없습니다 — 하려면 --yes 를 붙입니다.`); return; }
+      if (dryRun) {
+        say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개를 쓰고 ${r.removed}개를 지우게 됩니다. 아직 한 일이 없습니다 — 하려면 --yes 를 붙입니다.`);
+        if (late) say(`  주의: ${lateNote}. --yes 는 여기서 멈춥니다(\`changed-since ${since}\` 로 확인).`);
+        return;
+      }
       await M.writeMeta(sql, schema, "copied_out", { at: new Date().toISOString(), startedAt, prefix, ...M.countsOf(snap) });
-      say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개 씀 · ${r.removed}개 지움. (읽기 시작 ${startedAt} — 배포를 바꾼 뒤 \`changed-since ${startedAt} --pg --schema ${schema}\` 로 그 사이 Postgres 에 쓰인 것이 없는지 봅니다.)`);
+      say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개 씀 · ${r.removed}개 지움. (읽기 시작 ${startedAt} · 서버 시계 — 배포를 바꾼 뒤 \`changed-since ${startedAt} --pg --schema ${schema}\` 로 그 사이 Postgres 에 쓰인 것이 없는지 봅니다.)`);
       return;
     }
   } finally {
@@ -333,7 +350,9 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
 }
 /** 오류 문구에 접속 주소가 섞여 나가지 않게 가린다 */
 const scrub = (s: string) => s.replace(/postgres(ql)?:\/\/\S+/gi, "postgresql://(가림)");
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+/** 이 파일을 직접 돌렸는가(시험이 불러 쓸 때는 아니다). 경로에 심볼릭 링크가 끼어도 같게 본다 — 다르게 보면 아무 일도 하지 않고 0 으로 끝난다 */
+const isEntry = (() => { try { return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
+if (isEntry) {
   main().then((code) => { if (code) process.exitCode = code; }).catch((e) => {
     if (e instanceof Stop) console.error(e.message);
     else console.error(`실패: ${scrub(String((e as Error)?.message ?? e))}${(e as { code?: string })?.code ? ` (${(e as { code?: string }).code})` : ""}`);

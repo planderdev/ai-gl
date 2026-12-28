@@ -25,7 +25,7 @@ export function storeDriver(): StoreDriver {
   throw new Error("[store] STORE_DRIVER 는 postgres · blob · file 가운데 하나입니다");
 }
 
-/** 컬렉션(id 키). 구현은 로컬 파일 · Vercel Blob · Postgres(`pg-collection.ts`) 셋이고 같은 동작을 낸다(`npm run test:store`) */
+/** 컬렉션(id 키). 구현은 로컬 파일 · Vercel Blob · Postgres(`pg-collection.ts`) 셋이고 같은 동작을 내도록 맞춘다(`npm run test:store` 는 로컬 파일 · Postgres 구현을 같은 시험에 돌린다) */
 export interface Collection<T extends { id: string }> {
   list(): Promise<T[]>;
   get(id: string): Promise<T | null>;

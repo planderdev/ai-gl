@@ -165,10 +165,36 @@ export async function loadSnapshot(sql: Sql, schema: string, snap: Snapshot, opt
     }
     for (const [name, text] of snap.singletons) await query(`insert into ${t}.singletons (name, data) values ($1, $2::json)`, [name, text]);
     // dbAt = 이 묶음이 시작된 때(서버 시계) — 이 복사로 들어간 줄의 created_at 과 같고, 그 뒤의 저장은 이보다 늦다
-    const [{ at }] = await query<{ at: string }>(`select now()::text as at`);
+    const [{ at }] = await query<{ at: string }>(`select to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`);
     await writeMeta(sql, schema, "loaded", { at: new Date().toISOString(), dbAt: at, startedAt: opts.startedAt ?? null, source: opts.source ?? "blob", ...countsOf(snap) }, query);
   });
   return countsOf(snap);
+}
+
+/** 데이터베이스 서버의 지금 시각(ISO · UTC)에서 `backSeconds` 를 뺀 값 — PC 시계와 서버 시계가 어긋나도 `created_at` · `updated_at` 과 견줄 수 있다 */
+export async function dbTime(sql: Sql, backSeconds = 0): Promise<string> {
+  const [{ at }] = await sql.query<{ at: string }>(`select to_char((now() - make_interval(secs => $1::int)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at`, [backSeconds]);
+  return at;
+}
+
+/**
+ * 스키마 정의의 지문(열 · 기본값 · 인덱스 · 트리거 · 함수 본문 · 이력 규칙 · RLS). 같은 코드로 만든 스키마는 이름이 달라도 값이 같다 —
+ * 먼저 만들어 둔 운영 스키마가 지금 코드의 정의와 같은지, 방금 만든 연습용 스키마와 견줘 본다(`create table if not exists` 는 다른 정의를 고치지 않는다).
+ */
+export async function schemaFingerprint(sql: Sql, schema: string): Promise<string> {
+  if (!isSchemaName(schema)) throw new Error("invalid schema name");
+  const [{ fp }] = await sql.query<{ fp: string | null }>(
+    `select md5(string_agg(line, E'\n' order by line)) as fp from (
+       select 'col ' || table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable || ' ' || coalesce(replace(column_default, $1::text, '§'), '') as line
+         from information_schema.columns where table_schema = $1::text
+       union all select 'idx ' || replace(indexdef, $1::text, '§') from pg_indexes where schemaname = $1::text
+       union all select 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgtype::text
+         from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = $1::text and not t.tgisinternal
+       union all select 'fn ' || p.proname || ' ' || md5(replace(p.prosrc, $1::text, '§')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = $1::text
+       union all select 'rls ' || c.relname || ' ' || c.relrowsecurity::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = $1::text and c.relkind = 'r'
+       union all select 'rule ' || collection || ' ' || keep_days::text || ' ' || keep_deleted::text from ${T(schema)}.history_rules
+     ) x`, [schema]);
+  return (fp ?? "").slice(0, 12);
 }
 
 /** 마지막 복사 뒤에 스키마에 쓰인 흔적의 수(새로 생기거나 고쳐진 건 + 달라진 건수). 복사 기록이 없으면 -1 */

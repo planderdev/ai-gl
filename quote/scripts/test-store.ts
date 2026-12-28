@@ -14,7 +14,7 @@ import { after, before, describe, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import type { RecordCollection } from "../src/lib/store/collection";
 import { PgCollection, pgReadDoc, pgWriteDoc, type CollectionKind, type Sql } from "../src/lib/store/pg-collection";
-import { diffSnapshots, initSchema, loadSnapshot, readBlobSnapshot, readPgSnapshot, writeMeta, writeSnapshotToBlob, type JsonFiles, type StoreShape } from "../src/lib/store/pg-migrate";
+import { diffSnapshots, initSchema, loadSnapshot, readBlobSnapshot, readPgSnapshot, schemaFingerprint, writeMeta, writeSnapshotToBlob, type JsonFiles, type StoreShape } from "../src/lib/store/pg-migrate";
 import { schemaSql } from "../src/lib/store/pg-schema";
 import { loadStoreUrl, quoteDir, readStoreUrl, withStorePassword } from "./lib/local-env";
 import { OTHER_RECORD_COLLECTIONS, storeShape } from "./lib/store-shape";
@@ -54,7 +54,7 @@ const fresh = (p: string) => `${p}-${++seq}`;
 const pg = <T extends Item = Item>(name: string, kind: CollectionKind) => new PgCollection<T>(source, S, name, kind);
 const history = (collection: string) => sql.query<{ id: string; op: string; data: Item }>(`select id, op, data from "${S}".docs_history where collection = $1 order by hid`, [collection]);
 
-/** 세 구현이 함께 지켜야 하는 동작. `ordered` 가 false 면(건별) 목록 순서는 id 순이다 */
+/** 구현들이 함께 지켜야 하는 동작(로컬 파일 · Postgres 에 돌린다 — Blob 구현은 여기서 돌리지 않는다). `ordered` 가 false 면(건별) 목록 순서는 id 순이다 */
 function contract(label: string, make: () => Promise<RecordCollection<Item>>, ordered: boolean) {
   const ids = async (c: RecordCollection<Item>) => (await c.list()).map((x) => x.id);
   const expectIds = (got: string[], want: string[]) => assert.deepEqual(got, ordered ? want : [...want].sort());
@@ -177,6 +177,55 @@ describe("Postgres 에서 달라지는 것", () => {
     await c.upsert({ id: "s1", memo: "담당자가 고친 메모" }); // 그 사이 저장이 끝났다
     release(); await listing;              // 늦게 온 목록(저장 전 내용)
     assert.deepEqual(await c.get("s1"), { id: "s1", memo: "담당자가 고친 메모" });
+  });
+  test("저장될 수 없는 id 로 읽거나 지우면 ‘없음’이다(오류도, 다른 건도 아니다)", async () => {
+    for (const kind of ["file", "record"] as const) {
+      const c = pg(fresh("badid"), kind);
+      await c.upsert({ id: "ok\uFFFD", v: 1 }); // 짝 잃은 글자는 보낼 때 U+FFFD 로 바뀐다 — 그 id 의 건을 가리키면 안 된다
+      for (const id of ["a\u0000b", "ok\ud83d", ""]) {
+        assert.equal(await c.get(id), null);
+        await c.remove(id);
+      }
+      assert.deepEqual(await c.list(), [{ id: "ok\uFFFD", v: 1 }]);
+    }
+  });
+  test("교착 · 직렬화 실패는 다시 시도하고, 다른 오류와 계속되는 교착은 그대로 던진다", async () => {
+    const name = fresh("retry");
+    let fails = 0, calls = 0, code = "40P01";
+    const boom = () => { calls++; if (fails > 0) { fails--; throw Object.assign(new Error("deadlock detected"), { code }); } };
+    const flaky: Sql = {
+      ...sql,
+      query: async <R,>(text: string, params?: unknown[]) => { if (/^\s*(insert into|delete from)\s+"[a-z_0-9]+"\.docs/.test(text)) boom(); return sql.query<R>(text, params); },
+      tx: (fn) => { boom(); return sql.tx(fn); },
+    };
+    const c = new PgCollection<Item>(async () => flaky, S, name, "file");
+    fails = 2; await c.upsert({ id: "a", v: 1 });
+    fails = 1; assert.equal(await c.createIfAbsent({ id: "b", v: 1 }), true);
+    fails = 1; await c.replaceAll([{ id: "b", v: 2 }, { id: "a", v: 2 }]);
+    fails = 1; await c.remove("a");
+    assert.deepEqual(await c.list(), [{ id: "b", v: 2 }]);
+    fails = 3; calls = 0;
+    await assert.rejects(c.upsert({ id: "c" }), /deadlock/); // 세 번 모두 실패
+    assert.equal(calls, 3);
+    fails = 1; calls = 0; code = "23505";
+    await assert.rejects(c.upsert({ id: "c" }), /deadlock/); // 다시 해도 되는 오류가 아니다
+    assert.equal(calls, 1);
+    fails = 0;
+    assert.deepEqual(await c.list(), [{ id: "b", v: 2 }]);
+  });
+  test("정의 지문: 같은 코드로 만든 스키마는 이름이 달라도 같고, 정의가 다르면 다르다", async () => {
+    const A = `${S}_fa`, B = `${S}_fb`;
+    try {
+      await initSchema(sql, A); await initSchema(sql, B);
+      const fa = await schemaFingerprint(sql, A);
+      assert.match(fa, /^[0-9a-f]{12}$/);
+      assert.equal(await schemaFingerprint(sql, B), fa);
+      assert.equal(await schemaFingerprint(sql, S), fa); // 자료가 들어 있어도 같다
+      await sql.exec(`alter table "${B}".docs alter column data type jsonb using data::jsonb`);
+      assert.notEqual(await schemaFingerprint(sql, B), fa);
+      await sql.exec(`update "${A}".history_rules set keep_days = keep_days + 1 where collection = (select min(collection) from "${A}".history_rules)`);
+      assert.notEqual(await schemaFingerprint(sql, A), fa);
+    } finally { await sql.exec(`drop schema if exists "${A}" cascade; drop schema if exists "${B}" cascade;`); }
   });
   test("컬렉션의 모양을 적어 둔다", async () => {
     const name = fresh("kind");
@@ -478,6 +527,15 @@ describe("명령(store:pg)을 처음부터 끝까지 — 가짜 Blob 과 시험�
     assert.deepEqual([v.code, /같습니다/.test(v.out)], [0, true]);
     const st = await cli("status");
     assert.match(st.out, /컬렉션 4개 · 6건 · 단일 문서 1개 · 운영 표시 없음/);
+    assert.match(st.out, /Blob 읽기 시작 \d{4}-/);
+    assert.match(st.out, new RegExp(`정의 지문: ${await schemaFingerprint(sql, S)} `)); // 다른 스키마(S)와 같은 정의
+    // 접두어 끝의 ‘/’ 는 같은 곳을 가리킨다. 빈 접두어 · 아무것도 읽지 못한 복사는 멈춘다
+    assert.equal((await cli("verify --prefix ai-gl/", files)).code, 0);
+    assert.match((await storePg(["changed-since", "1999-01-01T00:00:00Z", "--prefix", "ai-gl/"], { files, say: () => {} }).then(() => "ok")), /ok/);
+    await assert.rejects(cli("verify --prefix /", files), /접두어.*비어/);
+    await assert.rejects(cli("copy-in --replace --prefix nothing-here", files), /읽은 것이 없습니다/);
+    await assert.rejects(cli("verify -pS3cretLooking", files), (e: Error) => { assert.doesNotMatch(e.message, /S3cret/); return true; });
+    await assert.rejects(cli("verify --shema", files), /모르는 옵션이 있습니다: --shema/);
     assert.match(st.out, /cms-bookings\s+건별\s+2/);
     files.map.set("ai-gl/cms-inquiries/I2.json", '{"id":"I2"}');
     const v2 = await cli("verify", files);
@@ -510,13 +568,18 @@ describe("명령(store:pg)을 처음부터 끝까지 — 가짜 Blob 과 시험�
     await new PgCollection<Item>(source, C, "cms-bookings", "record").remove("B0");
     const dry = await cli("copy-out", files);
     assert.match(dry.out, /아직 한 일이 없습니다/);
+    assert.doesNotMatch(dry.out, /주의/);
     assert.equal(JSON.stringify([...files.map]), before);
-    // 표시 뒤에도 Blob 에 쓰인 파일이 있다 = 앱이 아직 Blob 에 쓰고 있을 수 있다
+    // 복사가 Blob 을 읽기 시작한 뒤에 Blob 에 쓰인 파일이 있다 = Postgres 에 없는 저장이거나, 앱이 아직 Blob 에 쓰고 있다
     await files.write("ai-gl/cms-inquiries/I9.json", '{"id":"I9"}');
+    const warned = await cli("copy-out", files); // 세기는 멈추지 않고 알려 준다
+    assert.match(warned.out, /주의: .*Blob 에 쓰인 JSON 이 1개/);
     await assert.rejects(cli("copy-out --yes", files), /Blob 에 쓰인 JSON 이 1개/);
+    assert.equal(files.map.get("ai-gl/cms-inquiries/I9.json"), '{"id":"I9"}');
     await files.remove("ai-gl/cms-inquiries/I9.json");
     const out = await cli("copy-out --yes", files);
     assert.match(out.out, /파일 \d+개 씀/);
+    assert.match(out.out, /읽기 시작 \d{4}-\d\d-\d\dT[\d:]+Z · 서버 시계/);
     assert.deepEqual(JSON.parse(files.map.get("ai-gl/hotels.json")!).map((x: Item) => x.id), ["h1", "h2", "h3"]);
     assert.equal(files.map.get("ai-gl/cms-bookings.json"), "[]"); // 지운 B0 이 예전 파일에서 되살아나지 않는다
     assert.equal(files.map.get("ai-gl/files/poster.png"), "(binary)");
@@ -526,6 +589,19 @@ describe("명령(store:pg)을 처음부터 끝까지 — 가짜 Blob 과 시험�
     await files.write("ai-gl/cms-inquiries/I9.json", '{"id":"I9"}');       // 그 뒤에 앱이 Blob 에 쓴 것은 여전히 막는다
     await assert.rejects(cli("copy-out --yes", files), /Blob 에 쓰인 JSON 이 1개/);
     await files.remove("ai-gl/cms-inquiries/I9.json");
+  });
+  test("copy-out: 복사한 뒤 ‘운영 표시’를 켜기 전에 Blob 에 쓰인 것도 늦은 쓰기로 잡는다", async () => {
+    const D = `${C}_w`, f2 = blob();
+    const run = async (args: string) => { const out: string[] = []; await storePg([...args.split(" "), "--schema", D], { sql, files: f2, say: (x) => out.push(x) }); return out.join("\n"); };
+    try {
+      await run("copy-in");
+      await f2.write("ai-gl/cms-inquiries/I-late.json", '{"id":"I-late"}'); // 복사 뒤 · 표시 전에 들어온 문의(Postgres 에 없다)
+      await new Promise((r) => setTimeout(r, 5));
+      await run("live on");
+      await assert.rejects(run("copy-out --yes"), /Blob 에 쓰인 JSON 이 1개/);
+      assert.equal(f2.map.get("ai-gl/cms-inquiries/I-late.json"), '{"id":"I-late"}'); // 지워지지 않았다
+      assert.match(await run("status"), /운영 표시를 켠 때: \d{4}-/);
+    } finally { await sql.exec(`drop schema if exists "${D}" cascade`); }
   });
   test("drop: aigl 과 없는 이름은 거절하고, 지운 뒤에는 실제로 없다", async () => {
     await assert.rejects(storePg(["drop", "--schema", "aigl"], { sql, say: () => {} }), /이 명령으로 지우지 않습니다/);

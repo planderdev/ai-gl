@@ -15,11 +15,23 @@ export type CollectionKind = "file" | "record";
 const TTL_MS = 5_000;
 const parse = <T>(v: unknown): T => (typeof v === "string" ? JSON.parse(v) : v) as T;
 /** id 로 쓸 수 없는 글자: NUL(텍스트 열에 담지 못한다) · 짝 잃은 서러게이트(UTF-8 로 적지 못한다) */
+/** 교착 · 직렬화 실패 — 그 문장(묶음) 전체가 취소된 것이라 다시 해도 된다. Blob 은 이런 때 오류 없이 마지막 저장이 이겼다 */
+const RETRY_CODES = new Set(["40P01", "40001"]);
+async function retrying<R>(fn: () => Promise<R>): Promise<R> {
+  for (let i = 0; ; i++) {
+    try { return await fn(); }
+    catch (e) {
+      if (i >= 2 || !RETRY_CODES.has(String((e as { code?: unknown } | null)?.code))) throw e;
+      await new Promise((r) => setTimeout(r, 30 * (i + 1) + Math.random() * 40));
+    }
+  }
+}
 export const isStorableId = (id: unknown): id is string =>
   typeof id === "string" && id.length > 0 && !id.includes("\u0000") && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(id);
 
 /**
- * Postgres 기반 컬렉션 — JSON 한 건이 한 행이다. Blob 구현과 **같은 동작**을 내도록 맞춘다:
+ * Postgres 기반 컬렉션 — JSON 한 건이 한 행이다. Blob 구현과 **같은 동작**을 내도록 맞춘다
+ * (시험 `npm run test:store` 는 로컬 파일 구현과 이 구현을 같은 시험에 돌린다 — Blob 구현은 리허설의 `store:pg adapters` 가 읽기만 견준다):
  * - 목록 순서: 통째 파일은 넣은 순서(`seq`), 건별 파일은 id 순.
  * - 읽기 캐시 5초: 통째 파일은 목록 · 단건 모두, 건별 파일은 목록만(단건은 매번 읽는다).
  * - 달라진 점은 쓰기뿐이다: 파일 전체가 아니라 그 행만 바꾸므로 다른 사람이 같은 컬렉션의 다른 건을 저장해도 서로 지우지 않는다.
@@ -80,6 +92,7 @@ export class PgCollection<T extends { id: string }> implements RecordCollection<
 
   async list() { const c = await this.load(); return [...c.items]; }
   async get(id: string) {
+    if (!isStorableId(id)) return null; // 저장될 수 없는 id 는 있을 수 없다(그대로 보내면 NUL 은 오류, 짝 잃은 글자는 U+FFFD 로 바뀌어 다른 건을 가리킨다)
     if (this.kind === "file") return (await this.load()).byId.get(id) ?? null;
     const rows = await (await this.sql()).query<{ data: unknown }>(`select data from ${this.t}.docs where collection = $1 and id = $2`, [this.name, id]);
     return rows.length ? parse<T>(rows[0].data) : null;
@@ -90,14 +103,15 @@ export class PgCollection<T extends { id: string }> implements RecordCollection<
     const p = this.payload(items), q = await this.sql();
     await this.saveKind(q);
     this.drop();
-    await q.query(this.putSql(false), [this.name, p.json, p.ids]);
+    await retrying(() => q.query(this.putSql(false), [this.name, p.json, p.ids]));
     this.drop();
     return items.length;
   }
   async remove(id: string) {
+    if (!isStorableId(id)) return;
     const q = await this.sql();
     this.drop();
-    await q.query(`delete from ${this.t}.docs where collection = $1 and id = $2`, [this.name, id]);
+    await retrying(() => q.query(`delete from ${this.t}.docs where collection = $1 and id = $2`, [this.name, id]));
     this.drop();
   }
   /** 주어진 목록으로 통째로 바꾼다(한 묶음): 목록에 없는 건은 지우고, 순서는 주어진 순서가 된다 */
@@ -105,10 +119,10 @@ export class PgCollection<T extends { id: string }> implements RecordCollection<
     const p = this.payload(items), q = await this.sql();
     await this.saveKind(q);
     this.drop();
-    await q.tx(async (query) => {
+    await retrying(() => q.tx(async (query) => {
       await query(`delete from ${this.t}.docs where collection = $1 and id not in (select i.id from json_array_elements_text($2::json) as i(id))`, [this.name, p.ids]);
       if (!p.empty) await query(this.putSql(true), [this.name, p.json, p.ids]);
-    });
+    }));
     this.drop();
   }
   async createIfAbsent(item: T) {
@@ -116,12 +130,12 @@ export class PgCollection<T extends { id: string }> implements RecordCollection<
     const q = await this.sql();
     await this.saveKind(q);
     this.drop();
-    const rows = await q.query(
+    const rows = await retrying(() => q.query(
       `insert into ${this.t}.docs (collection, id, data, seq)
        values ($1::text, $2::text, $3::json, coalesce((select max(seq) from ${this.t}.docs where collection = $1::text), 0) + 1)
        on conflict (collection, id) do nothing returning id`,
       [this.name, item.id, JSON.stringify(item)],
-    );
+    ));
     this.drop();
     return rows.length === 1;
   }
