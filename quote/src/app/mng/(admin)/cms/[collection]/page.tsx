@@ -53,7 +53,7 @@ export default async function CmsListPage({ params, searchParams }: PageProps<"/
             <tr key={it.id}>
               {vip && <td><VipPickBox id={it.id} name={String(it.name ?? "")} /></td>}
               {c.columns.map((col, i) => (
-                <td key={col.key} className={col.type === "number" || col.type === "money" ? "num" : vip && i < 2 ? "whitespace-nowrap" : ""}>
+                <td key={col.key} className={col.type === "number" || col.type === "money" ? "num" : vip && (i < 2 || col.type === "status") ? "whitespace-nowrap" : ""}>
                   {i === 0 ? <Link href={`/mng/cms/${c.id}/${encodeURIComponent(it.id)}`} className="font-bold text-[var(--admin-text-strong)] hover:text-[var(--admin-primary)]">{String(it[col.key] ?? it[c.titleField] ?? it.id)}</Link> : <Cell col={col} v={it[col.key]} options={optionsOf(c, col.key)} />}
                 </td>
               ))}

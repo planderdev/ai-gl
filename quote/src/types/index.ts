@@ -264,7 +264,7 @@ export interface VehicleFare {
   capturedAt: string;
 }
 
-/** SGL VIP 사전신청(CMS 컬렉션 vip-applications). id 는 휴대폰 번호 해시 → 번호당 한 건 */
+/** SGL VIP 사전신청 · 가입 신청(CMS 컬렉션 vip-applications). id 는 휴대폰 번호 해시 → 번호당 한 건 */
 export interface VipApplication {
   id: string;
   name: string;
@@ -277,6 +277,9 @@ export interface VipApplication {
   privacy_consent_at: string;
   marketing_consent_at: string;
   consent_version: string;
+  /** 가입 신청한 때(2026-12-28 부터). 없으면 사전신청만 한 건 */
+  join_applied_at?: string;
+  join_consent_version?: string;
   utm_source: string;
   utm_medium: string;
   utm_campaign: string;

@@ -15,8 +15,8 @@ import "./sgl-vip.css";
 /** 광고 유입을 CDN 캐시로 받되 일요일 혜택 공개가 1분 안에 반영되도록 한다 */
 export const revalidate = 60;
 
-const TITLE = "SGL VIP 사전신청 | 12월 26일 오픈";
-const DESCRIPTION = "SGL 인스타그램 운영 1주년, 감사의 마음을 담아 SGL VIP가 12월 26일 오픈합니다. 연회비 10만원, 매주 일요일 VIP 혜택 공개. 지금 사전신청하세요.";
+const TITLE = "SGL VIP 가입 신청 | 12월 26일 오픈";
+const DESCRIPTION = "SGL 인스타그램 운영 1주년, 감사의 마음을 담아 SGL VIP가 12월 26일 오픈했습니다. 연회비 10만원, 매주 일요일 VIP 혜택 공개. 지금 가입 신청하세요.";
 export const metadata: Metadata = {
   // 링크 미리보기(카카오톡·인스타 DM)는 절대 주소가 필요하다. 운영 도메인을 연결하면 Vercel 이 이 값을 바꿔 준다
   metadataBase: siteBase(),
@@ -65,8 +65,9 @@ async function loadLanding() {
 }
 
 /**
- * ‘SGL 블랙’ 구성(2026-12-22): 히어로 → 1주년 이야기 · 오픈 정보 → 혜택 카드 → 혜택 한눈에 보기 → 오픈까지 → 사전신청 → 안내사항.
- * 문구는 광고 · 릴스에 나온 사실만 쓴다. 신청 폼의 동의 문구는 ApplyForm 에 있고 이 개편에서 바꾸지 않았다.
+ * ‘SGL 블랙’ 구성(2026-12-22): 히어로 → 1주년 이야기 · 오픈 정보 → 혜택 카드 → 혜택 한눈에 보기 → 가입 순서 → 가입 신청 → 안내사항.
+ * 2026-12-28 사용자 지시로 ‘사전신청’에서 ‘가입 신청’으로 바꿨다. 연회비는 이 화면에서 받지 않고 담당자가 따로 안내한다(2026-12-25 사용자 결정 그대로).
+ * 문구는 광고 · 릴스에 나온 사실만 쓴다. 신청 폼의 동의 문구는 ApplyForm 에 있다.
  */
 export default async function SglVipPage() {
   const { benefits, reveal, dday } = await loadLanding();
@@ -88,8 +89,8 @@ export default async function SglVipPage() {
         </div>
         <div className="vip-hero__media"><HeroSwing /></div>
         <div className="vip-hero__cta">
-          <a id="vip-hero-cta" className="vip-btn" href="#apply">사전신청하기 <Icon name="chevron" /></a>
-          <p className="vip-hero__foot">사전신청은 무료이며, 결제는 진행되지 않습니다.</p>
+          <a id="vip-hero-cta" className="vip-btn" href="#apply">가입 신청하기 <Icon name="chevron" /></a>
+          <p className="vip-hero__foot">신청하시면 담당자가 연회비와 가입 방법을 안내해 드립니다.</p>
         </div>
       </section>
 
@@ -127,7 +128,7 @@ export default async function SglVipPage() {
                 <div className="vip-lock__copy">
                   <p className="vip-tag"><Icon name="lock" /> {ordinalLabel(benefits.length + 1)} 혜택</p>
                   <h3>다음 혜택은 <br className="vip-only-mobile" />{formatKstDate(reveal)} 공개</h3>
-                  <p>사전신청하시면 공개되는 혜택과 가입 방법을 담당자가 함께 안내해 드려요.</p>
+                  <p>가입 신청하시면 공개되는 혜택과 가입 방법을 담당자가 함께 안내해 드려요.</p>
                 </div>
                 <RevealCountdown target={reveal} />
               </aside>
@@ -155,7 +156,7 @@ export default async function SglVipPage() {
                 </tbody>
               </table>
             </div>
-            <a className="vip-btn" href="#apply">사전신청하기 <Icon name="chevron" /></a>
+            <a className="vip-btn" href="#apply">가입 신청하기 <Icon name="chevron" /></a>
           </div>
         </section>
       )}
@@ -164,13 +165,13 @@ export default async function SglVipPage() {
         <div className="vip-wrap vip-flow__grid">
           <div>
             <header className="vip-head">
-              <p className="vip-eyebrow">오픈까지</p>
+              <p className="vip-eyebrow">가입 순서</p>
               <h2>SGL VIP는 <br className="vip-only-mobile" />이렇게 시작됩니다.</h2>
             </header>
             <ol className="vip-steps">
-              <li><span>지금</span><h3>사전신청</h3><p>연락처를 남겨주시면 담당자가 상세 내용을 안내해 드립니다.</p></li>
-              <li><span>매주 일요일</span><h3>VIP 혜택 공개</h3><p>이 페이지에서 혜택을 하나씩 공개합니다.</p></li>
-              <li><span>12월 26일</span><h3>SGL VIP 오픈</h3><p>연회비 {VIP_ANNUAL_FEE}</p></li>
+              <li><span>지금</span><h3>가입 신청</h3><p>이 페이지에서 연락처를 남겨주세요.</p></li>
+              <li><span>신청 후</span><h3>담당자 안내</h3><p>연회비 {VIP_ANNUAL_FEE}과 가입 방법을 안내해 드립니다.</p></li>
+              <li><span>연회비 확인 후</span><h3>SGL VIP 시작</h3><p>공개된 VIP 혜택을 이용하실 수 있습니다.</p></li>
             </ol>
           </div>
           <div className="vip-flow__reel">
@@ -184,9 +185,9 @@ export default async function SglVipPage() {
         <Image className="vip-apply__bg" src="/sgl-vip/fairway.jpg" alt="" fill sizes="100vw" />
         <div className="vip-wrap vip-apply__grid">
           <div className="vip-apply__copy">
-            <p className="vip-eyebrow">사전신청</p>
-            <h2>SGL VIP, <br className="vip-only-mobile" />먼저 안내받으세요.</h2>
-            <p>남겨주신 연락처로 담당자가 VIP 혜택과 가입 방법을 상세히 안내해 드립니다.</p>
+            <p className="vip-eyebrow">가입 신청</p>
+            <h2>SGL VIP, <br className="vip-only-mobile" />지금 신청하세요.</h2>
+            <p>남겨주신 연락처로 담당자가 연회비와 가입 방법을 상세히 안내해 드립니다.</p>
           </div>
           <div className="vip-formcard"><ApplyForm /></div>
         </div>
@@ -195,9 +196,9 @@ export default async function SglVipPage() {
       <section className="vip-notes">
         <div className="vip-wrap vip-notes__grid">
           <div>
-            <h2>사전신청 안내</h2>
+            <h2>가입 신청 안내</h2>
             <ul>
-              <li>사전신청은 무료이며, 결제는 진행되지 않습니다.</li>
+              <li>이 페이지에서는 결제가 진행되지 않습니다. 연회비는 담당자가 따로 안내해 드립니다.</li>
               <li>남겨주신 연락처로 담당자가 VIP 혜택과 가입 방법을 안내해 드립니다.</li>
               <li>신청 철회와 개인정보 삭제 요청은 <span className="vip-nowrap">고객센터(<a href={`tel:${VIP_SUPPORT_TEL}`}>{VIP_SUPPORT_TEL}</a>)</span>로 연락해 주세요.</li>
             </ul>
@@ -205,7 +206,7 @@ export default async function SglVipPage() {
           <div>
             <h2>SGL VIP 안내</h2>
             <ul>
-              <li>SGL VIP는 12월 26일에 오픈하며, 연회비는 {VIP_ANNUAL_FEE}입니다.</li>
+              <li>SGL VIP는 12월 26일에 오픈했으며, 연회비는 {VIP_ANNUAL_FEE}입니다.</li>
               <li>VIP 혜택은 매주 일요일 이 페이지에서 하나씩 공개합니다.</li>
               <li>혜택마다 대상 상품과 조건이 다릅니다. 각 혜택에 적힌 내용을 함께 확인해 주세요.</li>
             </ul>

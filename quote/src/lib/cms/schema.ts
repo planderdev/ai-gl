@@ -26,7 +26,7 @@ export interface CollectionDef {
   columns: ColumnDef[];
   sections: SectionDef[];
   defaults?: Record<string, unknown>;
-  sortBy?: { key: string; dir: "asc" | "desc" };
+  sortBy?: { key: string; dir: "asc" | "desc"; or?: string }; // or: key 칸이 빈 항목은 이 칸의 값으로 줄 세운다
   source?: string;       // 시드 원본(저장소 루트 기준)
   sourceGroup?: string;  // taxonomy.json 처럼 dict 안의 그룹
   seedItems?: Record<string, unknown>[]; // 코드로 정의한 기본 항목. 스토어에 없어도 목록에 보이고, 저장하면 스토어 값이 우선한다
@@ -187,13 +187,13 @@ export const COLLECTIONS: CollectionDef[] = [
 COLLECTIONS.push(
   {
     id: "vip-applications", label: "VIP 사전신청", singular: "사전신청", titleField: "name", searchFields: ["name", "phone", "instagram"],
-    desc: "SGL VIP 랜딩페이지(/sgl-vip)로 접수된 사전신청입니다. 같은 휴대폰 번호는 한 건만 접수됩니다. 신청자가 고객 사이트에 회원으로 가입하면 고객 › 회원 목록의 그 회원 화면에 같은 번호의 사전신청이 보이고, 사전신청 한 건의 화면에도 같은 번호로 가입한 회원이 보입니다(등급 · 상태는 저절로 바뀌지 않습니다).",
+    desc: "SGL VIP 랜딩페이지(/sgl-vip)로 접수된 사전신청과 가입 신청입니다. ‘가입 신청’ 칸에 날짜가 있으면 가입 신청까지 한 분이고, 비어 있으면 사전신청만 한 분입니다. 같은 휴대폰 번호는 한 건만 남습니다 — 사전신청한 번호로 가입 신청이 들어오면 그 줄에 날짜가 적히고 상태가 ‘신규’로 돌아와 맨 위로 올라옵니다(가입완료는 그대로). 신청자가 고객 사이트에 회원으로 가입하면 고객 › 회원 목록의 그 회원 화면에 같은 번호의 사전신청이 보이고, 사전신청 한 건의 화면에도 같은 번호로 가입한 회원이 보입니다(등급 · 상태는 저절로 바뀌지 않습니다).",
     statusField: "status", statusOptions: [["new", "신규"], ["contacted", "안내완료"], ["joined", "가입완료"], ["cancelled", "취소"]],
-    columns: [{ key: "name", label: "이름" }, { key: "phone", label: "휴대폰" }, { key: "instagram", label: "인스타그램" }, { key: "regions", label: "관심 여행지" }, { key: "used_sgl_before", label: "SGL 이용", type: "boolean" }, { key: "marketing_consent", label: "마케팅 동의", type: "boolean" }, { key: "status", label: "상태", type: "status" }, { key: "utm_source", label: "유입" }, { key: "created_at", label: "신청일시", type: "date" }],
-    defaults: { status: "new", regions: [], used_sgl_before: false, marketing_consent: false }, sortBy: { key: "created_at", dir: "desc" }, perRecord: true, exportable: true,
+    columns: [{ key: "name", label: "이름" }, { key: "phone", label: "휴대폰" }, { key: "instagram", label: "인스타그램" }, { key: "regions", label: "관심 여행지" }, { key: "used_sgl_before", label: "SGL 이용", type: "boolean" }, { key: "marketing_consent", label: "마케팅 동의", type: "boolean" }, { key: "status", label: "상태", type: "status" }, { key: "utm_source", label: "유입" }, { key: "join_applied_at", label: "가입 신청", type: "date" }, { key: "created_at", label: "첫 신청일시", type: "date" }],
+    defaults: { status: "new", regions: [], used_sgl_before: false, marketing_consent: false }, sortBy: { key: "join_applied_at", dir: "desc", or: "created_at" }, perRecord: true, exportable: true,
     sections: [
       { title: "신청자", fields: [t("name", "이름"), t("phone", "휴대폰"), t("instagram", "인스타그램 ID"), list("regions", "관심 여행지"), b("used_sgl_before", "SGL 1번 이상 이용"), sel("status", "상태", [["new", "신규"], ["contacted", "안내완료"], ["joined", "가입완료"], ["cancelled", "취소"]]), ta("admin_memo", "운영 메모")] },
-      { title: "동의 / 유입 경로", fields: [t("created_at", "신청일시", { readonly: true }), t("privacy_consent_at", "개인정보 동의 일시", { readonly: true }), t("marketing_consent_at", "마케팅 동의 일시", { readonly: true }), t("consent_version", "동의 문구 버전", { readonly: true }), t("utm_source", "utm_source", { readonly: true }), t("utm_medium", "utm_medium", { readonly: true }), t("utm_campaign", "utm_campaign", { readonly: true }), t("utm_content", "utm_content", { readonly: true }), t("referrer", "유입 페이지", { readonly: true, full: true })] },
+      { title: "동의 / 유입 경로", fields: [t("created_at", "첫 신청일시", { readonly: true }), t("join_applied_at", "가입 신청 · 동의 일시", { readonly: true }), t("join_consent_version", "가입 신청 동의 문구 버전", { readonly: true }), t("privacy_consent_at", "개인정보 동의 일시", { readonly: true }), t("marketing_consent_at", "마케팅 동의 일시", { readonly: true }), t("consent_version", "동의 문구 버전", { readonly: true }), t("utm_source", "utm_source", { readonly: true }), t("utm_medium", "utm_medium", { readonly: true }), t("utm_campaign", "utm_campaign", { readonly: true }), t("utm_content", "utm_content", { readonly: true }), t("referrer", "유입 페이지", { readonly: true, full: true })] },
     ],
   },
   {

@@ -1,5 +1,5 @@
 /**
- * SGL VIP 사전신청 랜딩(/sgl-vip) 공용 상수·순수 함수. 클라이언트에서도 import 하므로 서버 전용 모듈을 넣지 않는다.
+ * SGL VIP 가입 신청 랜딩(/sgl-vip — 2026-12-28 전에는 사전신청) 공용 상수·순수 함수. 클라이언트에서도 import 하므로 서버 전용 모듈을 넣지 않는다.
  * 일시는 모두 한국시간(KST, UTC+9) 기준이며 내부 값은 epoch ms.
  */
 import type { VipBenefit } from "@/types";
@@ -16,7 +16,7 @@ export const VIP_ANNUAL_FEE = "10만원";
 export const VIP_SUPPORT_TEL = "1544-7567";
 export const VIP_REGIONS = ["벳부", "다카마쓰", "마쓰야마", "후지", "미야자키", "삿포로"] as const;
 /** 동의 문구를 바꾸면 함께 올린다(신청 건에 어떤 문구로 동의했는지 남는다) */
-export const VIP_CONSENT_VERSION = "2026-11-01.3";
+export const VIP_CONSENT_VERSION = "2026-12-28.1"; // 이용 목적: 사전신청 접수 · 오픈 안내 → 가입 신청 접수 · 연회비 안내
 
 /**
  * 인스타그램 릴스로 공개된 혜택(1탄 11/1, 2탄 11/8, 3탄 11/14, 4탄 11/22, 5탄 11/29, 6탄 12/6, 7탄 12/13, 8탄 12/25 오픈 안내 릴스). CMS(vip-benefits)의 기본 항목이라

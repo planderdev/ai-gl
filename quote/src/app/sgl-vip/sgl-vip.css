@@ -164,7 +164,7 @@ body:has(.vip) { background: #09090b; }
 .vip-reel__sound { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(9, 9, 11, 0.7); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; backdrop-filter: blur(6px); }
 .vip-reel__sound svg { font-size: 17px; }
 
-/* 사전신청 */
+/* 가입 신청 */
 .vip-apply { position: relative; isolation: isolate; scroll-margin-top: 0; }
 .vip-apply__bg { z-index: -2; object-fit: cover; object-position: 50% 30%; filter: saturate(0.6); }
 .vip-apply::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(9, 9, 11, 0.8), var(--black) 78%); }

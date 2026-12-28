@@ -38,7 +38,8 @@ export async function listItems(c: CollectionDef, q: { search?: string; status?:
   if (q.search) { const s = q.search.toLowerCase(); items = items.filter((it) => c.searchFields.some((f) => String(it[f] ?? "").toLowerCase().includes(s))); }
   if (q.status && c.statusField) items = items.filter((it) => String(it[c.statusField!]) === q.status);
   const sb = c.sortBy;
-  if (sb) items.sort((a, b) => { const x = a[sb.key] as string | number | undefined, y = b[sb.key] as string | number | undefined; const r = x == null ? 1 : y == null ? -1 : x < y ? -1 : x > y ? 1 : 0; return sb.dir === "asc" ? r : -r; });
+  const keyOf = (it: CmsItem) => (sb?.or ? it[sb.key] || it[sb.or] : it[sb!.key]) as string | number | undefined;
+  if (sb) items.sort((a, b) => { const x = keyOf(a), y = keyOf(b); const r = x == null ? 1 : y == null ? -1 : x < y ? -1 : x > y ? 1 : 0; return sb.dir === "asc" ? r : -r; });
   return items;
 }
 

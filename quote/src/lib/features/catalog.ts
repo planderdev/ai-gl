@@ -173,11 +173,11 @@ export const FEATURE_MODULES: FeatureModule[] = [
     ],
   },
   {
-    id: "event", label: "이벤트 · VIP", icon: "ri-megaphone-line", summary: "이벤트와 SGL VIP 사전신청·혜택 공개를 관리합니다.",
+    id: "event", label: "이벤트 · VIP", icon: "ri-megaphone-line", summary: "이벤트와 SGL VIP 가입 신청·혜택 공개를 관리합니다.",
     features: [
       { name: "이벤트 관리", desc: "이벤트를 등록하고 목록으로 관리합니다.", href: "/mng/cms/events" },
-      { name: "VIP 사전신청 랜딩", desc: "광고에서 들어온 고객이 로그인 없이 사전신청하는 공개 페이지입니다. 유입 경로(광고 링크)가 신청과 함께 남습니다.", href: "/sgl-vip", newTab: true, tags: ["public"] },
-      { name: "VIP 사전신청 접수", desc: "신청 내역을 보고 엑셀로 받습니다. 안내한 신청자를 골라 한꺼번에 ‘안내완료’로 바꿉니다. 휴대폰 번호당 한 건만 접수됩니다. 사전신청 한 건의 화면에 그 번호로 고객 사이트에 가입한 회원(등급 · 가입일)이 함께 보입니다(같은 사람인지는 담당자가 확인 — 등급 · 상태는 저절로 바뀌지 않습니다).", href: "/mng/cms/vip-applications", tags: ["excel"] },
+      { name: "VIP 가입 신청 랜딩", desc: "광고에서 들어온 고객이 로그인 없이 가입 신청하는 공개 페이지입니다. 연회비는 화면에서 받지 않고 담당자가 따로 안내합니다. 유입 경로(광고 링크)가 신청과 함께 남습니다.", href: "/sgl-vip", newTab: true, tags: ["public"] },
+      { name: "VIP 사전신청 접수", desc: "신청 내역을 보고 엑셀로 받습니다. 안내한 신청자를 골라 한꺼번에 ‘안내완료’로 바꿉니다. 휴대폰 번호당 한 건만 남고, 사전신청한 번호로 가입 신청이 들어오면 그 건에 날짜가 적히고 ‘신규’로 돌아옵니다. 사전신청 한 건의 화면에 그 번호로 고객 사이트에 가입한 회원(등급 · 가입일)이 함께 보입니다(같은 사람인지는 담당자가 확인 — 등급 · 상태는 저절로 바뀌지 않습니다).", href: "/mng/cms/vip-applications", tags: ["excel"] },
       { name: "VIP 혜택 공개", desc: "혜택을 미리 등록해 두면 공개 일시가 지난 것만 랜딩에 나옵니다.", href: "/mng/cms/vip-benefits", tags: ["auto"] },
     ],
   },
