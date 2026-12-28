@@ -43,7 +43,7 @@ export default async function MeHomePage() {
           </article>
         ) : (
           <div className="sgl-empty" style={{ marginBottom: 0 }}>
-            <b>예정된 여행이 아직 없어요</b>출발일별 요금을 보고 바로 예약하거나, 일정을 알려 주시면 담당자가 맞는 상품을 찾아 드립니다.
+            <b>예정된 여행이 아직 없어요</b>마음에 드는 골프여행을 찾아보세요.
             <p className="sgl-me__cta"><Link className="sgl-btn" href="/#stays">골프여행 상품 보기</Link><Link className="sgl-btn sgl-btn--line" href="/sgl/consult">상담 문의</Link></p>
           </div>
         )}

@@ -29,7 +29,7 @@ export default async function MyProfilePage({ searchParams }: Props) {
         </dl>
         <section className="sgl-panel sgl-panel--plain" style={{ marginTop: 32 }}>
           <ProfileForm name={me.name} phone={me.phone} tel={tel} />
-          <p className="sgl-small" style={{ margin: "14px 0 0" }}>여기서 바꾼 이름 · 번호는 다음 예약 · 상담 폼에 미리 채워집니다. 이미 접수한 예약의 연락처는 바뀌지 않아요.</p>
+          <p className="sgl-small" style={{ margin: "14px 0 0" }}>이미 접수한 예약의 연락처는 바뀌지 않아요.</p>
         </section>
         <MemberActions tel={tel} />
       </div>

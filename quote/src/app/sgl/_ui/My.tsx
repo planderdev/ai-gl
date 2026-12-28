@@ -100,7 +100,7 @@ export function WishBoard({ packages }: { packages: PublicPackage[] }) {
           <div className="sgl-grid">{seen.map((p) => <PackageCard key={p.id} pkg={p} />)}</div>
         </section>
       )}
-      <p className="sgl-small" style={{ marginTop: 28 }}>찜 · 최근 본 상품은 이 기기의 브라우저에만 저장됩니다. 다른 기기나 브라우저에서는 보이지 않아요.</p>
+      <p className="sgl-small" style={{ marginTop: 28 }}>찜 · 최근 본 상품은 이 기기에서만 보여요.</p>
     </>
   );
 }

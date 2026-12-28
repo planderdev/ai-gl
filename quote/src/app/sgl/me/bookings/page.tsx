@@ -27,7 +27,7 @@ export default async function MyBookingsPage() {
     <MeShell me={me} active="bookings">
       {bookings.length === 0 && (
         <div className="sgl-empty">
-          <b>담긴 예약이 아직 없어요</b>로그인한 채 예약하면 여기에 저절로 담기고, 이미 한 예약은 아래에서 예약번호로 가져올 수 있어요.
+          <b>담긴 예약이 아직 없어요</b>이미 한 예약은 아래에서 예약번호로 가져올 수 있어요.
           <p className="sgl-me__cta"><Link className="sgl-btn" href="/#stays">골프여행 상품 보기</Link></p>
         </div>
       )}
@@ -43,14 +43,14 @@ export default async function MyBookingsPage() {
       })}
       <section className="sgl-me__section" aria-labelledby="me-claim">
         <details className="sgl-fold" open={bookings.length === 0}>
-          <summary id="me-claim"><span><b>예약 가져오기</b><small>로그인하지 않고 한 예약, 전화 · 상담으로 진행한 예약을 예약번호로 담습니다</small></span></summary>
+          <summary id="me-claim"><span><b>예약 가져오기</b><small>예약번호로 예약을 내역에 담습니다</small></span></summary>
           <div className="sgl-fold__body">
             <ClaimBookingForm tel={tel} />
             <p className="sgl-small" style={{ margin: "14px 0 0" }}>예약번호는 예약 접수 화면과 예약 확정서에 있습니다. 모르시면 고객센터 <a href={`tel:${tel}`}><b>{tel}</b></a>로 문의해 주세요.</p>
           </div>
         </details>
       </section>
-      <p className="sgl-small" style={{ marginTop: 28 }}>예약 변경 · 취소는 고객센터({tel})나 카카오톡 상담으로 요청해 주세요. 담당자가 확인한 뒤 도와드립니다.</p>
+      <p className="sgl-small" style={{ marginTop: 28 }}>예약 변경 · 취소는 고객센터({tel})나 카카오톡 상담으로 요청해 주세요.</p>
     </MeShell>
   );
 }

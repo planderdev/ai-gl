@@ -31,7 +31,7 @@ export default async function MyInquiriesPage() {
         </div>
         {list.length === 0 ? (
           <div className="sgl-empty">
-            <b>남긴 문의가 아직 없어요</b>로그인한 채 상담 문의를 남기면 접수 내용과 진행 상황이 여기에 담깁니다.
+            <b>남긴 문의가 아직 없어요</b>상담 문의를 남기면 진행 상황을 여기서 볼 수 있어요.
             <p className="sgl-me__cta"><Link className="sgl-btn" href="/sgl/consult">상담 문의하기</Link></p>
           </div>
         ) : (
@@ -60,7 +60,7 @@ export default async function MyInquiriesPage() {
           </div>
         )}
       </section>
-      <p className="sgl-small" style={{ marginTop: 28 }}>답변은 남겨 주신 연락처로 전화 · 카카오톡으로 드립니다. 급하시면 고객센터 <a href={`tel:${tel}`}><b>{tel}</b></a>로 연락해 주세요. 로그인하지 않고 남긴 문의는 여기에 보이지 않습니다.</p>
+      <p className="sgl-small" style={{ marginTop: 28 }}>답변은 남겨 주신 연락처로 전화 · 카카오톡으로 드립니다. 급하시면 고객센터 <a href={`tel:${tel}`}><b>{tel}</b></a>로 연락해 주세요.</p>
     </MeShell>
   );
 }
