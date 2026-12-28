@@ -21,20 +21,27 @@
     "seed:cms": "tsx scripts/seed-cms.ts",
     "hash-password": "tsx scripts/hash-password.ts",
     "set-account": "tsx scripts/set-account.ts",
-    "deploy:prod": "bash scripts/deploy-prod.sh"
+    "deploy:prod": "bash scripts/deploy-prod.sh",
+    "test:store": "tsx --test scripts/test-store.ts",
+    "store:pg": "tsx scripts/store-pg.ts",
+    "test:store:real": "STORE_TEST_REAL=1 tsx --test scripts/test-store.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
     "@vercel/blob": "^2.8.0",
+    "@vercel/functions": "^4.0.8",
     "exceljs": "^4.4.0",
     "next": "16.3.5",
+    "pg": "^8.23.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zod": "^4.6.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
