@@ -19,7 +19,7 @@ export const VIP_REGIONS = ["벳부", "다카마쓰", "마쓰야마", "후지", 
 export const VIP_CONSENT_VERSION = "2026-11-01.3";
 
 /**
- * 인스타그램 릴스로 공개된 혜택(1탄 11/1, 2탄 11/8, 3탄 11/14, 4탄 11/22, 5탄 11/29, 6탄 12/6, 7탄 12/13). CMS(vip-benefits)의 기본 항목이라
+ * 인스타그램 릴스로 공개된 혜택(1탄 11/1, 2탄 11/8, 3탄 11/14, 4탄 11/22, 5탄 11/29, 6탄 12/6, 7탄 12/13, 8탄 12/25 오픈 안내 릴스). CMS(vip-benefits)의 기본 항목이라
  * 스토어에 없어도 랜딩·관리자에 보이고, 관리자에서 저장하면 스토어 값이 우선한다. reveal_at 은 릴스 게시 시각.
  */
 export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
@@ -30,9 +30,13 @@ export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
     reveal_at: "2026-11-01T00:00",
     title: "벳부골프클럽 2인 단독 라운딩",
     highlight: "1년 내내 추가요금 면제",
-    before_text: "2인 라운딩 시 18홀당 1인 2만원 추가요금",
+    items: [
+      "벳부골프클럽 내 호텔 온천골프, 매일 9홀 추가 특전",
+      "18홀·27홀 모두 적용",
+    ],
+    before_text: "2인 라운딩 시 18홀·27홀 1인 2만원 추가요금",
     after_text: "추가요금 0원",
-    note: "1인 기준 18홀 5회면, 면제받는 추가요금이 연회비 10만원과 같아요.",
+    note: "1년 동안 10박을 이용하면 1인 20만원을 아낄 수 있어요. 연회비 10만원의 두 배예요.",
     image: "/sgl-vip/two-round.jpg",
     image_alt: "두 사람이 탄 카트가 페어웨이를 달리는 모습",
   },
@@ -44,7 +48,7 @@ export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
     title: "다카마쓰 골프여행 갈 때마다",
     highlight: "석식과 사누키 우동 무료",
     items: [
-      "석식 1회 무료 · 해물 가마솥밥과 사시미 세트",
+      "‘이쇼노쇼’ 석식 1회 무료 · 해물 가마솥밥과 사시미 세트",
       "원조 사누키 우동 1회 무료",
       "명문 사카이데CC, 세토내해를 바라보는 다카마쓰CC 지정 포함",
       "라운딩 후 가와라마치(시내) 하차까지",
@@ -60,6 +64,7 @@ export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
     title: "항공 포함 패키지 선택 시",
     highlight: "10만원 즉시 할인",
     items: [
+      "일본 모든 지역 항공 포함 패키지에 1회 적용",
       "가입하는 즉시 할인과 무료 혜택 이용",
       "벳부·마쓰야마·다카마쓰·미야자키·삿포로 등 지역별 무료 혜택도 함께",
     ],
@@ -81,7 +86,7 @@ export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
     ],
     before_text: "홈페이지 공지가 주중 1인 28.9만원",
     after_text: "주중 1인 24.9만원",
-    note: "12월 한정 특가예요. SGL 카카오톡 채널 고객 특가(26.9만원)보다도 2만원 더 저렴해요.",
+    note: "1년 내내 VIP 회원 전용 특가로 운영해요(연휴 기간 제외). 적힌 금액은 12월 요금이고, SGL 카카오톡 채널 고객 특가(26.9만원)보다도 2만원 더 저렴해요.",
     image: "/sgl-vip/jeju-laheune.jpg",
     image_alt: "제주 라헨느 골프장의 그린과 오름이 보이는 풍경",
   },
@@ -99,7 +104,7 @@ export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
     ],
     before_text: "1인 31.9만원",
     after_text: "1인 26.9만원부터",
-    note: "4인이 함께 가면 20만원이 할인돼요. SGL 카카오톡 채널 고객가는 29.9만원부터예요.",
+    note: "1년 내내 VIP 회원 전용 특가로 운영해요(연휴 기간 제외). 4인이 함께 가면 20만원이 할인돼요. SGL 카카오톡 채널 고객가는 29.9만원부터예요.",
     image: "/sgl-vip/fuji-snow.jpg",
     image_alt: "단풍 든 숲 너머로 보이는 눈 덮인 후지산",
   },
@@ -138,6 +143,20 @@ export const VIP_ANNOUNCED_BENEFITS: VipBenefit[] = [
     note: "10만원 할인은 세 번째 혜택이에요. 첫 항공 포함 패키지를 이용할 때 연회비만큼 할인돼요.",
     image: "/sgl-vip/beppu-course.jpg",
     image_alt: "울창한 숲으로 둘러싸인 벳부골프클럽의 그린과 벙커",
+  },
+  {
+    id: "benefit-8",
+    sort_order: 8,
+    status: "publish",
+    reveal_at: "2026-12-25T19:00",
+    title: "도쿄 5성급, 친잔소 도쿄 호텔",
+    highlight: "얼리버드 10% 할인",
+    items: [
+      "도쿄돔보다 넓은 정원을 품은 5성급 호텔",
+      "91일 전에 미리 예약하면 10% 할인",
+    ],
+    image: "/sgl-vip/chinzanso-tokyo.jpg",
+    image_alt: "정원과 연못에 둘러싸인 친잔소 도쿄 호텔",
   },
 ];
 
