@@ -19,7 +19,7 @@ export interface Hotel {
   updatedAt: string;
 }
 
-/** 골프장 요금표 한 행(기간별 평일/주말/연휴 1인 그린피, 엔) */
+/** 골프장 요금표 한 행(기간별 평일/주말/연휴 1인 그린피, 엔). 우선순위: 스타일을 고른 라운드의 스타일 행 → 일자별 요금(dateRates) → 기간 요금 */
 export interface GolfRatePeriod {
   label?: string;
   from: string;
@@ -38,6 +38,11 @@ export interface GolfCourse {
   holes: number;
   playStyle: string;
   periods: GolfRatePeriod[];
+  /**
+   * 일자별 요금 캘린더(플레이 날짜 YYYY-MM-DD → 1인 그린피 엔, 홀 수는 holes 기준). 골프장이 날짜마다 요금을 주는 경우
+   * (토요일과 일요일 요금이 다르거나 주마다 다른 골프장). 적힌 날은 기간 요금 대신 이 금액을 쓴다 — 스타일을 고른 라운드는 그 스타일의 기간 요금을 그대로 쓴다.
+   */
+  dateRates?: Record<string, number>;
   notes?: string;
   /** 상품 코드의 골프장 자리에 들어가는 코드(영문 대문자·숫자 2자) */
   code?: string;

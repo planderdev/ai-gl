@@ -268,7 +268,7 @@ export default async function GuidePage() {
         <p><Go href="/mng/masters">호텔·골프장·차량 단가</Go>에서 위쪽 지역 버튼을 누르면 그 지역 단가만 보입니다. 상품 구조 화면의 지역 제목 옆 <b>단가</b> 버튼으로도 바로 갑니다.</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li><b>호텔</b> — 요일별 1인 1박 단가(엔)를 넣습니다. 날짜마다 요금이 다른 호텔은 <b>일자별 요금</b>을 열어 한 줄에 하나씩 <code className="rounded bg-[var(--admin-surface-muted)] px-1">2026-12-01 11500</code> 형식으로 넣습니다. 적힌 날은 요일 단가 대신 이 금액을 씁니다.</li>
-          <li><b>골프장</b> — 이름을 눌러 펼치면 기간별 주중/주말/연휴 요금을 고칩니다. <b>스타일</b> 칸에 셀프플레이·캐디포함을 적으면 원가표에서 그 스타일을 고른 라운드에만 적용됩니다. 연말연시처럼 특별요금인 기간은 <b>+ 기간</b>으로 한 줄 추가한 뒤 ▲ 로 위로 올립니다. 날짜가 겹치면 위에 있는 줄이 먼저 적용됩니다.</li>
+          <li><b>골프장</b> — 이름을 눌러 펼치면 기간별 주중/주말/연휴 요금을 고칩니다. <b>스타일</b> 칸에 셀프플레이·캐디포함을 적으면 원가표에서 그 스타일을 고른 라운드에만 적용됩니다. 연말연시처럼 특별요금인 기간은 <b>+ 기간</b>으로 한 줄 추가한 뒤 ▲ 로 위로 올립니다. 날짜가 겹치면 위에 있는 줄이 먼저 적용됩니다. 토요일과 일요일 요금이 다르거나 날마다 요금이 다른 골프장은 기간 표 아래 <b>일자별 요금</b>을 열어 호텔처럼 한 줄에 하나씩 <code className="rounded bg-[var(--admin-surface-muted)] px-1">2027-04-03 13430</code> 형식으로 넣습니다. 적힌 날은 기간 요금 대신 이 금액을 씁니다(스타일을 고른 라운드는 그 스타일의 기간 요금).</li>
           <li><b>차량+지원비</b> — 출발 요일별 1인 금액(원)입니다.</li>
           <li><b>기본 설정</b> — 새 원가표의 기본 환율·마진과 일본 공휴일 목록입니다. 공휴일은 골프 연휴 요금 판정에 쓰입니다.</li>
         </ul>
@@ -340,7 +340,7 @@ export default async function GuidePage() {
             <thead><tr><th>항목</th><th>계산 방법</th></tr></thead>
             <tbody>
               <tr><td className="whitespace-nowrap font-bold">호텔 ¥</td><td>체크인일부터 숙박 구성 순서대로 1박씩, 그날 단가를 더합니다. 단가는 일자별 요금 → 시즌 구간 → 요일 단가 순으로 찾습니다.</td></tr>
-              <tr><td className="whitespace-nowrap font-bold">골프 ¥</td><td>라운드가 있는 날마다 그 골프장 요금표에서 평일/주말/연휴 요금을 골라 더합니다. 일본 공휴일은 연휴 요금입니다. 9홀이면 절반입니다.</td></tr>
+              <tr><td className="whitespace-nowrap font-bold">골프 ¥</td><td>라운드가 있는 날마다 그 골프장 요금표에서 평일/주말/연휴 요금을 골라 더합니다. 일본 공휴일은 연휴 요금입니다. 그날의 일자별 요금이 적혀 있으면 그 금액을 씁니다. 9홀이면 절반입니다.</td></tr>
               <tr><td className="whitespace-nowrap font-bold">차량 ₩</td><td>출발 요일에 해당하는 금액.</td></tr>
               <tr><td className="whitespace-nowrap font-bold">기타 원가 ₩</td><td>석식 등 고정 항목의 합. 엔으로 넣은 항목은 환율을 곱합니다.</td></tr>
               <tr><td className="whitespace-nowrap font-bold">항공 ₩</td><td>인디비 = 출발편 + 귀국편 운임. 그룹 = 그룹가 + 그 달의 유택. 현지착은 원가에 넣지 않습니다.</td></tr>

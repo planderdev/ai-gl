@@ -128,7 +128,7 @@ export const hotelSchema = z.object({
 export const golfCourseSchema = z.object({
   id: z.string().optional(), name: z.string().min(1), region: z.string().min(1), tel: z.string().optional(), holes: z.number().int().default(18), playStyle: z.string().default("셀프플레이"),
   periods: z.array(z.object({ label: z.string().optional(), from: z.string(), to: z.string(), weekday: z.number().nullable(), weekend: z.number().nullable(), holiday: z.number().nullable(), style: z.string().optional() })),
-  notes: z.string().optional(), code: masterCode,
+  dateRates: z.record(date, z.number()).optional(), notes: z.string().optional(), code: masterCode,
 });
 export const vehicleRuleSchema = z.object({ id: z.string().optional(), name: z.string().min(1), region: z.string().min(1), feesByWeekday: weekdayRates, memo: z.string().optional(), code: masterCode });
 /** 기초 코드를 고치는 동작(`/api/product-codes`). 형식 · 겹침 검사는 서비스(`products/codes-service.ts`)가 한다 */

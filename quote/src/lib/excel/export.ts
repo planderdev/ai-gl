@@ -336,7 +336,9 @@ export function addGolfSheet(wb: ExcelJS.Workbook, courses: GolfCourse[], title 
     }
     if (r - 1 > start) { ws.mergeCells(start, 1, r - 1, 1); ws.mergeCells(start, 8, r - 1, 8); }
     ws.getCell(start, 1).value = cse.tel ? `${cse.name}\nTEL ${cse.tel}` : cse.name;
-    ws.getCell(start, 8).value = cse.notes ?? "";
+    // 일자별 요금이 있는 골프장은 기타사항에 알린다(열 배치는 그대로 — 표의 기간 요금만 보고 계산하면 틀리는 날이 있다)
+    const cal = Object.keys(cse.dateRates ?? {}).sort();
+    ws.getCell(start, 8).value = [cal.length ? `일자별 요금 ${cal.length}일(${cal[0]}~${cal.at(-1)}) — 그 날은 기간 요금 대신 일자별 금액` : "", cse.notes ?? ""].filter(Boolean).join("\n");
     ws.getCell(start, 8).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
   }
   [26, 6, 22, 12, 12, 12, 12, 48].forEach((w, i) => (ws.getColumn(i + 1).width = w));

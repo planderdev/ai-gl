@@ -70,11 +70,13 @@ export default function ProductComposition({ product: p, ctx, courses }: { produ
           {rounds.map((r, i) => {
             const c = coursesById.get(r.courseId);
             const s = sample(c, r.style);
+            // 일자별 요금은 스타일을 고른 라운드(그 스타일의 행이 있는)에는 쓰지 않는다 — engine.golfRate 와 같은 기준
+            const days = c && !(r.style && c.periods.some((x) => x.style === r.style)) ? Object.keys(c.dateRates ?? {}).sort() : [];
             return (
               <p key={i}>
                 <span className="admin-chip admin-chip--gray mr-1.5">{i + 1}R · {r.day}일차</span>
                 <b>{c?.name ?? "골프장 미지정"}</b> {r.holes}H{r.style ? <span className="ml-1 text-[var(--admin-text-muted)]">({r.style})</span> : null}
-                {s && <span className="ml-2 text-xs text-[var(--admin-text-muted)]">주중 {yen(s.wk)} / 주말·연휴 {yen(s.we)}</span>}
+                {s && <span className="ml-2 text-xs text-[var(--admin-text-muted)]">{days.length ? `일자별 요금 ${days[0].slice(2)}~${days.at(-1)!.slice(2)} (${days.length}일) · 출발일 무렵 ` : ""}주중 {yen(s.wk)} / 주말·연휴 {yen(s.we)}</span>}
               </p>
             );
           })}

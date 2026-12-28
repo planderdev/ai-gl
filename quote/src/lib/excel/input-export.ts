@@ -280,7 +280,7 @@ export async function buildInputWorkbook(d: InputWorkbookData): Promise<Buffer> 
   const wk = (r: Record<number, number>) => { const u = [...new Set(Object.values(r))]; return u.length === 1 ? `전 요일 ${u[0].toLocaleString("ko-KR")}` : WEEKDAY_HEADERS.map((w, i) => `${w} ${r[i].toLocaleString("ko-KR")}`).join(" · "); };
   const ref = [
     ...d.hotels.map((h) => ({ region: h.region, kind: "호텔", name: h.name, summary: `${wk(h.nightlyRates)}엔${h.dateRates && Object.keys(h.dateRates).length ? ` · 일자별 요금 ${Object.keys(h.dateRates).length}일` : ""}` })),
-    ...d.courses.map((c) => ({ region: c.region, kind: "골프장", name: c.name, summary: c.periods.slice(0, 4).map((p) => `${p.style ? `[${p.style}] ` : ""}${p.from || "?"}~${p.to || "?"} ${p.weekday ?? "-"}/${p.weekend ?? "-"}`).join("  ·  ") + (c.periods.length > 4 ? `  외 ${c.periods.length - 4}줄` : "") })),
+    ...d.courses.map((c) => ({ region: c.region, kind: "골프장", name: c.name, summary: c.periods.slice(0, 4).map((p) => `${p.style ? `[${p.style}] ` : ""}${p.from || "?"}~${p.to || "?"} ${p.weekday ?? "-"}/${p.weekend ?? "-"}`).join("  ·  ") + (c.periods.length > 4 ? `  외 ${c.periods.length - 4}줄` : "") + (c.dateRates && Object.keys(c.dateRates).length ? `  ·  일자별 요금 ${Object.keys(c.dateRates).length}일` : "") })),
     ...d.vehicles.map((v) => ({ region: v.region, kind: "차량", name: v.name, summary: `${wk(v.feesByWeekday)}원` })),
   ].sort((a, b) => a.region.localeCompare(b.region, "ko") || a.kind.localeCompare(b.kind, "ko") || a.name.localeCompare(b.name, "ko"));
   bodyRows(ws, 3, refCols, ref, 0);

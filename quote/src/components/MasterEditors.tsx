@@ -103,7 +103,7 @@ function WeekdayMasterEditor<T extends { id: string; name: string; region: strin
             {calendar && (
               <div className="mt-1 text-xs">
                 <button type="button" className="text-[var(--admin-primary)] hover:underline" onClick={() => setCal((c) => { const n = { ...c }; if (it.id in n) delete n[it.id]; else n[it.id] = toLines(d.dateRates); return n; })}>
-                  <i className="ri-calendar-2-line" /> 일자별 요금 {Object.keys(d.dateRates ?? {}).length ? `${Object.keys(d.dateRates!).length}일 (${Object.keys(d.dateRates!).sort()[0]} ~ ${Object.keys(d.dateRates!).sort().at(-1)})` : "없음"} {it.id in cal ? "▲" : "▼"}
+                  <i className="ri-calendar-2-line" /> 일자별 요금 {calendarText(d.dateRates) || "없음"} {it.id in cal ? "▲" : "▼"}
                 </button>
                 {it.id in cal && (
                   <div className="mt-1 grid gap-2 md:grid-cols-[1fr_180px]">
@@ -138,23 +138,29 @@ const yen = (n?: number | null) => n?.toLocaleString() ?? "-";
 const PRICE_LABEL = { weekday: "주중", weekend: "주말", holiday: "연휴" } as const;
 /** 목록에 보이는 기간 한 줄(첫 기간 — 위에 있는 기간이 먼저 적용된다) */
 const periodText = (c: GolfCourse) => { const p0 = c.periods[0]; return p0 ? `${p0.style ? `[${p0.style}] ` : ""}${p0.from}~${p0.to}${c.periods.length > 1 ? ` 외 ${c.periods.length - 1}` : ""}` : "-"; };
+/** 일자별 요금이 있으면 "193일 (2027-03-22 ~ 2027-09-30)" — 호텔 · 골프장 공용 */
+const calendarText = (r?: Record<string, number>) => { const days = Object.keys(r ?? {}).sort(); return days.length ? `${days.length}일 (${days[0]} ~ ${days.at(-1)})` : ""; };
 
 /**
  * 골프장 요금표. 표가 놓인 자리의 폭(컨테이너 쿼리 — 화면 폭이 아니라 사이드바를 뺀 실제 자리)에 따라 모양이 바뀐다(2026-12-28 사용자 지시 “휴대폰 폭 골프장 표 가로 넘침”):
  * - 목록: 42rem 이상이면 9칸 표, 그보다 좁으면 이름 아래에 지역 · 기간 · 요금을 줄로 적는다(칸을 숨길 뿐 표는 그대로다).
  * - 편집: 48rem 이상이면 기간 표(한 줄에 한 기간), 그보다 좁으면 기간마다 카드(칸 이름 + 입력)로 쌓는다. 같은 입력을 CSS 로만 다시 놓는다(입력을 두 벌 만들지 않는다).
  * 입력 칸의 고유 폭(약 170px)이 표 · 격자를 밀어 화면보다 넓어지지 않게, 좁은 모양에서는 칸을 w-full · minmax(0, …) 로 둔다.
+ * 일자별 요금(dateRates — 2026-12-28 벳부 요금표를 받으며 더함): 토요일과 일요일 요금이 다르거나 날마다 다른 골프장은 기간 표 아래에 호텔과 같은 방식(한 줄에 날짜 금액)으로 적는다.
  */
 export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; region?: string; regions: string[] }) {
   const { run, msg } = useSave();
   const [drafts, setDrafts] = useState<Record<string, GolfCourse>>(() => Object.fromEntries(items.map((i) => [i.id, i])));
   const [open, setOpen] = useState<string | null>(null);
+  const [cal, setCal] = useState<string | null>(null); // 열어 둔 골프장의 일자별 요금 글상자(null = 접힘)
+  /** 편집 칸을 열고 닫는다. 일자별 요금 글상자는 접는다 — 다시 열 때 예전에 적던 글자가 아니라 지금 값에서 시작하게 */
+  const show = (key: string | null) => { setOpen(key); setCal(null); };
   const upd = (id: string, patch: Partial<GolfCourse>) => setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? items.find((i) => i.id === id)!), ...patch } }));
   const blank: GolfCourse = { id: "", name: "", region: region ?? items[0]?.region ?? regions[0] ?? "", holes: 18, playStyle: "셀프플레이", periods: [{ from: "2026-01-01", to: "2026-12-31", weekday: 0, weekend: 0, holiday: 0 }], updatedAt: "" };
   const list = [...items.map((i) => drafts[i.id] ?? i), ...(drafts["__new"] ? [drafts["__new"]] : [])];
   return (
     <section className="card space-y-2">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:flex-nowrap"><h2 className="font-bold">골프장 요금표 (1인 그린피, 엔)</h2><span className="order-last basis-full text-xs text-neutral-500 md:order-none md:basis-auto">플레이 날짜가 속한 기간의 평일/주말/연휴(일본 공휴일) 단가 × 홀수/18 · 스타일을 적은 행은 원가표 라운드가 그 스타일을 골랐을 때만 적용</span><span className="ml-auto text-xs text-neutral-500">{msg}</span><button className="btn-ghost shrink-0" onClick={() => { setDrafts({ ...drafts, __new: blank }); setOpen("__new"); }}>+ 골프장</button></div>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:flex-nowrap"><h2 className="font-bold">골프장 요금표 (1인 그린피, 엔)</h2><span className="order-last basis-full text-xs text-neutral-500 md:order-none md:basis-auto">플레이 날짜가 속한 기간의 평일/주말/연휴(일본 공휴일) 단가 × 홀수/18 · 일자별 요금을 적은 날은 그 금액 · 스타일을 적은 행은 원가표 라운드가 그 스타일을 골랐을 때만 적용</span><span className="ml-auto text-xs text-neutral-500">{msg}</span><button className="btn-ghost shrink-0" onClick={() => { setDrafts({ ...drafts, __new: blank }); show("__new"); }}>+ 골프장</button></div>
       <datalist id="golf-styles"><option value="셀프플레이" /><option value="캐디포함" /></datalist>
       <div className="@container">
       <table className="w-full text-sm">
@@ -163,10 +169,10 @@ export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; re
           {list.map((c) => { const key = c.id || "__new"; const p0 = c.periods[0]; const isOpen = open === key; return (
             <tr key={key} className="border-t border-neutral-100 align-top">
               <td colSpan={isOpen ? 9 : 1} className="py-1.5">
-                {!isOpen ? <><button className="text-left font-medium hover:underline" onClick={() => setOpen(key)}>{c.name}</button>{c.code ? <span className="ml-1.5 rounded border border-neutral-200 px-1 font-mono text-[11px] font-bold text-neutral-600" title="상품 코드에 들어가는 골프장 코드">{c.code}</span> : null}
+                {!isOpen ? <><button className="text-left font-medium hover:underline" onClick={() => show(key)}>{c.name}</button>{c.code ? <span className="ml-1.5 rounded border border-neutral-200 px-1 font-mono text-[11px] font-bold text-neutral-600" title="상품 코드에 들어가는 골프장 코드">{c.code}</span> : null}
                   <div className="mt-1 space-y-0.5 text-xs text-neutral-500 @2xl:hidden">
                     <div>{[c.region, c.tel, `${c.holes}홀`].filter(Boolean).join(" · ")}</div>
-                    <div>{periodText(c)}</div>
+                    <div>{periodText(c)}{c.dateRates && calendarText(c.dateRates) ? ` · 일자별 ${calendarText(c.dateRates)}` : ""}</div>
                     <div className="tabular-nums text-neutral-800">주중 {yen(p0?.weekday)} · 주말 {yen(p0?.weekend)} · 연휴 {yen(p0?.holiday)}</div>
                   </div></> : (
                   <div className="space-y-2 rounded bg-neutral-50 p-2">
@@ -198,15 +204,26 @@ export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; re
                           </td>
                         </tr>))}
                     </tbody></table>
+                    <div className="text-xs">
+                      <button type="button" className="text-left text-[var(--admin-primary)] hover:underline" onClick={() => setCal((t) => (t == null ? toLines(c.dateRates) : null))}>
+                        <i className="ri-calendar-2-line" /> 일자별 요금 {calendarText(c.dateRates) || "없음"} {cal != null ? "▲" : "▼"}
+                      </button>
+                      {cal != null && (
+                        <div className="mt-1 grid gap-2 @3xl:grid-cols-[minmax(0,1fr)_240px]">
+                          <textarea rows={8} value={cal} aria-label="일자별 요금" onChange={(e) => { setCal(e.target.value); upd(key, { dateRates: fromLines(e.target.value) }); }} className="w-full min-w-0 font-mono" placeholder={"2027-04-03 13430\n2027-04-04 12430"} />
+                          <p className="text-neutral-500">한 줄에 <b>플레이 날짜 금액</b>(1인 그린피, 엔). 여기 적힌 날은 위의 기간 요금 대신 이 금액을 씁니다. 토요일과 일요일 요금이 다르거나 날마다 요금이 다른 골프장에 씁니다. 스타일을 고른 라운드에는 그 스타일의 기간 요금이 그대로 적용됩니다.</p>
+                        </div>
+                      )}
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <button className="btn-ghost" onClick={() => upd(key, { periods: [...c.periods, { from: p0?.to ?? "", to: p0?.to ?? "", weekday: p0?.weekday ?? 0, weekend: p0?.weekend ?? 0, holiday: p0?.holiday ?? 0 }] })}>+ 기간</button>
-                      <button className="btn" onClick={() => run(() => post("/api/golf-courses", { ...c, id: c.id || undefined })).then(() => { setOpen(null); if (key === "__new") setDrafts((d) => { const n = { ...d }; delete n.__new; return n; }); })}>저장</button>
+                      <button className="btn" onClick={() => run(() => post("/api/golf-courses", { ...c, id: c.id || undefined })).then(() => { show(null); if (key === "__new") setDrafts((d) => { const n = { ...d }; delete n.__new; return n; }); })}>저장</button>
                       {c.id && <button className="btn-ghost" onClick={() => confirm(`${c.name} 삭제?`) && run(() => post(`/api/golf-courses/${c.id}`, undefined, "DELETE"))}>삭제</button>}
-                      <button className="btn-ghost" onClick={() => setOpen(null)}>닫기</button>
+                      <button className="btn-ghost" onClick={() => show(null)}>닫기</button>
                     </div>
                   </div>)}
               </td>
-              {!isOpen && <><td className="hidden @2xl:table-cell">{c.region}</td><td className="hidden text-xs @2xl:table-cell">{c.tel}</td><td className="hidden @2xl:table-cell">{c.holes}</td><td className="hidden text-xs @2xl:table-cell">{periodText(c)}</td><td className="hidden pl-2 text-right tabular-nums @2xl:table-cell">{yen(p0?.weekday)}</td><td className="hidden pl-2 text-right tabular-nums @2xl:table-cell">{yen(p0?.weekend)}</td><td className="hidden pl-2 text-right tabular-nums @2xl:table-cell">{yen(p0?.holiday)}</td><td className="whitespace-nowrap py-1.5 pl-2 text-right @2xl:py-0"><button className="text-xs text-neutral-500 hover:underline" onClick={() => setOpen(key)}>편집</button></td></>}
+              {!isOpen && <><td className="hidden @2xl:table-cell">{c.region}</td><td className="hidden text-xs @2xl:table-cell">{c.tel}</td><td className="hidden @2xl:table-cell">{c.holes}</td><td className="hidden text-xs @2xl:table-cell">{periodText(c)}{c.dateRates && calendarText(c.dateRates) ? <span className="block text-[var(--admin-primary)]">일자별 {calendarText(c.dateRates)}</span> : null}</td><td className="hidden pl-2 text-right tabular-nums @2xl:table-cell">{yen(p0?.weekday)}</td><td className="hidden pl-2 text-right tabular-nums @2xl:table-cell">{yen(p0?.weekend)}</td><td className="hidden pl-2 text-right tabular-nums @2xl:table-cell">{yen(p0?.holiday)}</td><td className="whitespace-nowrap py-1.5 pl-2 text-right @2xl:py-0"><button className="text-xs text-neutral-500 hover:underline" onClick={() => show(key)}>편집</button></td></>}
             </tr>); })}
         </tbody>
       </table>

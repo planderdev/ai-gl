@@ -31,12 +31,15 @@ export function hotelNightRate(hotel: Hotel, date: string): number {
 }
 
 /**
- * 골프장 기간표에서 해당 일자·요일타입 그린피.
+ * 그 날짜의 그린피(1인, 골프장 홀 수 기준). 일자별 요금 → 기간표의 요일타입(평일·주말·연휴) 요금 순.
  * 스타일을 지정하면 그 스타일 행만, 지정하지 않으면 스타일 없는 행만 본다(없으면 전체).
+ * 일자별 요금은 스타일이 없는 값이라, 고른 스타일의 행이 있는 라운드에는 쓰지 않는다(캐디포함을 고른 라운드에 셀프 요금이 들어가지 않게).
  */
 export function golfRate(course: GolfCourse, date: string, holidays: Set<string>, style?: string): number {
   const type = dayTypeOf(date, holidays);
   const styled = style ? course.periods.filter((p) => p.style === style) : [];
+  const byDate = styled.length ? undefined : course.dateRates?.[date];
+  if (byDate != null) return byDate;
   const plain = course.periods.filter((p) => !p.style);
   const pool = styled.length ? styled : plain.length ? plain : course.periods;
   const period = pool.find((p) => inRange(date, p.from, p.to)) ?? pool[0];
