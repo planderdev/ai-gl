@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 로컬 데이터 폴더(gitignore) — 저장소에 없는 실험 스크립트 · 백업이 놓일 수 있어 검사하지 않는다.
+    ".data/**",
   ]),
 ]);
 

@@ -724,7 +724,8 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
   - 아이디는 한글도 된다(공백 · 콜론 · 콤마 · 등호 불가, 40자까지). 견줄 때 앞뒤 공백을 떼고 소문자 · 합친 한글(NFC)로 맞춘다(`normId`). 표시 이름은 보이는 이름일 뿐이다 — 로그인 허용 · 역할(`LOGIN_ADMIN_IDS`) · 본인 결재 금지는 아이디로만 본다. 이미 남은 이력 · 메모의 이름은 바뀌지 않는다(그때의 이름이 글자로 적혀 있다).
   - 화면에서 계정을 만들거나 본인이 비밀번호를 바꾸는 기능은 없다(비밀번호는 이 명령을 돌리는 사람이 정해 전달한다). 로컬 `.env.local` 에 해시를 적을 때는 `$` 를 `\$` 로 적는다(Next 가 `$이름` 을 다른 변수로 바꿔 읽는다 — Vercel 환경 변수는 그대로 적는다).
 - 크롤러는 배포 서버에서 실행되지 않는다(Chrome 없음). 로컬에서 `npm run crawl -- --all --server https://ai-gl.vercel.app --api-key <CRAWLER_API_KEY>`.
-- 재배포: `vercel deploy --prod --yes`. 환경변수 확인: `vercel env ls`.
+- 재배포: `main` 에 푸시한 뒤 `npm --prefix quote run deploy:prod`(저장소 루트에서 — `quote/` 안이라면 `npm run deploy:prod`). `scripts/deploy-prod.sh` 가 ① 작업 트리가 깨끗한지 ② 지금 커밋이 `origin/main` 과 같은지 확인한 뒤에만 저장소 루트에서 `vercel deploy --prod --yes` 를 돌린다(CLI 는 커밋이 아니라 그 폴더를 그대로 올리므로, 커밋하지 않은 변경이나 뒤처진 폴더가 운영에 올라가지 않게). 확인만 하려면 `-- --check`. 워크트리에서는 메인 폴더의 `.vercel/project.json` 을 읽어 쓴다. 환경변수 확인: `vercel env ls`.
+- Node 버전은 24 로 맞춘다(`package.json` 의 `engines` — Vercel 빌드와 로컬이 같은 버전을 쓴다). 린트는 로컬 데이터 폴더(`.data/`)를 검사하지 않는다.
 - 자체 문의폼(`/sgl-inquiry`)은 환경 변수가 필요 없다. 설정 › 고객 사이트 › 문의폼 공개를 켜면 열린다.
 - 문의 접수 알림톡(설정 › 알림 설정)을 쓰려면 솔라피에서 만든 API Key · API Secret 을 `SOLAPI_API_KEY` · `SOLAPI_API_SECRET` 에 넣고 재배포한다(`vercel env add SOLAPI_API_KEY production --sensitive` — 값은 저장소 · 문서 · 설정 화면에 적지 않는다). 넣기 전에는 스위치를 켜도 보내지 않고 발송 기록에 ‘솔라피 키 또는 발신프로필 없음’으로 남는다. 순서: 솔라피 가입 → 카카오톡 채널을 발신프로필로 연결 → 설정 화면의 권장 문안 두 개를 알림톡 템플릿으로 등록 · 검수 → 환경 변수 두 개 → 설정 화면에 발신프로필 ID · 템플릿 ID · 담당자 번호 저장 → 시험 발송 → 스위치 켜기. `SOLAPI_API_URL` 은 로컬 시험용이고 운영 빌드에서는 읽지 않는다.
 - 업무 에이전트의 AI 채팅을 쓰려면 `ANTHROPIC_API_KEY` 를 넣고 재배포한 뒤 설정 › 에이전트 설정에서 켠다(열쇠는 사용자가 넣는다 — 넣기 전에는 AI 채팅만 닫히고 브리핑 · 다음 할 일 · 검수는 그대로 동작한다). 채팅 주소(`/api/agent/chat`)는 한 번에 최대 300초까지 돈다.
