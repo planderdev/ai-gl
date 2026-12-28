@@ -715,7 +715,7 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 
 ## 배포 (Vercel)
 - 프로젝트: `planderdevs-projects/ai-gl` → https://ai-gl.ai (자체 도메인, 2026-12-08 연결 — 도메인은 클라이언트 명의, DNS 는 카페24. 연결 기록은 저장소 루트 `CLAUDE.md` 의 프로젝트 카드). Vercel 기본 주소 https://ai-gl.vercel.app 은 화면을 자체 도메인으로 넘기고 `/api/…` 만 그대로 받는다
-- 저장소: Vercel Blob(비공개 스토어 `ai-gl-data`) — `BLOB_READ_WRITE_TOKEN` 이 있으면 `src/lib/store/blob-collection.ts` 가 `.data` 대신 사용. 최초 데이터는 `npm run seed:blob`(로컬 `.data` 업로드, `--force` 로 덮어쓰기).
+- 저장소: Vercel Blob(비공개 스토어 `ai-gl-data`) — `BLOB_READ_WRITE_TOKEN` 이 있으면 `src/lib/store/blob-collection.ts` 가 `.data` 대신 사용. 최초 데이터는 `npm run seed:blob`(로컬 `.data` 업로드, `--force` 로 덮어쓰기). Postgres(Supabase)로 옮길 준비가 돼 있고 운영은 아직 Blob 이다 — 아래 “데이터 저장소 (Blob · Postgres)”.
 - 접근 보호: `/mng/login` 에서 이름을 입력하면 서명 쿠키 세션(30일)이 발급된다(`src/lib/auth/session.ts`, `src/proxy.ts`). `LOGIN_ALLOWED_IDS`(콤마 구분 이메일)에 있는 계정만 로그인되며, `APP_PASSWORD` 를 설정하면 공용 비밀번호도 요구. 자기 비밀번호를 쓰는 계정은 `LOGIN_ACCOUNTS`(`아이디:해시` 콤마 구분)에 넣는다 — 해시는 `npm run -s hash-password -- <아이디>` 로 만들고(평문은 넣지 않음) `vercel env add LOGIN_ACCOUNTS --environment production --sensitive --force` 후 재배포. 서명 키는 `AUTH_SECRET`. 크롤러는 `CRAWLER_API_KEY` 헤더로 통과. 계정별 관리자 계정은 `LOGIN_ADMIN_IDS`(위 “계정 역할 · 권한”).
 - 관리자 화면 계정 하나씩 만들기(2026-12-26 사용자 요청): 계정 하나를 **환경 변수 한 쌍**으로 둔다 — `LOGIN_ACCOUNT_<꼬리>` = `아이디:해시`(Secret, 개별 비밀번호)와 `LOGIN_NAME_<꼬리>` = `아이디=표시 이름`(화면 · 이력 · 문서의 담당자 칸에 아이디 대신 보이는 이름, 예 ‘홍길동 부장’). `LOGIN_ACCOUNTS` · `LOGIN_NAMES`(여러 계정을 콤마로 이은 한 값)도 그대로 읽고, 같은 아이디가 양쪽에 있으면 계정별 변수가 앞선다. 만들고 · 고치고 · 지우는 일은 `npm run -s set-account` 로 한다(운영 Vercel 환경 변수를 바꾼다 — 비밀번호를 가진 사람이 자기 터미널에서 돌린다):
   - 만들기 · 고치기: `npm run -s set-account -- "아이디=표시 이름" …` — 계정마다 비밀번호를 화면에 보이지 않게 두 번 받고(8자 이상) 해시만 보낸다. 비밀번호 칸에서 Enter 만 누르면 비밀번호는 그대로 두고 이름만 적는다(직함이 바뀌었을 때 · 공용 비밀번호를 쓰는 계정에 이름만 붙일 때). 같은 아이디로 다시 돌리면 같은 변수를 덮어쓴다(비밀번호 바꾸기).
@@ -733,6 +733,37 @@ rowspan 셀을 펼치고, 표 앞 텍스트의 "■나리타 송영 / ＜하네�
 - 플러그 문의 고객 가져오기(고객 › 고객 분석)를 쓰려면 플러그의 비즈니스 설정 › 오픈 API 에서 만든 열쇠를 `PLUUUG_API_KEY` 에 넣고 재배포한다(`vercel env add PLUUUG_API_KEY production --sensitive` — 값은 사용자가 넣는다). 넣기 전에는 그 칸에 안내만 보인다. 열쇠가 있어도 설정 › 기본 설정의 ‘플러그 문의 보유 기간(개월)’을 적기 전에는 가져오기가 잠겨 있다(미리 보기만 된다).
 - 회원 로그인(카카오)을 쓰려면 카카오 디벨로퍼스(플랜더 카카오 계정)에서 앱을 만들고 ① 플랫폼 키 › REST API 키의 Redirect URI 에 `https://ai-gl.ai/api/public/sgl/auth/kakao/callback` 등록 ② 카카오 로그인 사용 설정 ③ 동의항목 ‘닉네임’ 필수 동의 를 한 뒤, REST API 키와 클라이언트 시크릿을 `KAKAO_REST_API_KEY` · `KAKAO_CLIENT_SECRET` 에 넣고 재배포한다(`vercel env add KAKAO_REST_API_KEY production --sensitive` — 값은 저장소 · 문서 · 화면에 적지 않는다). 그다음 설정 › 고객 사이트 › 회원 로그인 공개를 켠다. 위 “회원 로그인” 참고.
 - 문의폼 자동 접수(`POST /api/hooks/inquiries`)를 열려면 `INQUIRY_FORM_KEY`(충분히 긴 임의 값)를 넣고 재배포한다. 넣기 전에는 그 주소가 404 로 닫혀 있다. 값은 문의폼 서비스의 요청 헤더 `x-form-key` 에만 넣는다(저장소 · 문서에 적지 않는다).
+
+## 데이터 저장소 (Blob · Postgres)
+2026-12-28 사용자 결정으로 JSON 데이터를 Vercel Blob 에서 Supabase(Postgres · 서울)로 옮기기로 했다. **운영은 아직 Blob 이다** — 아래는 준비해 둔 것이고, 운영 전환은 사용자가 다시 확인한 뒤에 한다(결정 기록은 저장소 루트 `CLAUDE.md` 의 프로젝트 카드).
+- 데이터의 위치는 `storeDriver()`(`src/lib/store/collection.ts`)가 정한다: 환경 변수 `STORE_DRIVER` = `file`(로컬 `.data/*.json`) · `blob`(Vercel Blob) · `postgres`. **적지 않으면 지금까지와 같다** — `BLOB_READ_WRITE_TOKEN` 이 있으면 Blob, 없으면 로컬 파일. 모르는 값은 다른 저장소로 조용히 넘어가지 않고 오류로 멈춘다.
+- 이미지 · 여권 사본 같은 파일(`src/lib/store/files.ts`)은 드라이버와 상관없이 Blob 에 둔다(옮기지 않는다).
+- 화면 · 서비스 코드는 지금처럼 `collection()` · `recordCollection()` · `readDoc()` · `writeDoc()` 만 쓴다. 구현은 셋이다: 로컬 파일(`collection.ts`) · Blob(`blob-collection.ts`) · Postgres(`pg-collection.ts`, 연결 `pg.ts`, 테이블 정의 `pg-schema.ts`).
+- Postgres 의 구조(스키마 `aigl` — `STORE_PG_SCHEMA` 로 바꾼다):
+  - `docs`(collection · id · data · seq) 한 테이블에 모든 컬렉션의 건을 한 줄씩, `singletons` 에 설정 같은 단일 문서를 둔다. `collections` 는 그 컬렉션이 Blob 에서 통째 파일이었는지 건별 파일이었는지 적어 둔다(되돌릴 때 같은 모양으로 쓴다). `meta` 는 복사 기록 · ‘운영이 쓰는 중’ 표시.
+  - `data` 열은 `json` 이다(`jsonb` 가 아니다): 저장한 글자를 그대로 돌려줘 키 순서가 바뀌지 않는다. 저장된 값을 `JSON.stringify` 로 견주는 코드가 있다(`inquiries/flow.ts` 의 `isDefaultItinerary`) — `jsonb` 로 바꾸지 않는다.
+  - 한 건을 저장하면 그 줄만 바뀐다. Blob 의 통째 파일은 다시 읽어 통째로 덮어써서 거의 동시에 저장한 다른 건이 사라질 수 있었다. `replaceAll` 은 지금처럼 주어진 목록으로 통째로 맞춘다(없는 건은 지운다).
+  - 목록의 순서: 통째 파일이던 컬렉션은 넣은 순서(`seq` — 고쳐도 자리는 그대로, 지웠다 다시 넣으면 맨 뒤), 건별 파일이던 컬렉션은 id 순(Blob 의 경로 순과 같다).
+  - 이력(`docs_history` — 고치기 전 값): 트리거가 남긴다. 기본은 30일이고 **지운 건은 남기지 않으며 그 건의 이전 값도 함께 지운다**(개인정보가 든 자료는 삭제가 곧 파기다). 기준 자료(여행상품 · 호텔 · 골프장 · 차량 · 공지 · 분류 등 — `pg-schema.ts` 의 `HISTORY_RULES`)는 90일이고 지운 건도 남긴다. 운임 · 로그 · 여권 정보 · 에이전트 사용량은 남기지 않는다. 같은 내용으로 다시 저장하면 아무것도 남지 않는다. 기간이 지난 이력은 매일 03:17(한국 시각)에 지운다(pg_cron `aigl-purge-history`). 이력을 화면에서 보거나 되살리는 기능은 없다(SQL 로 본다). 보관 일수는 `history_rules` 테이블의 값이다 — 처음 넣은 뒤에는 코드가 덮어쓰지 않는다.
+  - 스키마 `aigl` 은 Supabase 의 Data API 에 열지 않는다(anon · authenticated · service_role 에 권한 없음, RLS 켬 · 정책 없음 — 공개 키로는 읽지 못한다). 앱은 데이터베이스 접속 주소로만 붙는다.
+- 연결(`pg.ts`): node-postgres 풀. Supabase 풀러의 Transaction mode 주소(포트 6543)를 쓴다 — 이름 붙인 prepared statement 를 쓰지 않고, 함수 인스턴스마다 연결은 최대 4개(`STORE_PG_POOL_MAX`). TLS 는 암호화만 한다(`STORE_PG_CA` 에 CA 인증서를 넣으면 서버 인증서도 검증한다). Vercel 에서는 `attachDatabasePool` 로 인스턴스가 쉴 때 연결을 정리한다.
+- 환경 변수: `STORE_DRIVER`, `STORE_DATABASE_URL`(없으면 `POSTGRES_URL` — 데이터베이스 비밀번호가 들어 있어 저장소 · 문서 · 화면에 적지 않고 로그에도 찍지 않는다. 사용자가 넣는다), 선택 `STORE_PG_SCHEMA`(기본 `aigl`) · `STORE_PG_POOL_MAX` · `STORE_PG_CA`.
+- 옮기고 · 맞춰 보고 · 되돌리는 명령(`scripts/store-pg.ts`, 논리는 `src/lib/store/pg-migrate.ts` — 화면에는 컬렉션 이름과 건수만 찍고 건의 내용 · id 는 찍지 않는다):
+```bash
+npm run -s store:pg -- set-url                           # 접속 주소를 화면에 보이지 않게 받아 quote/.env.store.local 에 적는다(이 PC 에만 — .gitignore 의 .env*)
+npm run -s store:pg -- copy-in  --schema aigl_rehearsal  # Blob → Postgres (Blob 은 읽기만 한다)
+npm run -s store:pg -- verify   --schema aigl_rehearsal  # Blob 과 Postgres 를 건마다 글자 그대로 견준다
+npm run -s store:pg -- adapters --schema aigl_rehearsal  # 앱이 쓰는 두 구현(Blob · Postgres)으로 읽은 목록이 순서까지 같은지
+npm run -s store:pg -- drop     --schema aigl_rehearsal  # 연습용 스키마 지우기(aigl 은 지우지 않는다)
+npm run -s store:pg -- copy-out --yes                    # Postgres → Blob (되돌릴 때 — Blob 의 JSON 을 덮어쓴다)
+```
+  - 그 밖에 `init`(테이블 만들기) · `status`(건수 · 복사 기록) · `changed-since <시각>`(그 뒤 Blob 에 쓰인 파일 — 전환 직전에 본다) · `live on|off`(‘운영이 쓰는 중’ 표시 — 켜 두면 `copy-in` · `drop` 이 거절된다).
+  - 접속 주소는 `STORE_DATABASE_URL` 이나 `.env.store.local`, Blob 토큰은 `BLOB_READ_WRITE_TOKEN` 이나 `.env.vercel.local` 에서 읽는다(워크트리에서 돌리면 저장소 본 폴더의 `quote/` 에서도 찾는다).
+  - `copy-in` 은 차 있는 스키마에는 `--replace` 가 있어야 다시 넣는다. 예전 통째 파일(`cms-bookings.json`)은 앱과 같은 규칙으로 합쳐 넣는다(건별 파일이 이긴다). `ai-gl/files/` · `ai-gl/secure/` 는 옮기지 않는다.
+  - `copy-out` 은 건별 컬렉션의 예전 통째 파일을 빈 배열로 비운다(비우지 않으면 Postgres 에서 지운 건이 예전 파일에서 되살아난다).
+- 시험: `npm run test:store` — 같은 시험을 로컬 파일 구현과 Postgres 구현에 돌려 동작이 같은지 보고, 이력 규칙과 복사 → 대조 → 되돌리기 왕복을 본다. 임시 폴더 + 내장 Postgres(PGlite) + 메모리 Blob 이라 운영 · Supabase 에 닿지 않는다. `npm run test:store:real` 은 같은 시험을 실제 Supabase 에(운영 드라이버 · 풀러를 거쳐) 돌린다 — 이름이 매번 다른 시험용 스키마 두 개를 만들어 쓰고 끝나면 지운다(`aigl` 과 Blob 은 건드리지 않는다).
+- 전환 순서(**운영 전환은 사용자 확인 뒤에만**): ① 리허설 — `copy-in` → `verify` → `adapters` → `drop`(연습용 스키마에 개인정보 사본을 남기지 않는다) ② Vercel 에 `STORE_DATABASE_URL` 입력(사용자) ③ 저장이 없는 시간에 `copy-in`(운영 스키마 `aigl`) → `verify` → `live on` ④ `STORE_DRIVER=postgres` 를 넣고 함수 리전을 서울(`icn1`)로 바꿔 배포 ⑤ 화면 확인. 그 사이 Blob 에 쓰인 것이 있는지는 `changed-since` 로 본다.
+- 되돌리기: `live off` → `copy-out --yes`(Postgres 의 지금 내용을 Blob 에 다시 쓴다 — 전환 뒤에 쌓인 변경까지 돌아간다) → `STORE_DRIVER` 를 지우고 배포. 전환 뒤에도 Blob 의 JSON 은 지우지 않고 둔다. `npm run seed:blob` 은 언제나 Blob 에 쓰므로 전환 뒤에는 쓰지 않는다(`STORE_DRIVER=postgres` 면 멈춘다).
 
 ## SGL 마스터 데이터 시드 (`scripts/seed-sgl-masters.ts`)
 ```bash

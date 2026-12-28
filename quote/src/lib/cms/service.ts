@@ -1,5 +1,5 @@
 import { blobReadJson, blobWriteJson } from "@/lib/store/blob-collection";
-import { collection, isBlobEnabled, nowIso, readDoc, recordCollection, writeDoc } from "@/lib/store/collection";
+import { collection, nowIso, readDoc, recordCollection, storeDriver, writeDoc } from "@/lib/store/collection";
 import { isFileName } from "@/lib/store/files";
 import { picksOf, sectionProblem } from "@/lib/sgl/section-rules";
 import { MEMBER_COLLECTION, MEMBER_LOCKED_FIELDS } from "@/lib/members/labels";
@@ -15,11 +15,12 @@ const seedsOf = (c: CollectionDef) => (c.seedItems ?? []) as CmsItem[];
 export const isSeedItem = (c: CollectionDef, id: string) => seedsOf(c).some((s) => s.id === id);
 /**
  * 건별 저장(perRecord)으로 바꾸기 전 단일 파일(Blob)에 남아 있는 항목. 로컬 파일 스토어는 같은 파일을 쓰므로 해당 없다.
+ * Postgres 로 옮길 때는 복사 스크립트가 같은 규칙으로 합쳐 넣으므로(`pg-migrate.ts`) 역시 해당 없다.
  * 건별 저장분이 우선하고, 관리자에서 저장하면 건별로 옮겨진다
  */
 const legacyCache = new Map<string, { at: number; items: CmsItem[] }>();
 async function legacyItems(c: CollectionDef): Promise<CmsItem[]> {
-  if (!c.perRecord || !c.legacySingle || !isBlobEnabled()) return [];
+  if (!c.perRecord || !c.legacySingle || storeDriver() !== "blob") return [];
   const hit = legacyCache.get(c.id);
   if (hit && Date.now() - hit.at < 30_000) return hit.items;
   const items = (await blobReadJson<CmsItem[]>(`cms-${c.id}`).catch(() => null)) ?? [];
