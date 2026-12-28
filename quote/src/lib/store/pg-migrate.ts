@@ -17,6 +17,18 @@ export interface JsonFiles {
   remove(pathname: string): Promise<void>;
 }
 
+/** 접두어 아래의 자료 JSON 만(이미지 · 여권 사본 같은 파일 `files/` · `secure/` 는 뺀다) */
+export function dataJson<F extends { pathname: string }>(list: F[], prefix: string): F[] {
+  const root = `${prefix.replace(/\/+$/, "")}/`;
+  return list.filter((f) => f.pathname.startsWith(root) && f.pathname.endsWith(".json") && !/^(files|secure)\//.test(f.pathname.slice(root.length)));
+}
+/** 목록에서 가장 늦게 쓰인 때(Blob 서버 시계). 쓴 때를 모르면 null */
+export function newestAt(list: { uploadedAt?: string }[]): string | null {
+  let max = 0;
+  for (const f of list) { const t = f.uploadedAt ? new Date(f.uploadedAt).getTime() : NaN; if (t > max) max = t; }
+  return max ? new Date(max).toISOString() : null;
+}
+
 export interface SnapshotCollection { kind: CollectionKind; items: { id: string; text: string }[] }
 export interface Snapshot {
   collections: Map<string, SnapshotCollection>;
@@ -25,6 +37,11 @@ export interface Snapshot {
   skipped: Map<string, number>;
   /** 사람이 봐야 하는 것: 앱이 읽는 모양과 어긋나 그대로 옮기면 전환 뒤 읽히는 내용이 달라질 파일(이름 · 건수만). 하나라도 있으면 넣지 않는다 */
   problems: Map<string, number>;
+  /**
+   * Blob 에서 읽었을 때: 그때 Blob 에 있던 자료 JSON 가운데 가장 늦게 쓰인 때(Blob 서버 시계).
+   * 이보다 늦게 쓰인 JSON 은 이 덩어리에 없을 수 있다 — PC 시계와 견주지 않으려고 Blob 의 시각을 그대로 적어 둔다.
+   */
+  blobMaxAt?: string | null;
 }
 /**
  * 컬렉션의 모양은 **코드가 읽는 방식**으로 정한다(Blob 에 놓인 모양이 아니라):
@@ -45,7 +62,9 @@ const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id 
  */
 export async function readBlobSnapshot(files: JsonFiles, prefix: string, shape: StoreShape, concurrency = 16): Promise<Snapshot> {
   const root = `${prefix.replace(/\/+$/, "")}/`;
-  const paths = (await files.list(root)).map((b) => b.pathname).filter((p) => p.startsWith(root)).sort();
+  const listed = await files.list(root);
+  const blobMaxAt = newestAt(dataJson(listed, prefix));
+  const paths = listed.map((b) => b.pathname).filter((p) => p.startsWith(root)).sort();
   const whole = new Map<string, string>(), records = new Map<string, string[]>();
   const skipped = new Map<string, number>(), problems = new Map<string, number>();
   for (const p of paths) {
@@ -65,7 +84,7 @@ export async function readBlobSnapshot(files: JsonFiles, prefix: string, shape: 
       texts.set(p, t);
     }));
   }
-  const snap: Snapshot = { collections: new Map(), singletons: new Map(), skipped, problems };
+  const snap: Snapshot = { collections: new Map(), singletons: new Map(), skipped, problems, blobMaxAt };
   // JSON.parse 의 오류 문구에는 원문 조각이 섞인다 — 이름만 남기고 다시 던진다
   const parseAt = (p: string, name: string): unknown => { try { return JSON.parse(texts.get(p)!); } catch { throw new Error(`[migrate] ${name}: JSON 으로 읽지 못한 파일이 있습니다`); } };
   const item = (v: unknown, name: string) => {
@@ -166,7 +185,7 @@ export async function loadSnapshot(sql: Sql, schema: string, snap: Snapshot, opt
     for (const [name, text] of snap.singletons) await query(`insert into ${t}.singletons (name, data) values ($1, $2::json)`, [name, text]);
     // dbAt = 이 묶음이 시작된 때(서버 시계) — 이 복사로 들어간 줄의 created_at 과 같고, 그 뒤의 저장은 이보다 늦다
     const [{ at }] = await query<{ at: string }>(`select to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`);
-    await writeMeta(sql, schema, "loaded", { at: new Date().toISOString(), dbAt: at, startedAt: opts.startedAt ?? null, source: opts.source ?? "blob", ...countsOf(snap) }, query);
+    await writeMeta(sql, schema, "loaded", { at: new Date().toISOString(), dbAt: at, startedAt: opts.startedAt ?? null, blobMaxAt: snap.blobMaxAt ?? null, source: opts.source ?? "blob", ...countsOf(snap) }, query);
   });
   return countsOf(snap);
 }
@@ -177,24 +196,37 @@ export async function dbTime(sql: Sql, backSeconds = 0): Promise<string> {
   return at;
 }
 
+/** 정의 지문의 묶음 이름 — status 가 묶음별 값을 함께 찍어 어디가 다른지 보이게 한다 */
+export const FINGERPRINT_PARTS: Record<string, string> = { col: "열", con: "제약", idx: "인덱스", trg: "트리거", fn: "함수", rls: "RLS · 정책", acl: "소유 · 권한", rule: "이력 규칙" };
 /**
- * 스키마 정의의 지문(열 · 기본값 · 인덱스 · 트리거 · 함수 본문 · 이력 규칙 · RLS). 같은 코드로 만든 스키마는 이름이 달라도 값이 같다 —
- * 먼저 만들어 둔 운영 스키마가 지금 코드의 정의와 같은지, 방금 만든 연습용 스키마와 견줘 본다(`create table if not exists` 는 다른 정의를 고치지 않는다).
+ * 스키마 정의의 지문. 같은 코드로(같은 역할이) 만든 스키마는 이름이 달라도 값이 같다 — 먼저 만들어 둔 운영 스키마가 지금 코드의 정의와 같은지,
+ * 방금 만든 연습용 스키마와 견줘 본다(`create table if not exists` 는 다른 정의를 고치지 않는다).
+ * 보는 것: 열(형식 · null · identity · 기본값) · 제약 · 인덱스 · 트리거(켜짐 · 부르는 함수) · 함수(본문 · 설정 · security definer) ·
+ * RLS(켜짐 · 강제 · 정책) · 소유 역할과 권한 · 이력 규칙. 시스템 카탈로그만 읽는다(권한에 따라 줄이 달라지는 information_schema 는 쓰지 않는다).
  */
-export async function schemaFingerprint(sql: Sql, schema: string): Promise<string> {
+export async function schemaFingerprint(sql: Sql, schema: string): Promise<{ all: string; parts: Record<string, string> }> {
   if (!isSchemaName(schema)) throw new Error("invalid schema name");
-  const [{ fp }] = await sql.query<{ fp: string | null }>(
-    `select md5(string_agg(line, E'\n' order by line)) as fp from (
-       select 'col ' || table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable || ' ' || coalesce(replace(column_default, $1::text, '§'), '') as line
-         from information_schema.columns where table_schema = $1::text
-       union all select 'idx ' || replace(indexdef, $1::text, '§') from pg_indexes where schemaname = $1::text
-       union all select 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgtype::text
-         from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = $1::text and not t.tgisinternal
-       union all select 'fn ' || p.proname || ' ' || md5(replace(p.prosrc, $1::text, '§')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = $1::text
-       union all select 'rls ' || c.relname || ' ' || c.relrowsecurity::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = $1::text and c.relkind = 'r'
+  const ns = `(select oid from pg_namespace where nspname = $1::text)`, x = (e: string) => `replace(${e}, $1::text, '§')`;
+  const rows = await sql.query<{ grp: string; fp: string }>(
+    `select split_part(line, ' ', 1) as grp, md5(string_agg(line, E'\n' order by line)) as fp from (
+       select 'col ' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull::text || ' [' || a.attidentity::text || '] ' || coalesce(${x("pg_get_expr(d.adbin, d.adrelid)")}, '') as line
+         from pg_attribute a join pg_class c on c.oid = a.attrelid left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+        where c.relnamespace = ${ns} and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
+       union all select 'con ' || c.relname || ' ' || o.conname || ' ' || ${x("pg_get_constraintdef(o.oid)")} from pg_constraint o join pg_class c on c.oid = o.conrelid where c.relnamespace = ${ns}
+       union all select 'idx ' || ${x("indexdef")} from pg_indexes where schemaname = $1::text
+       union all select 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgtype::text || ' ' || t.tgenabled::text || ' ' || ${x("t.tgfoid::regproc::text")}
+         from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = ${ns} and not t.tgisinternal
+       union all select 'fn ' || p.proname || ' ' || md5(${x("p.prosrc")}) || ' ' || p.prosecdef::text || ' ' || coalesce(p.proconfig::text, '') from pg_proc p where p.pronamespace = ${ns}
+       union all select 'rls ' || c.relname || ' ' || c.relrowsecurity::text || ' ' || c.relforcerowsecurity::text from pg_class c where c.relnamespace = ${ns} and c.relkind = 'r'
+       union all select 'rls policy ' || tablename || ' ' || policyname || ' ' || cmd || ' ' || roles::text || ' ' || coalesce(qual, '') || ' ' || coalesce(with_check, '') from pg_policies where schemaname = $1::text
+       union all select 'acl schema ' || pg_get_userbyid(nspowner) || ' ' || coalesce(nspacl::text, '') from pg_namespace where nspname = $1::text
+       union all select 'acl ' || c.relname || ' ' || pg_get_userbyid(c.relowner) || ' ' || coalesce(c.relacl::text, '') from pg_class c where c.relnamespace = ${ns} and c.relkind in ('r', 'S')
        union all select 'rule ' || collection || ' ' || keep_days::text || ' ' || keep_deleted::text from ${T(schema)}.history_rules
-     ) x`, [schema]);
-  return (fp ?? "").slice(0, 12);
+     ) x group by 1 order by 1`, [schema]);
+  const parts: Record<string, string> = {};
+  for (const k of Object.keys(FINGERPRINT_PARTS)) parts[k] = (rows.find((r) => r.grp === k)?.fp ?? "-").slice(0, 6);
+  const [{ all }] = await sql.query<{ all: string }>(`select md5($1::text) as all`, [Object.entries(parts).map(([k, v]) => `${k}:${v}`).join(" ")]);
+  return { all: all.slice(0, 12), parts };
 }
 
 /** 마지막 복사 뒤에 스키마에 쓰인 흔적의 수(새로 생기거나 고쳐진 건 + 달라진 건수). 복사 기록이 없으면 -1 */

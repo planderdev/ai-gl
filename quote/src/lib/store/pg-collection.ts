@@ -14,7 +14,6 @@ export type CollectionKind = "file" | "record";
 
 const TTL_MS = 5_000;
 const parse = <T>(v: unknown): T => (typeof v === "string" ? JSON.parse(v) : v) as T;
-/** id 로 쓸 수 없는 글자: NUL(텍스트 열에 담지 못한다) · 짝 잃은 서러게이트(UTF-8 로 적지 못한다) */
 /** 교착 · 직렬화 실패 — 그 문장(묶음) 전체가 취소된 것이라 다시 해도 된다. Blob 은 이런 때 오류 없이 마지막 저장이 이겼다 */
 const RETRY_CODES = new Set(["40P01", "40001"]);
 async function retrying<R>(fn: () => Promise<R>): Promise<R> {
@@ -26,6 +25,7 @@ async function retrying<R>(fn: () => Promise<R>): Promise<R> {
     }
   }
 }
+/** id 로 쓸 수 없는 글자: NUL(텍스트 열에 담지 못한다) · 짝 잃은 서러게이트(UTF-8 로 적지 못한다) */
 export const isStorableId = (id: unknown): id is string =>
   typeof id === "string" && id.length > 0 && !id.includes("\u0000") && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(id);
 

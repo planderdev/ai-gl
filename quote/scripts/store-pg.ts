@@ -168,9 +168,10 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
   const { pgSql, pgEnd } = await import("../src/lib/store/pg");
   const prefix = (values.get("--prefix") ?? process.env.BLOB_PREFIX ?? "ai-gl").replace(/\/+$/, "");
   if (!prefix) throw new Stop("Blob 접두어(--prefix · BLOB_PREFIX)가 비어 있습니다.");
-  /** PC 시계와 Blob · 데이터베이스 서버 시계가 어긋나도 놓치지 않게 두는 여유 */
+  /** 안내로 찍는 명령에 같은 접두어가 실리게(옵션으로 준 때만 — 환경 변수는 그 셸에서 그대로 읽힌다) */
+  const prefixOpt = values.has("--prefix") ? ` --prefix ${prefix}` : "";
+  /** copy-out 의 ‘읽기 시작’(서버 시계)에 두는 여유 — 읽기 전에 시작해 읽은 뒤에 끝난 저장도 changed-since --pg 에 잡히게 */
   const MARGIN_S = 120;
-  const back = (iso: string) => new Date(new Date(iso).getTime() - MARGIN_S * 1000).toISOString();
   const shape = storeShape();
   const fmt = (c: { collections: number; docs: number; singletons: number }) => `컬렉션 ${c.collections}개 · ${c.docs}건 · 단일 문서 ${c.singletons}개`;
   const notes = (snap: { skipped: Map<string, number>; problems: Map<string, number> }) => {
@@ -185,11 +186,14 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
   if (!usesDb) {
     if (values.has("--schema")) throw new Stop("Blob 쪽 changed-since 에는 --schema 를 쓰지 않습니다(Postgres 쪽은 --pg 를 붙입니다).");
     const since = new Date(pos[0]); if (Number.isNaN(since.getTime())) throw new Stop("사용법: changed-since 2026-12-29T03:00:00+09:00");
-    const hits = (await (deps.files ?? (needBlob(), await blobFiles())).list(`${prefix}/`)).filter((b) => b.uploadedAt && new Date(b.uploadedAt) > since);
-    const by = new Map<string, number>();
-    for (const b of hits) { const parts = b.pathname.slice(prefix.length + 1).split("/"); const k = parts.length > 1 ? `${parts[0]}/` : parts[0]; by.set(k, (by.get(k) ?? 0) + 1); }
-    say(hits.length ? `${since.toISOString()} 뒤에 쓰인 파일 ${hits.length}개:` : `${since.toISOString()} 뒤에 쓰인 파일이 없습니다.`);
+    const hits = (await (deps.files ?? (needBlob(), await blobFiles())).list(`${prefix}/`)).filter((f) => f.uploadedAt && new Date(f.uploadedAt) > since);
+    // 자료(JSON)와 파일(이미지 · 여권 사본 — 드라이버와 상관없이 Blob 에 둔다)을 나눠 센다
+    const json = M.dataJson(hits, prefix), by = new Map<string, number>(), other = new Map<string, number>();
+    const key = (pathname: string) => { const parts = pathname.slice(prefix.length + 1).split("/"); return parts.length > 1 ? `${parts[0]}/` : parts[0]; };
+    for (const f of hits) { const m = json.includes(f) ? by : other; m.set(key(f.pathname), (m.get(key(f.pathname)) ?? 0) + 1); }
+    say(json.length ? `${since.toISOString()} 뒤에 Blob(${prefix}/)에 쓰인 JSON ${json.length}개:` : `${since.toISOString()} 뒤에 Blob(${prefix}/)에 쓰인 JSON 이 없습니다.`);
     for (const [k, n] of [...by].sort()) say(`  ${k} ${n}개`);
+    if (other.size) say(`  (그 밖의 파일 — 옮기지 않는 것이라 전환 뒤에도 여기에 쓰입니다: ${[...other].sort().map(([k, n]) => `${k} ${n}개`).join(" · ")})`);
     say("  (지워진 건별 파일은 보이지 않습니다 — 지운 건까지 보려면 verify 로 다시 견줍니다.)");
     return;
   }
@@ -236,11 +240,12 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       await needSchema();
       const snap = await M.readPgSnapshot(sql, schema);
       say(`${schema}: ${fmt(M.countsOf(snap))}${(await M.isLive(sql, schema)) ? " · 운영이 쓰는 중" : " · 운영 표시 없음"}`);
-      const loaded = await M.readMeta<{ at?: string; startedAt?: string | null }>(sql, schema, "loaded");
-      if (loaded?.at) say(`  마지막 복사: ${loaded.at}${loaded.startedAt ? ` (Blob 읽기 시작 ${loaded.startedAt})` : ""}`);
+      const loaded = await M.readMeta<{ at?: string; blobMaxAt?: string | null }>(sql, schema, "loaded");
+      if (loaded?.at) say(`  마지막 복사: ${loaded.at}${loaded.blobMaxAt ? ` (그때 Blob 의 가장 늦은 JSON ${loaded.blobMaxAt})` : ""}`);
       const liveMeta = await M.readMeta<{ on?: boolean; onAt?: string | null }>(sql, schema, "live");
       if (liveMeta?.onAt) say(`  운영 표시를 켠 때: ${liveMeta.onAt}${liveMeta.on ? "" : " (지금은 꺼짐)"}`);
-      say(`  정의 지문: ${await M.schemaFingerprint(sql, schema)} (같은 코드로 만든 스키마는 값이 같습니다)`);
+      const fp = await M.schemaFingerprint(sql, schema);
+      say(`  정의 지문: ${fp.all} (같은 코드로 만든 스키마는 값이 같습니다 — ${Object.entries(fp.parts).map(([k, v]) => `${M.FINGERPRINT_PARTS[k]} ${v}`).join(" · ")})`);
       const [{ n }] = await sql.query<{ n: number }>(`select count(*)::int as n from "${schema}".docs_history`); say(`  이력 ${n}건`);
       const job = await sql.query<{ n: number }>(`select count(*)::int as n from cron.job where jobname = $1 and active`, [purgeJobName(schema)]).then((r) => r[0].n, () => -1);
       say(`  이력 정리 일정: ${job > 0 ? "있음" : job === 0 ? `없음${schema === DEFAULT_PG_SCHEMA ? " — 기간이 지난 이력이 지워지지 않습니다(init --cron 으로 겁니다)" : "(연습용 스키마에는 필요 없습니다)"}` : "확인하지 못함(pg_cron 을 읽지 못했습니다)"}`);
@@ -269,7 +274,7 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       if (!snap.collections.size && !snap.singletons.size) throw new Stop(`Blob(${prefix}/)에서 읽은 것이 없습니다 — 접두어와 Blob 토큰을 확인합니다. 넣지 않았습니다.`);
       await M.initSchema(sql, schema);
       const n = await M.loadSnapshot(sql, schema, snap, { replace: flags.has("--replace"), force: flags.has("--force"), source: `blob:${prefix}`, startedAt });
-      say(`${schema}: Blob 에서 ${fmt(n)}를 넣었습니다. (Blob 읽기 시작 ${startedAt} — 그 뒤 Blob 에 쓰인 것은 \`changed-since ${back(startedAt)}\` 로 봅니다.)`);
+      say(`${schema}: Blob 에서 ${fmt(n)}를 넣었습니다.${snap.blobMaxAt ? ` (그때 Blob 의 가장 늦은 JSON ${snap.blobMaxAt} — 그 뒤 Blob 에 쓰인 것은 \`changed-since ${snap.blobMaxAt}${prefixOpt}\` 로 봅니다.)` : ""}`);
       return;
     }
     await needSchema();
@@ -320,16 +325,20 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       // 되돌리기 전용: 운영이 이 스키마를 쓰던 것을 Blob 으로 돌릴 때만. 운영이 아직 Blob 에 쓰고 있으면 Blob 의 새 자료가 지워진다
       const live = await M.readMeta<{ on?: boolean; at?: string; onAt?: string | null }>(sql, schema, "live");
       if (live?.on !== true && !flags.has("--force")) throw new Stop(`${schema} 는 ‘운영이 쓰는 중’으로 표시돼 있지 않습니다. copy-out 은 운영이 Postgres 를 쓰던 것을 Blob 으로 되돌릴 때만 씁니다 — 운영이 Blob 을 쓰고 있다면 복사 뒤에 Blob 에 쌓인 자료가 지워집니다. 한 일이 없습니다(그래도 하려면 --force).`);
-      // Blob 에 ‘늦게’ 쓰인 JSON = Postgres 에 없을 수 있는 것: copy-in 이 Blob 을 읽기 시작한 뒤(여유를 둔다)에 쓰인 파일.
-      // 전환 직전의 저장(복사 ~ 새 배포 사이)과, 앱이 아직 Blob 에 쓰고 있는 경우가 모두 여기에 잡힌다. 끝까지 간 지난 copy-out 이 쓴 파일은 뺀다.
-      const loaded = await M.readMeta<{ startedAt?: string | null }>(sql, schema, "loaded");
-      const prev = await M.readMeta<{ at?: string }>(sql, schema, "copied_out");
-      const base = [loaded?.startedAt ? back(loaded.startedAt) : null, live?.onAt ?? live?.at ?? null].filter((x): x is string => !!x).sort()[0] ?? null;
-      const since = [base, prev?.at ?? null].filter((x): x is string => !!x).sort().at(-1) ?? null;
-      const late = since ? (await files.list(`${prefix}/`)).filter((f) => f.pathname.endsWith(".json") && !/^(files|secure)\//.test(f.pathname.slice(prefix.length + 1)) && f.uploadedAt && new Date(f.uploadedAt) > new Date(since)).length : 0;
-      const dryRun = !flags.has("--yes");
-      const lateNote = late ? `${since} 뒤에 Blob 에 쓰인 JSON 이 ${late}개 있습니다 — 그 내용은 Postgres 에 없을 수 있고(전환 직전의 저장), 앱이 아직 Blob 에 쓰고 있을 수도 있습니다. copy-out 은 그 파일을 덮거나 지웁니다` : "";
-      if (late && !dryRun && !flags.has("--force")) throw new Stop(`${lateNote}. 한 일이 없습니다(\`changed-since ${since}\` 로 보고, 그래도 하려면 --force).`);
+      // Blob 에 ‘늦게’ 쓰인 JSON = Postgres 에 없을 수 있는 것: 복사(copy-in)가 본 가장 늦은 Blob JSON 보다 뒤에 쓰인 파일.
+      // 복사 ~ 새 배포 사이의 저장과, 앱이 아직 Blob 에 쓰고 있는 경우가 모두 여기에 잡힌다. 끝까지 간 지난 copy-out 뒤라면 그때의 가장 늦은 파일이 기준이다.
+      // 기준과 견주는 값이 모두 Blob 서버가 적은 시각이라 PC 시계가 어긋나도 틀리지 않는다. 이 접두어에서 복사한 기록이 없으면 그곳의 JSON 을 모두 센다.
+      const loaded = await M.readMeta<{ source?: string; blobMaxAt?: string | null }>(sql, schema, "loaded");
+      const outKey = `copied_out:${prefix}`; // 접두어마다 따로 적는다 — 다른 곳으로 내려 쓴 일이 이 접두어의 기준을 바꾸지 않게
+      const prev = await M.readMeta<{ blobMaxAt?: string | null }>(sql, schema, outKey);
+      const since = [loaded?.source === `blob:${prefix}` ? loaded.blobMaxAt : null, prev?.blobMaxAt].filter((v): v is string => !!v).sort().at(-1) ?? null;
+      const late = M.dataJson(await files.list(`${prefix}/`), prefix).filter((f) => !since || !f.uploadedAt || new Date(f.uploadedAt) > new Date(since)).length;
+      const dryRun = !flags.has("--yes"), force = flags.has("--force");
+      const lateNote = !late ? "" : since
+        ? `${since} 뒤에 Blob(${prefix}/)에 쓰인 JSON 이 ${late}개 있습니다 — 그 내용은 Postgres 에 없을 수 있고(복사 뒤 예전 배포의 저장) 앱이 아직 Blob 에 쓰고 있을 수도 있습니다. copy-out 은 그 파일을 덮거나 지웁니다`
+        : `${schema} 는 Blob(${prefix}/)에서 복사한 기록이 없는데 그곳에 JSON 이 ${late}개 있습니다. copy-out 은 그 파일을 덮거나 지웁니다`;
+      const look = since ? `\`changed-since ${since}${prefixOpt}\` 로 보고, ` : "";
+      if (late && !dryRun && !force) throw new Stop(`${lateNote}. 한 일이 없습니다(${look}그래도 하려면 --force).`);
       // ‘읽기 시작’은 서버 시계로(여유를 둔다) — 되돌린 뒤 changed-since --pg 가 견주는 created_at · updated_at 이 서버 시계다
       const startedAt = await M.dbTime(sql, MARGIN_S);
       const snap = await M.readPgSnapshot(sql, schema);
@@ -337,10 +346,12 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       const r = await M.writeSnapshotToBlob(files, prefix, snap, { legacyMerge: shape.legacyMerge, dryRun });
       if (dryRun) {
         say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개를 쓰고 ${r.removed}개를 지우게 됩니다. 아직 한 일이 없습니다 — 하려면 --yes 를 붙입니다.`);
-        if (late) say(`  주의: ${lateNote}. --yes 는 여기서 멈춥니다(\`changed-since ${since}\` 로 확인).`);
+        if (late) say(`  주의: ${lateNote}. ${force ? "--force 가 있어 --yes 는 멈추지 않고 그 파일들을 덮거나 지웁니다" : `--yes 는 여기서 멈춥니다(${look}그래도 하려면 --force)`}.`);
         return;
       }
-      await M.writeMeta(sql, schema, "copied_out", { at: new Date().toISOString(), startedAt, prefix, ...M.countsOf(snap) });
+      // 방금 쓴 파일의 가장 늦은 시각(Blob 시계)을 적어 둔다 — 다음 copy-out 이 이 파일들을 ‘늦게 쓰인 것’으로 세지 않게
+      const blobMaxAt = M.newestAt(M.dataJson(await files.list(`${prefix}/`), prefix));
+      await M.writeMeta(sql, schema, outKey, { at: new Date().toISOString(), startedAt, prefix, blobMaxAt, ...M.countsOf(snap) });
       say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개 씀 · ${r.removed}개 지움. (읽기 시작 ${startedAt} · 서버 시계 — 배포를 바꾼 뒤 \`changed-since ${startedAt} --pg --schema ${schema}\` 로 그 사이 Postgres 에 쓰인 것이 없는지 봅니다.)`);
       return;
     }
