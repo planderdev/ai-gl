@@ -3,11 +3,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ProductCodeChip from "@/components/ProductCodeChip";
+import { useAutoCode, type AutoStatus } from "@/components/useAutoCode";
 import { ITEM_LEN, REGION_LEN, cleanCode, cleanRegionCode, codeProblem, KIND_LABEL, regionProblem, validCode, type BoardItem, type BoardRegion, type CodeBoardData, type MasterKind } from "@/lib/products/codes";
 
 /**
  * 기초데이터 · 상품 코드 화면의 편집 부분. 국가 → 지역 → 호텔 → 골프장 → 이동 순서로 코드를 적는다(2026-12-08 회의).
  * 형식 · 겹침 검사는 서버(`/api/product-codes`)가 하고, 여기서는 미리 알리기만 한다. 단가(금액)는 이 화면에서 고치지 않는다.
+ * 이미 등록된 줄의 코드 칸은 글자 수를 다 채우면 저절로 저장된다(`useAutoCode` — 2026-12-28 사용자 요청). 코드를 지울 때 · 국가만 바꿀 때 · 지역을 새로 등록할 때는 저장 단추를 누른다.
  */
 type Result = { ok: boolean; error?: string };
 async function send(body: unknown): Promise<Result> {
@@ -21,28 +23,38 @@ async function send(body: unknown): Promise<Result> {
 /**
  * 코드 칸. region = 지역 코드(영문 3자), 아니면 호텔 · 골프장 · 이동 코드(영문 · 숫자 2자).
  * 예전 규칙으로 저장된 더 긴 값은 그대로 보여 주고(잘라서 다른 코드로 보이지 않게) 고칠 때부터 길이를 맞춘다.
- * onEnter — 코드 칸에서 Enter 를 누르면 그 줄을 저장한다(줄마다 저장 단추를 누르지 않고 이어서 적을 수 있게).
+ * onEnter — 코드 칸에서 Enter 를 누르면 그 줄을 저장한다(빈 칸으로 코드를 지울 때처럼 저절로 저장되지 않는 값도 단추 없이 저장할 수 있게).
  */
 const CodeInput = ({ value, onChange, label, placeholder = "코드", onEnter, region = false }: { value: string; onChange: (v: string) => void; label: string; placeholder?: string; onEnter?: () => void; region?: boolean }) => (
   <input value={value} onChange={(e) => onChange((region ? cleanRegionCode(e.target.value) : cleanCode(e.target.value)).slice(0, region ? REGION_LEN : ITEM_LEN))} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter?.(); } }} aria-label={label} placeholder={placeholder} spellCheck={false} autoComplete="off" className="w-20 text-center font-mono font-bold uppercase tracking-wide" />
 );
-const Msg = ({ r }: { r: Result | null }) => (r ? <span role="status" className={`text-xs ${r.ok ? "text-[var(--admin-success)]" : "text-[var(--admin-danger)]"}`}>{r.ok ? "저장됨" : r.error}</span> : null);
+const Msg = ({ r, wait = false }: { r: Result | null; wait?: boolean }) => (wait ? <span role="status" className="text-xs text-[var(--admin-text-muted)]">저장 중…</span> : r ? <span role="status" className={`text-xs ${r.ok ? "text-[var(--admin-success)]" : "text-[var(--admin-danger)]"}`}>{r.ok ? "저장됨" : r.error}</span> : null);
+/** 그 줄에 보일 말: 형식이 틀리면 그 이유, 아니면 자동 저장의 결과, 그것도 없으면 저장 단추의 결과 */
+const shownOf = (problem: string | null, auto: AutoStatus, res: Result | null): Result | null =>
+  problem ? { ok: false, error: problem } : auto.kind === "saved" ? { ok: true } : auto.kind === "error" ? { ok: false, error: auto.error } : res;
 
 function RegionRow({ r, countries, same }: { r: BoardRegion; countries: string[]; same: string[] }) {
   const router = useRouter();
   const [country, setCountry] = useState(r.country);
-  const [code, setCode] = useState(r.code);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Result | null>(null);
-  const dirty = !r.registered || country !== r.country || code !== r.code;
+  const body = (code: string) => ({ action: "region", ...(r.id ? { id: r.id } : { name: r.name }), country, code });
+  // 등록된 지역만 저절로 저장한다(그 줄의 국가와 함께 — Enter · 저장 단추와 같은 저장). 미등록 지역은 ‘지역 등록’을 눌러야 등록된다
+  const auto = useAutoCode(r.code, {
+    complete: (v) => r.registered && !!r.id && !!country && v.length === REGION_LEN && !regionProblem(v),
+    save: (code) => send(body(code)),
+    onSaved: () => router.refresh(),
+  });
+  const { code } = auto;
+  const dirty = !r.registered || country !== r.country || code !== auto.saved;
   const problem = regionProblem(code);
   async function save() {
     setBusy(true);
-    const out = await send({ action: "region", ...(r.id ? { id: r.id } : { name: r.name }), country, code });
+    const out = await send(body(code));
     setBusy(false); setRes(out);
-    if (out.ok) router.refresh();
+    if (out.ok) { auto.mark(code); router.refresh(); }
   }
-  const blocked = busy || !dirty || !!problem || !country;
+  const blocked = busy || auto.busy || !dirty || !!problem || !country;
   async function link() {
     if (!r.near) return;
     setBusy(true);
@@ -72,7 +84,7 @@ function RegionRow({ r, countries, same }: { r: BoardRegion; countries: string[]
         {same.length > 0 && <span className="ml-2 text-xs text-[var(--admin-danger)]" title="지역 코드가 같으면 두 지역의 상품 코드가 구분되지 않습니다. 한쪽을 바꿔 주세요">같은 코드: {same.join(", ")}</span>}
         {r.registered && !r.code && r.slug && <span className="ml-2 text-xs text-[var(--admin-text-soft)]" title="지금 슬러그는 지역 코드 형식(영문 3자)이 아니라 코드로 쓰지 않습니다. 코드 칸에 영문 3자를 적어 저장하면 바뀝니다">슬러그 {r.slug}</span>}
       </td>
-      <td><CodeInput region value={code} onChange={setCode} label={`${r.name} 지역 코드`} onEnter={() => { if (!blocked) void save(); }} /></td>
+      <td><CodeInput region value={code} onChange={(v) => { setRes(null); auto.type(v); }} label={`${r.name} 지역 코드`} onEnter={() => { if (!blocked) void save(); }} /></td>
       <td className="num">{r.hotels}</td><td className="num">{r.courses}</td><td className="num">{r.vehicles}</td>
       <td className="num" title="이 지역의 호텔 · 골프장 · 이동 가운데 코드를 적은 수">{done}</td>
       <td className="num">{r.products}</td>
@@ -80,7 +92,7 @@ function RegionRow({ r, countries, same }: { r: BoardRegion; countries: string[]
         <span className="inline-flex items-center gap-2">
           <button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={blocked} onClick={save} title={problem ?? (!country ? "국가를 먼저 고르세요" : undefined)}>{r.registered ? "저장" : "지역 등록"}</button>
           <Link href={`/mng/products/codes?region=${encodeURIComponent(r.name)}#items`} className="text-xs font-semibold text-[var(--admin-primary)] hover:underline">호텔 · 골프장 코드</Link>
-          <Msg r={problem ? { ok: false, error: problem } : res} />
+          <Msg r={shownOf(problem, auto.status, res)} wait={auto.busy} />
         </span>
       </td>
     </tr>
@@ -113,24 +125,31 @@ function NewRegionRow({ countries }: { countries: string[] }) {
 
 function ItemRow({ kind, it, showRegion }: { kind: MasterKind; it: BoardItem; showRegion: boolean }) {
   const router = useRouter();
-  const [code, setCode] = useState(it.code ?? "");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Result | null>(null);
+  const body = (code: string) => ({ action: "code", kind, id: it.id, code });
+  const auto = useAutoCode(it.code ?? "", {
+    complete: (v) => v.length === ITEM_LEN && !codeProblem(v),
+    save: (code) => send(body(code)),
+    onSaved: () => router.refresh(),
+  });
+  const { code } = auto;
   const problem = codeProblem(code);
+  /** 저장 단추 · Enter — 칸을 비워 코드를 지울 때와 자동 저장이 되지 않았을 때 쓴다 */
   async function save() {
     setBusy(true);
-    const out = await send({ action: "code", kind, id: it.id, code });
+    const out = await send(body(code));
     setBusy(false); setRes(out);
-    if (out.ok) router.refresh();
+    if (out.ok) { auto.mark(code); router.refresh(); }
   }
-  const blocked = busy || code === (it.code ?? "") || !!problem;
+  const blocked = busy || auto.busy || code === auto.saved || !!problem;
   return (
     <tr>
       <td><span className="font-semibold text-[var(--admin-text-strong)]">{it.name}</span>{it.shared.length > 0 && <span className="ml-2 text-xs text-[var(--admin-warning)]" title="같은 지역에서 같은 코드를 쓰는 항목입니다. 일부러 같은 코드를 쓰는 것이 아니면 바꿔 주세요">같은 코드: {it.shared.join(", ")}</span>}{it.clash.length > 0 && <span className="ml-2 text-xs text-[var(--admin-warning)]" title="나눠 묵는 호텔 · 여러 곳을 도는 골프장은 코드 앞글자만 상품 코드에 들어갑니다. 같은 지역에서 앞글자가 같으면 그 자리에서 서로 구분되지 않습니다. 저장은 되지만, 구분하려면 한쪽의 앞글자를 바꿔 주세요">앞글자 겹침: {it.clash.join(", ")}</span>}</td>
       {showRegion && <td className="text-[var(--admin-text-muted)]">{it.region}</td>}
-      <td><CodeInput value={code} onChange={setCode} label={`${it.name} 코드`} onEnter={() => { if (!blocked) void save(); }} /></td>
+      <td><CodeInput value={code} onChange={(v) => { setRes(null); auto.type(v); }} label={`${it.name} 코드`} onEnter={() => { if (!blocked) void save(); }} /></td>
       <td className="num" title="이 항목을 쓰는 원가표 수 — 쓰는 원가표마다 이 코드(여러 곳이면 앞글자)가 상품 코드에 들어갑니다">{it.used}{it.used > 0 && !validCode(it.code) ? <span className="admin-chip admin-chip--warning ml-2">코드 필요</span> : null}</td>
-      <td className="whitespace-nowrap"><span className="inline-flex items-center gap-2"><button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={blocked} onClick={save}>저장</button><Msg r={problem ? { ok: false, error: problem } : res} /></span></td>
+      <td className="whitespace-nowrap"><span className="inline-flex items-center gap-2"><button type="button" className="admin-btn admin-btn--light admin-btn--xs" disabled={blocked} onClick={save}>저장</button><Msg r={shownOf(problem, auto.status, res)} wait={auto.busy} /></span></td>
     </tr>
   );
 }
@@ -147,7 +166,7 @@ function ItemTable({ step, kind, items, region, hint }: { step: number; kind: Ma
         <table className="admin-table">
           <thead><tr><th>이름</th>{!region && <th>지역</th>}<th>코드</th><th className="num">쓰는 원가표</th><th></th></tr></thead>
           <tbody>
-            {items.map((it) => <ItemRow key={`${it.id}:${it.code ?? ""}`} kind={kind} it={it} showRegion={!region} />)}
+            {items.map((it) => <ItemRow key={it.id} kind={kind} it={it} showRegion={!region} />)}
             {!items.length && <tr><td colSpan={region ? 4 : 5} className="py-6 text-center text-sm text-[var(--admin-text-muted)]">{region ? `${region}에 등록된 ${KIND_LABEL[kind].replace(/\(.*\)/, "")}이(가) 없습니다.` : "등록된 항목이 없습니다."}</td></tr>}
           </tbody>
         </table>
@@ -166,7 +185,7 @@ export default function CodeBoard({ data, region }: { data: CodeBoardData; regio
     <>
       <section className="admin-card">
         <div className="admin-card__head">
-          <div><h2>1 · 2. 국가 › 지역</h2><p className="admin-card__desc">지역은 국가 아래에 등록합니다. 지역 코드는 공항 코드처럼 <b>영문 3자</b>로 적습니다(예: 다카마쓰 TAK) — 상품 코드의 첫 자리입니다.</p></div>
+          <div><h2>1 · 2. 국가 › 지역</h2><p className="admin-card__desc">지역은 국가 아래에 등록합니다. 지역 코드는 공항 코드처럼 <b>영문 3자</b>로 적습니다(예: 다카마쓰 TAK) — 상품 코드의 첫 자리입니다. 등록된 지역은 세 글자를 다 적으면 <b>저절로 저장</b>됩니다.</p></div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-[var(--admin-text-muted)]">등록된 국가: {countries.length ? countries.join(" · ") : "없음"}</span>
             <Link href="/mng/cms/taxonomy-countries" className="admin-btn admin-btn--light admin-btn--xs"><i className="ri-earth-line" /> 국가 관리</Link>
@@ -177,7 +196,7 @@ export default function CodeBoard({ data, region }: { data: CodeBoardData; regio
           <table className="admin-table">
             <thead><tr><th>국가</th><th>지역</th><th>지역 코드</th><th className="num">호텔</th><th className="num">골프장</th><th className="num">이동</th><th className="num">코드 등록</th><th className="num">원가표</th><th></th></tr></thead>
             <tbody>
-              {data.regions.map((r) => <RegionRow key={`${r.id ?? r.name}:${r.country}:${r.code}`} r={r} countries={countries} same={r.code ? data.regions.filter((o) => o !== r && o.code === r.code).map((o) => o.name) : []} />)}
+              {data.regions.map((r) => <RegionRow key={`${r.id ?? r.name}:${r.country}`} r={r} countries={countries} same={r.code ? data.regions.filter((o) => o !== r && o.code === r.code).map((o) => o.name) : []} />)}
               {!data.regions.length && <tr><td colSpan={9} className="py-6 text-center text-sm text-[var(--admin-text-muted)]">등록된 지역이 없습니다. 아래에서 지역을 추가하세요.</td></tr>}
               <NewRegionRow countries={countries} />
             </tbody>
@@ -186,7 +205,7 @@ export default function CodeBoard({ data, region }: { data: CodeBoardData; regio
       </section>
 
       <nav id="items" className="flex scroll-mt-4 flex-wrap items-center gap-1.5 text-sm" aria-label="지역 선택">
-        <span className="mr-1 font-bold text-[var(--admin-text-muted)]"><i className="ri-map-pin-2-fill text-[var(--admin-primary)]" /> 지역을 고른 뒤 호텔 · 골프장 · 이동 코드를 적습니다</span>
+        <span className="mr-1 font-bold text-[var(--admin-text-muted)]"><i className="ri-map-pin-2-fill text-[var(--admin-primary)]" /> 지역을 고른 뒤 호텔 · 골프장 · 이동 코드를 적습니다 — 두 글자를 다 적으면 저절로 저장됩니다(지울 때는 칸을 비우고 저장)</span>
         {["", ...regionNames].map((r) => <Link key={r || "all"} href={r ? `/mng/products/codes?region=${encodeURIComponent(r)}#items` : "/mng/products/codes#items"} className={tab(r)}>{r || "전체"}</Link>)}
       </nav>
       <ItemTable step={3} kind="hotel" items={inRegion(data.hotels)} region={region} hint="호텔마다 영문 · 숫자 2자(예: SK). 상품 코드에는 코드 + 박수로 들어갑니다(3박 → SK03). 나눠 묵는 원가표는 호텔마다 앞글자 + 박수(S2J1)라 같은 지역 호텔의 앞글자가 겹치지 않게 적으세요(겹치면 그 줄에 ‘앞글자 겹침’으로 표시됩니다)." />

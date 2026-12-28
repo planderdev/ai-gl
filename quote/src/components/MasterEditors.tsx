@@ -3,7 +3,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { GolfCourse, Hotel, Settings, VehicleRule, WeekdayRates } from "@/types";
 import { WEEKDAYS } from "@/lib/format";
-import { ITEM_LEN, cleanCode } from "@/lib/products/codes";
+import { useAutoCode, type SaveResult } from "@/components/useAutoCode";
+import { ITEM_LEN, cleanCode, codeProblem, type MasterKind } from "@/lib/products/codes";
 
 const emptyRates = (v = 0): WeekdayRates => ({ 0: v, 1: v, 2: v, 3: v, 4: v, 5: v, 6: v });
 
@@ -49,6 +50,30 @@ const fromLines = (text: string) => Object.fromEntries(text.split("\n").map((l) 
 const CodeBox = ({ value, onChange, title }: { value: string; onChange: (v: string) => void; title: string }) => (
   <input value={value} onChange={(e) => onChange(cleanCode(e.target.value).slice(0, ITEM_LEN))} placeholder="코드" title={title} aria-label={title} spellCheck={false} className="w-full text-center font-mono font-bold uppercase" />
 );
+/** 코드만 고치는 저장(단가 · 이름은 건드리지 않는다) — 기초데이터 화면과 같은 주소 */
+const saveCode = (kind: MasterKind, id: string, code: string): Promise<SaveResult> =>
+  post("/api/product-codes", { action: "code", kind, id, code }).then((): SaveResult => ({ ok: true }), (e: Error): SaveResult => ({ ok: false, error: e.message }));
+/**
+ * 이미 등록된 항목의 코드 칸 — 두 글자를 다 적으면 **코드만** 바로 저장한다(2026-12-28 사용자 요청. 이름 · 지역 · 단가는 그 줄의 저장 단추로).
+ * 적은 값은 그 줄의 초안에도 넣어(onChange) 저장 단추가 같은 코드를 보낸다. 코드를 지울 때는 칸을 비우고 그 줄의 저장을 누른다.
+ * 아래 한 줄은 저장 결과를 알리는 자리다. 줄 높이가 흔들리지 않게 늘 자리를 잡아 둔다.
+ */
+function AutoCodeBox({ kind, id, saved, value, title, onChange }: { kind: MasterKind; id: string; saved: string; value: string; title: string; onChange: (v: string) => void }) {
+  const router = useRouter();
+  const auto = useAutoCode(saved, { initial: value, follow: false, complete: (v) => v.length === ITEM_LEN && !codeProblem(v), save: (code) => saveCode(kind, id, code), onSaved: () => router.refresh() });
+  const st = auto.status;
+  const half = auto.code.length > 0 && auto.code.length < ITEM_LEN;
+  const note = st.kind === "saving" ? { text: "저장 중…", tone: "text-neutral-500", tip: "" }
+    : st.kind === "saved" ? { text: "코드 저장됨", tone: "text-[var(--admin-success)]", tip: "코드만 저장했습니다. 이름 · 지역 · 단가를 고쳤으면 이 줄의 저장을 누르세요" }
+    : st.kind === "error" ? { text: "저장 안 됨", tone: "text-[var(--admin-danger)]", tip: st.error }
+    : half ? { text: `${ITEM_LEN}자`, tone: "text-neutral-400", tip: `영문 · 숫자 ${ITEM_LEN}자를 다 적으면 저장됩니다` } : null;
+  return (
+    <>
+      <CodeBox value={auto.code} title={title} onChange={(v) => { auto.type(v); onChange(v); }} />
+      <span role="status" title={note?.tip || undefined} className={`mt-0.5 block h-4 whitespace-nowrap text-center text-[11px] leading-4 ${note?.tone ?? ""}`}>{note?.text}</span>
+    </>
+  );
+}
 /** 지역은 적지 않고 고른다(국가 → 지역을 먼저 등록한 뒤 호텔 · 골프장 · 차량을 등록 — 2026-12-08 회의). 이미 저장된 값이 목록에 없으면 그 값도 함께 보여 준다 */
 const RegionSelect = ({ value, onChange, regions }: { value: string; onChange: (v: string) => void; regions: string[] }) => (
   <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="지역" className="w-full">
@@ -58,7 +83,7 @@ const RegionSelect = ({ value, onChange, regions }: { value: string; onChange: (
 );
 
 /** 요일별 단가형 마스터(호텔·차량) 공용 편집기. calendar 를 켜면 일자별 요금(호텔)도 편집한다 */
-function WeekdayMasterEditor<T extends { id: string; name: string; region: string; memo?: string; code?: string; dateRates?: Record<string, number>; roomBasis?: string }>({ items, api, ratesKey, unit, title, hint, calendar, region, regions }: { items: T[]; api: string; ratesKey: "nightlyRates" | "feesByWeekday"; unit: string; title: string; hint: string; calendar?: boolean; region?: string; regions: string[] }) {
+function WeekdayMasterEditor<T extends { id: string; name: string; region: string; memo?: string; code?: string; dateRates?: Record<string, number>; roomBasis?: string }>({ items, api, kind, ratesKey, unit, title, hint, calendar, region, regions }: { items: T[]; api: string; kind: MasterKind; ratesKey: "nightlyRates" | "feesByWeekday"; unit: string; title: string; hint: string; calendar?: boolean; region?: string; regions: string[] }) {
   const { run, msg } = useSave();
   const [drafts, setDrafts] = useState<Record<string, T>>(() => Object.fromEntries(items.map((i) => [i.id, i])));
   const [neu, setNeu] = useState<{ name: string; region: string; code: string; rates: WeekdayRates }>({ name: "", region: region ?? items[0]?.region ?? regions[0] ?? "", code: "", rates: emptyRates() });
@@ -70,7 +95,7 @@ function WeekdayMasterEditor<T extends { id: string; name: string; region: strin
       {items.map((it) => { const d = drafts[it.id] ?? it; return (
         <div key={it.id} className="grid gap-2 rounded border border-neutral-100 p-2 md:grid-cols-[180px_64px_110px_1fr_minmax(112px,auto)]">
           <input value={d.name} onChange={(e) => setDrafts({ ...drafts, [it.id]: { ...d, name: e.target.value } })} className={ROW_TOP} />
-          <div className={ROW_TOP}><CodeBox value={d.code ?? ""} title={`${d.name} 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자)`} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, code: v } })} /></div>
+          <div className={ROW_TOP}><AutoCodeBox kind={kind} id={it.id} saved={it.code ?? ""} value={d.code ?? ""} title={`${d.name} 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자). 다 적으면 코드만 바로 저장됩니다`} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, code: v } })} /></div>
           <div className={ROW_TOP}><RegionSelect value={d.region} regions={regions} onChange={(v) => setDrafts({ ...drafts, [it.id]: { ...d, region: v } })} /></div>
           <div>
             <RatesRow rates={rates(d)} unit={unit} onChange={(r) => setDrafts({ ...drafts, [it.id]: { ...d, [ratesKey]: r } })} />
@@ -104,8 +129,8 @@ function WeekdayMasterEditor<T extends { id: string; name: string; region: strin
     </section>
   );
 }
-export const HotelEditor = ({ items, region, regions }: { items: Hotel[]; region?: string; regions: string[] }) => <WeekdayMasterEditor items={items} region={region} regions={regions} calendar api="/api/hotels" ratesKey="nightlyRates" unit="엔/1인 1박" title="호텔 (1인 1박 단가, 엔)" hint="숙박일마다 일자별 요금 → 없으면 요일 단가를 더해 호텔 ¥" />;
-export const VehicleEditor = ({ items, region, regions }: { items: VehicleRule[]; region?: string; regions: string[] }) => <WeekdayMasterEditor items={items} region={region} regions={regions} api="/api/vehicle-rules" ratesKey="feesByWeekday" unit="원/1인" title="차량+지원비 (출발 요일별, 원)" hint="출발일 요일 기준 1인 금액" />;
+export const HotelEditor = ({ items, region, regions }: { items: Hotel[]; region?: string; regions: string[] }) => <WeekdayMasterEditor items={items} region={region} regions={regions} calendar api="/api/hotels" kind="hotel" ratesKey="nightlyRates" unit="엔/1인 1박" title="호텔 (1인 1박 단가, 엔)" hint="숙박일마다 일자별 요금 → 없으면 요일 단가를 더해 호텔 ¥" />;
+export const VehicleEditor = ({ items, region, regions }: { items: VehicleRule[]; region?: string; regions: string[] }) => <WeekdayMasterEditor items={items} region={region} regions={regions} api="/api/vehicle-rules" kind="vehicle" ratesKey="feesByWeekday" unit="원/1인" title="차량+지원비 (출발 요일별, 원)" hint="출발일 요일 기준 1인 금액" />;
 
 export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; region?: string; regions: string[] }) {
   const { run, msg } = useSave();
@@ -128,7 +153,9 @@ export function GolfEditor({ items, region, regions }: { items: GolfCourse[]; re
                   <div className="space-y-2 rounded bg-neutral-50 p-2">
                     <div className="grid gap-2 md:grid-cols-[1.4fr_64px_1fr_1fr_0.6fr_1fr_1.2fr]">
                       <input value={c.name} placeholder="골프장명" onChange={(e) => upd(key, { name: e.target.value })} />
-                      <div><CodeBox value={c.code ?? ""} title="골프장 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자)" onChange={(v) => upd(key, { code: v })} /></div>
+                      <div>{c.id
+                        ? <AutoCodeBox kind="golf" id={c.id} saved={items.find((i) => i.id === c.id)?.code ?? ""} value={c.code ?? ""} title="골프장 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자). 다 적으면 코드만 바로 저장됩니다" onChange={(v) => upd(key, { code: v })} />
+                        : <CodeBox value={c.code ?? ""} title="골프장 코드 — 상품 코드에 들어갑니다(영문 · 숫자 2자)" onChange={(v) => upd(key, { code: v })} />}</div>
                       <div><RegionSelect value={c.region} regions={regions} onChange={(v) => upd(key, { region: v })} /></div>
                       <input value={c.tel ?? ""} placeholder="TEL" onChange={(e) => upd(key, { tel: e.target.value })} />
                       <input type="number" value={c.holes} onChange={(e) => upd(key, { holes: Number(e.target.value) })} />
