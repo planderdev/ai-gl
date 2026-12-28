@@ -28,7 +28,6 @@ export default async function JoinPage() {
         <h1 className="sgl-h1">회원 가입</h1>
         <p className="sgl-sub" style={{ marginBottom: 32 }}>{pending.nick ? `${pending.nick}님, ` : ""}이름과 휴대폰 번호만 입력하면 가입 완료</p>
         <section className="sgl-panel sgl-panel--plain"><JoinForm tel={config.tel} retention={access.retention} /></section>
-        <p className="sgl-small" style={{ marginTop: 18 }}>가입하지 않으려면 이 화면을 닫으면 됩니다. 입력한 내용은 ‘가입하기’를 눌러야 저장됩니다.</p>
       </div>
     </div>
   );
