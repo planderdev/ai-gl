@@ -144,6 +144,9 @@ describe("저장 구현이 같은 동작을 낸다", () => {
   contract("Postgres · 건별 파일 모양", async () => pg(fresh("pgrecord"), "record"), false);
 });
 
+/** 운영 스키마(Supabase 의 aigl)의 정의 지문 — 스키마 정의(pg-schema.ts)를 바꾸면 함께 바뀐다 */
+const PROD_FINGERPRINT = "3389486a61d2";
+
 describe("Postgres 에서 달라지는 것", () => {
   test("두 서버가 같은 컬렉션의 다른 건을 저장해도 서로 지우지 않는다", async () => {
     const name = fresh("two");
@@ -220,6 +223,12 @@ describe("Postgres 에서 달라지는 것", () => {
       await initSchema(sql, A);
       const base = await fp(A);
       assert.match(base.all, /^[0-9a-f]{12}$/);
+      // 운영 스키마(Supabase 의 aigl · Postgres 17)에서 읽은 값과 같아야 한다(2026-12-29 확인). 이 값이 바뀌었다면 스키마 정의를 바꾼 것이다 —
+      // `create table if not exists` 는 이미 있는 운영 스키마를 고치지 않으므로, 운영에 같은 변경을 적용한 뒤 `status --schema aigl` 의 값으로 고친다.
+      assert.equal(base.all, PROD_FINGERPRINT, `정의 지문이 운영 스키마의 값과 다릅니다(${JSON.stringify(base.parts)})`);
+      // 서버가 달라도 같은 값이 나오게: NOT NULL 은 열 줄에서만 본다(Postgres 18+ 는 제약 목록에도 싣는다)
+      const conLines = await sql.query<{ n: number }>(`select count(*)::int as n from pg_constraint o join pg_class c on c.oid = o.conrelid where c.relnamespace = (select oid from pg_namespace where nspname = $1) and o.contype <> 'n'`, [A]);
+      assert.equal(conLines[0].n, 9);
       assert.deepEqual(await fp(S), base); // 자료 · 이력이 들어 있어도 같다
       // 하나씩 바꾼 스키마를 새로 만들어 어느 묶음이 달라지는지 본다
       const changes: [string, string, string][] = [

@@ -203,16 +203,18 @@ export const FINGERPRINT_PARTS: Record<string, string> = { col: "열", con: "제
  * 방금 만든 연습용 스키마와 견줘 본다(`create table if not exists` 는 다른 정의를 고치지 않는다).
  * 보는 것: 열(형식 · null · identity · 기본값) · 제약 · 인덱스 · 트리거(켜짐 · 부르는 함수) · 함수(본문 · 설정 · security definer) ·
  * RLS(켜짐 · 강제 · 정책) · 소유 역할과 권한 · 이력 규칙. 시스템 카탈로그만 읽는다(권한에 따라 줄이 달라지는 information_schema 는 쓰지 않는다).
+ * 서버가 달라도(Postgres 판 · 정렬 규칙) 같은 정의면 같은 값이 나오게: 줄은 "C" 순서로 잇고, NOT NULL 은 열 줄에서만 본다
+ * (Postgres 18 부터는 NOT NULL 이 제약 목록에도 실린다 — 그 줄은 세지 않는다).
  */
 export async function schemaFingerprint(sql: Sql, schema: string): Promise<{ all: string; parts: Record<string, string> }> {
   if (!isSchemaName(schema)) throw new Error("invalid schema name");
   const ns = `(select oid from pg_namespace where nspname = $1::text)`, x = (e: string) => `replace(${e}, $1::text, '§')`;
   const rows = await sql.query<{ grp: string; fp: string }>(
-    `select split_part(line, ' ', 1) as grp, md5(string_agg(line, E'\n' order by line)) as fp from (
+    `select split_part(line, ' ', 1) as grp, md5(string_agg(line, E'\n' order by line collate "C")) as fp from (
        select 'col ' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull::text || ' [' || a.attidentity::text || '] ' || coalesce(${x("pg_get_expr(d.adbin, d.adrelid)")}, '') as line
          from pg_attribute a join pg_class c on c.oid = a.attrelid left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
         where c.relnamespace = ${ns} and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
-       union all select 'con ' || c.relname || ' ' || o.conname || ' ' || ${x("pg_get_constraintdef(o.oid)")} from pg_constraint o join pg_class c on c.oid = o.conrelid where c.relnamespace = ${ns}
+       union all select 'con ' || c.relname || ' ' || o.conname || ' ' || ${x("pg_get_constraintdef(o.oid)")} from pg_constraint o join pg_class c on c.oid = o.conrelid where c.relnamespace = ${ns} and o.contype <> 'n'
        union all select 'idx ' || ${x("indexdef")} from pg_indexes where schemaname = $1::text
        union all select 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgtype::text || ' ' || t.tgenabled::text || ' ' || ${x("t.tgfoid::regproc::text")}
          from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = ${ns} and not t.tgisinternal
