@@ -1,7 +1,9 @@
 /**
  * 저장 계층 시험 — `npm run test:store`. 운영 · Supabase 에 닿지 않는다(로컬 임시 폴더 + 내장 Postgres(PGlite) + 메모리 Blob).
- * `npm run test:store:real` 은 같은 시험을 실제 Supabase 에 돌린다: 운영 드라이버(pg) · 풀러를 거쳐, 이름이 매번 다른 시험용 스키마 두 개를
- * 만들어 쓰고 끝나면 지운다(운영 스키마 aigl 과 Blob 은 건드리지 않는다). 접속 주소는 `.env.store.local` 에서 읽는다.
+ * `npm run test:store:real` 은 같은 시험을 실제 Supabase 에 돌린다: 운영 드라이버(pg) · 풀러를 거쳐, 이름이 매번 다른 시험용 스키마
+ * (`aigl_test_…` · `aigl_mig_…` · `aigl_cli_…` 셋과 잠깐 쓰는 `…_fa` · `…_fb` · `…_w` · `…_i`)를 만들어 쓰고 끝나면 지운다. 시험 하나는 pg_cron 에
+ * 일정을 하나 걸었다가 지운다. 운영 스키마 aigl 과 Blob 은 건드리지 않는다. 접속 주소는 `.env.store.local` 에서 읽는다.
+ * 중간에 끊겼다면 `store:pg -- drop --schema <이름>` 으로 지운다(drop 은 남아 있는 aigl_… 스키마를 찍어 준다).
  *  1) 같은 시험을 로컬 파일 구현과 Postgres 구현에 돌려 동작이 같은지 본다.
  *  2) Postgres 에서만 달라지는 것(행 단위 저장 · 이력 · 보관 규칙)을 본다.
  *  3) Blob → Postgres 복사 · 대조 · Postgres → Blob 되돌리기를 왕복으로 본다.
@@ -44,7 +46,11 @@ before(async () => {
   dataDir = mkdtempSync(path.join(os.tmpdir(), "aigl-store-test-"));
 });
 after(async () => {
-  if (REAL) { await sql.exec(`drop schema if exists "${S}" cascade; drop schema if exists "${M}" cascade; drop schema if exists "${C}" cascade;`); await (await import("../src/lib/store/pg")).pgEnd(); }
+  if (REAL) {
+    await sql.exec([S, M, C, `${S}_fa`, `${S}_fb`, `${C}_w`, `${C}_i`].map((n) => `drop schema if exists "${n}" cascade;`).join(" "));
+    await sql.query(`select cron.unschedule(jobid) from cron.job where jobname like $1`, [`${C.replace(/_/g, "\\_")}%`]).catch(() => {}); // 끊긴 시험이 남긴 일정
+    await (await import("../src/lib/store/pg")).pgEnd();
+  }
   else await db?.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
@@ -144,8 +150,12 @@ describe("저장 구현이 같은 동작을 낸다", () => {
   contract("Postgres · 건별 파일 모양", async () => pg(fresh("pgrecord"), "record"), false);
 });
 
-/** 운영 스키마(Supabase 의 aigl)의 정의 지문 — 스키마 정의(pg-schema.ts)를 바꾸면 함께 바뀐다 */
-const PROD_FINGERPRINT = "3389486a61d2";
+/**
+ * 운영 스키마(Supabase 의 aigl · Postgres 17)에서 읽은 정의 지문(2026-12-29). 스키마 정의(pg-schema.ts)를 바꾸면 아래 시험이 어느 묶음이 달라졌는지 알려 준다.
+ * 그때 할 일: 운영 스키마에 같은 변경을 적용하고(함수 · 트리거 · 새 이력 규칙은 `init --schema aigl`, 테이블 · 인덱스 · 제약과 바뀌거나 빠진 이력 규칙은 직접 SQL —
+ * `create … if not exists` 와 `on conflict do nothing` 은 이미 있는 것을 고치지 않는다) `status --schema aigl` 이 찍는 값으로 이 값을 고친다(시험이 찍는 값이 아니라).
+ */
+const PROD_FINGERPRINT: { all: string; parts: Record<string, string> } = { all: "a2893ac0ffca", parts: { col: "9e974a", con: "805eb4", idx: "57ad87", trg: "084be0", fn: "fbcafb", rls: "6046ec", acl: "9ef5be", rule: "569b08" } };
 
 describe("Postgres 에서 달라지는 것", () => {
   test("두 서버가 같은 컬렉션의 다른 건을 저장해도 서로 지우지 않는다", async () => {
@@ -223,9 +233,9 @@ describe("Postgres 에서 달라지는 것", () => {
       await initSchema(sql, A);
       const base = await fp(A);
       assert.match(base.all, /^[0-9a-f]{12}$/);
-      // 운영 스키마(Supabase 의 aigl · Postgres 17)에서 읽은 값과 같아야 한다(2026-12-29 확인). 이 값이 바뀌었다면 스키마 정의를 바꾼 것이다 —
-      // `create table if not exists` 는 이미 있는 운영 스키마를 고치지 않으므로, 운영에 같은 변경을 적용한 뒤 `status --schema aigl` 의 값으로 고친다.
-      assert.equal(base.all, PROD_FINGERPRINT, `정의 지문이 운영 스키마의 값과 다릅니다(${JSON.stringify(base.parts)})`);
+      assert.deepEqual(base, PROD_FINGERPRINT, "스키마 정의가 운영 스키마(aigl)와 다릅니다 — PROD_FINGERPRINT 위의 설명대로 운영에 같은 변경을 적용한 뒤 값을 고칩니다");
+      // 세션의 search_path 에 그 스키마가 있어도 같은 값이다(함수 이름을 카탈로그에서 스키마와 함께 읽는다)
+      await sql.tx(async (query) => { await query(`set local search_path = "${A}", public`); assert.deepEqual(await schemaFingerprint({ ...sql, query }, A), base); });
       // 서버가 달라도 같은 값이 나오게: NOT NULL 은 열 줄에서만 본다(Postgres 18+ 는 제약 목록에도 싣는다)
       const conLines = await sql.query<{ n: number }>(`select count(*)::int as n from pg_constraint o join pg_class c on c.oid = o.conrelid where c.relnamespace = (select oid from pg_namespace where nspname = $1) and o.contype <> 'n'`, [A]);
       assert.equal(conLines[0].n, 9);
@@ -236,8 +246,14 @@ describe("Postgres 에서 달라지는 것", () => {
         ["col,acl", "identity 아님(그 시퀀스도 사라진다)", `alter table "${B}".docs_history alter column hid drop identity`],
         ["con", "check 제약 없음", `alter table "${B}".history_rules drop constraint history_rules_keep_days_check`],
         ["idx", "인덱스 추가", `create index extra_idx on "${B}".docs (updated_at)`],
+        ["col", "열의 정렬 규칙", `alter table "${B}".docs alter column id type text collate "C"`],
         ["trg", "트리거 꺼짐", `alter table "${B}".docs disable trigger docs_track`],
+        ["trg", "트리거에 WHEN 조건", `drop trigger docs_track on "${B}".docs; create trigger docs_track after update or delete on "${B}".docs for each row when (old.id is not null) execute function "${B}".docs_track()`],
+        ["trg", "트리거가 UPDATE OF 한 열만", `drop trigger docs_track on "${B}".docs; create trigger docs_track after update of data or delete on "${B}".docs for each row execute function "${B}".docs_track()`],
+        ["trg", "트리거 인자", `drop trigger docs_track on "${B}".docs; create trigger docs_track after update or delete on "${B}".docs for each row execute function "${B}".docs_track('x')`],
         ["fn", "함수 설정 바뀜", `alter function "${B}".docs_track() reset search_path`],
+        ["fn", "함수 성질(stable)", `alter function "${B}".purge_history() stable`],
+        ["fn", "함수 성질(strict)", `alter function "${B}".purge_history() strict`],
         ["rls", "RLS 꺼짐", `alter table "${B}".docs disable row level security`],
         ["rls", "정책 추가", `create policy open_read on "${B}".docs for select using (true)`],
         ["acl", "권한 부여", `grant select on "${B}".docs to public`],
@@ -364,14 +380,21 @@ describe("접속 주소 읽기(set-url)", () => {
 });
 
 /** 메모리 Blob */
-function memFiles(init: Record<string, unknown> = {}): JsonFiles & { map: Map<string, string>; at: Map<string, string> } {
+/**
+ * 메모리 Blob. ‘쓰인 때’는 자기 시계로 적는다 — PC 시계보다 3시간 늦고 쓸 때마다 1ms 이상 앞으로 간다(도구가 PC 시계와 견주면 시험이 깨진다).
+ * `frozen` 을 주면 모든 파일이 그 한순간에 쓰인 것으로 적힌다(쓰인 때가 같은 파일을 가려내는지 볼 때).
+ */
+function memFiles(init: Record<string, unknown> = {}, frozen?: string): JsonFiles & { map: Map<string, string>; at: Map<string, string> } {
   const map = new Map(Object.entries(init).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const at = new Map<string, string>(); // 쓴 때(없으면 아주 오래전)
+  const SKEW = 3 * 3600_000;
+  let tick = Date.now() - SKEW;
+  const now = () => frozen ?? new Date((tick = Math.max(tick + 1, Date.now() - SKEW))).toISOString();
   return {
     map, at,
-    list: async (prefix) => [...map.keys()].filter((p) => p.startsWith(prefix)).map((pathname) => ({ pathname, uploadedAt: at.get(pathname) ?? "2000-01-01T00:00:00.000Z" })),
+    list: async (prefix) => [...map.keys()].filter((p) => p.startsWith(prefix)).map((pathname) => ({ pathname, uploadedAt: at.get(pathname) ?? frozen ?? "2000-01-01T00:00:00.000Z" })),
     read: async (p) => map.get(p) ?? null,
-    write: async (p, t) => { map.set(p, t); at.set(p, new Date().toISOString()); },
+    write: async (p, t) => { map.set(p, t); at.set(p, now()); },
     remove: async (p) => { map.delete(p); at.delete(p); },
   };
 }
@@ -484,7 +507,8 @@ describe("Blob ↔ Postgres 복사 · 대조 · 되돌리기", () => {
     files.map.set("ai-gl/cms-inquiries/deep/x.json", '{"id":"x"}'); // 옮긴 적 없는 더 깊은 경로는 지우지 않는다
     const pgSnap = await readPgSnapshot(sql, M);
     const before = new Map(files.map);
-    assert.deepEqual(await writeSnapshotToBlob(files, "ai-gl", pgSnap, { legacyMerge: SHAPE.legacyMerge, dryRun: true }), { written: 9, removed: 1 });
+    const dry = await writeSnapshotToBlob(files, "ai-gl", pgSnap, { legacyMerge: SHAPE.legacyMerge, dryRun: true });
+    assert.deepEqual([dry.written, dry.removed, dry.kept, dry.paths.length], [9, 1, 0, 9]);
     assert.deepEqual([...files.map], [...before]); // 세기만 하고 쓰지 않는다
     const r = await writeSnapshotToBlob(files, "ai-gl", pgSnap, { legacyMerge: SHAPE.legacyMerge });
     assert.equal(r.removed, 1); // cms-bookings/B2.json
@@ -554,7 +578,9 @@ describe("명령(store:pg)을 처음부터 끝까지 — 가짜 Blob 과 시험�
     assert.deepEqual([v.code, /같습니다/.test(v.out)], [0, true]);
     const st = await cli("status");
     assert.match(st.out, /컬렉션 4개 · 6건 · 단일 문서 1개 · 운영 표시 없음/);
-    assert.match(st.out, /그때 Blob 의 가장 늦은 JSON \d{4}-/);
+    assert.match(st.out, /마지막 복사: \d{4}-.*Blob 의 JSON 6개를 봄/);
+    const clean = await cli("late", files); // 복사 직후: Blob 은 복사가 본 그대로
+    assert.deepEqual([clean.code, /JSON 6개는 복사가 본 그대로/.test(clean.out)], [0, true]);
     assert.match(st.out, new RegExp(`정의 지문: ${(await schemaFingerprint(sql, S)).all} .*열 [0-9a-f]{6} · 제약 `)); // 다른 스키마(S)와 같은 정의
     // 접두어 끝의 ‘/’ 는 같은 곳을 가리킨다. 빈 접두어 · 아무것도 읽지 못한 복사는 멈춘다
     assert.equal((await cli("verify --prefix ai-gl/", files)).code, 0);
@@ -571,6 +597,12 @@ describe("명령(store:pg)을 처음부터 끝까지 — 가짜 Blob 과 시험�
     files.map.set("ai-gl/cms-inquiries/I2.json", '{"id":"I2"}');
     const v2 = await cli("verify", files);
     assert.deepEqual([v2.code, /다른 곳이 있습니다/.test(v2.out)], [1, true]);
+    const l2 = await cli("late", files); // 복사 뒤에 생긴 파일 — 이름과 건수만 찍는다
+    assert.deepEqual([l2.code, /다른 JSON 이 Blob\(ai-gl\/\)에 1개 있습니다\(JSON 7개 가운데\)[^]*\n  cms-inquiries\/ 1개/.test(l2.out)], [1, true]);
+    assert.doesNotMatch(l2.out, /I2/);
+    // 쓰인 때를 알 수 없는 파일은 본 것으로 치지 않는다
+    const noTime = await cli("late", { ...files, list: async (pre: string) => (await files.list(pre)).map((f) => (f.pathname.endsWith("hotels.json") ? { pathname: f.pathname } : f)) });
+    assert.match(noTime.out, /hotels\.json 1개/);
     files.map.set("ai-gl/hotels/stray.json", '{"id":"stray"}'); // 통째로 읽는 이름의 폴더
     assert.match((await cli("verify", files)).out, /확인 필요: hotels\//);
     await assert.rejects(cli("copy-in --replace", files), /어긋난 파일/);
@@ -586,9 +618,11 @@ describe("명령(store:pg)을 처음부터 끝까지 — 가짜 Blob 과 시험�
     await cli("copy-in --replace --force", files);
     assert.equal((await cli("verify", files)).code, 0);
   });
-  test("copy-out 은 ‘운영이 쓰는 중’일 때만, --yes 가 있어야 쓰고, 표시 뒤에 Blob 에 쓰인 것이 있으면 멈춘다", async () => {
+  test("copy-out: ‘운영이 쓰는 중’일 때만(--not-live 로만 넘긴다), --yes 가 있어야 쓰고, 복사가 본 것과 다른 JSON 이 있으면 멈춘다", async () => {
     const before = JSON.stringify([...files.map]);
-    await assert.rejects(cli("copy-out --yes", files), /표시돼 있지 않습니다/);
+    await assert.rejects(cli("copy-out --yes", files), /표시돼 있지 않습니다.*--not-live/);
+    await assert.rejects(cli("copy-out --yes --force", files), /표시돼 있지 않습니다/); // --force 는 이 안전장치를 넘기지 않는다
+    assert.match((await cli("copy-out --not-live", files)).out, /주의: .*표시돼 있지 않습니다/); // 넘겨도 세기에서 알린다
     assert.equal(JSON.stringify([...files.map]), before);
     await cli("live on");
     assert.match((await cli("status")).out, /운영이 쓰는 중/);
@@ -601,71 +635,110 @@ describe("명령(store:pg)을 처음부터 끝까지 — 가짜 Blob 과 시험�
     assert.match(dry.out, /아직 한 일이 없습니다/);
     assert.doesNotMatch(dry.out, /주의/);
     assert.equal(JSON.stringify([...files.map]), before);
-    // 복사가 Blob 을 읽기 시작한 뒤에 Blob 에 쓰인 파일이 있다 = Postgres 에 없는 저장이거나, 앱이 아직 Blob 에 쓰고 있다
-    await files.write("ai-gl/cms-inquiries/I9.json", '{"id":"I9"}');
+    // 복사 뒤에 Blob 에 쓰인 것 둘: Blob 에만 있는 새 건, Postgres 에도 있는 파일을 Blob 에서 고친 것
+    const I9 = "ai-gl/cms-inquiries/I9.json", blobOnly = '{"id":"I9"}', blobEdit = JSON.stringify([{ id: "h1", name: "Blob 에서 고침" }]);
+    await files.write(I9, blobOnly);
+    await files.write("ai-gl/hotels.json", blobEdit);
     const warned = await cli("copy-out", files); // 세기는 멈추지 않고 알려 준다
-    assert.match(warned.out, /주의: .*에 쓰인 JSON 이 1개.*--yes 는 여기서 멈춥니다/);
-    assert.match((await cli("copy-out --force", files)).out, /주의: .*--force 가 있어 --yes 는 멈추지 않고/);
-    await assert.rejects(cli("copy-out --yes", files), /에 쓰인 JSON 이 1개/);
-    assert.equal(files.map.get("ai-gl/cms-inquiries/I9.json"), '{"id":"I9"}');
-    await files.remove("ai-gl/cms-inquiries/I9.json");
-    const out = await cli("copy-out --yes", files);
-    assert.match(out.out, /파일 \d+개 씀/);
-    assert.match(out.out, /읽기 시작 \d{4}-\d\d-\d\dT[\d:]+Z · 서버 시계/);
-    assert.deepEqual(JSON.parse(files.map.get("ai-gl/hotels.json")!).map((x: Item) => x.id), ["h1", "h2", "h3"]);
+    assert.match(warned.out, /주의: 복사가 본 것과 다른 JSON 이 Blob\(ai-gl\/\)에 2개 있습니다\(cms-inquiries\/ 1개 · hotels\.json 1개\).*--yes 는 여기서 멈춥니다/);
+    assert.equal((await cli("late", files)).code, 1);
+    await assert.rejects(cli("copy-out --yes", files), new RegExp(`다른 JSON 이 Blob\\(ai-gl/\\)에 2개.*\`late --schema ${C}\``));
+    assert.deepEqual([files.map.get(I9), files.map.get("ai-gl/hotels.json")], [blobOnly, blobEdit]); // 멈췄으면 그대로다
+    assert.match((await cli("copy-out --force", files)).out, /--force 가 있어 --yes 는 멈추지 않습니다 — 복사가 본 것과 다른 JSON 2개 가운데 1개는 Postgres 의 내용으로 덮고 1개는 그대로 둡니다/);
+    assert.deepEqual([files.map.get(I9), files.map.get("ai-gl/hotels.json")], [blobOnly, blobEdit]); // 세기는 쓰지 않는다
+    const forced = await cli("copy-out --yes --force", files);
+    assert.match(forced.out, /2개 가운데 1개는 Postgres 의 내용으로 덮었고 1개는 그대로 두었습니다/);
+    assert.match(forced.out, /읽기 시작 \d{4}-\d\d-\d\dT[\d:]+Z · 서버 시계/);
+    assert.equal(files.map.get(I9), blobOnly); // Blob 에만 있는 건은 --force 로도 지우지 않는다
+    assert.deepEqual(JSON.parse(files.map.get("ai-gl/hotels.json")!).map((x: Item) => x.id), ["h1", "h2", "h3"]); // Postgres 에도 있는 파일은 Postgres 의 내용
     assert.equal(files.map.get("ai-gl/cms-bookings.json"), "[]"); // 지운 B0 이 예전 파일에서 되살아나지 않는다
     assert.equal(files.map.get("ai-gl/files/poster.png"), "(binary)");
-    assert.equal((await cli("verify", files)).code, 0); // 되돌려 쓴 Blob 이 Postgres 와 같다
+    // 남겨 둔 건은 다음에도 알린다(기록에 넣지 않는다)
+    await assert.rejects(cli("copy-out --yes", files), /다른 JSON 이 Blob\(ai-gl\/\)에 1개 있습니다\(cms-inquiries\/ 1개\)/);
+    await files.remove(I9);
     assert.match((await cli("copy-out --yes", files)).out, /파일 \d+개 씀/); // 끝까지 간 copy-out 이 쓴 파일 때문에 다음 copy-out 이 막히지 않는다
-    await new Promise((r) => setTimeout(r, 5));
-    await files.write("ai-gl/cms-inquiries/I9.json", '{"id":"I9"}');       // 그 뒤에 앱이 Blob 에 쓴 것은 여전히 막는다
-    await assert.rejects(cli("copy-out --yes", files), /에 쓰인 JSON 이 1개/);
-    await files.remove("ai-gl/cms-inquiries/I9.json");
-    // 다른 접두어로 내려 쓰기: 빈 곳이면 되고(본래 접두어의 기준을 바꾸지 않는다), 복사한 적 없는 접두어에 JSON 이 있으면 멈춘다
+    assert.equal((await cli("verify", files)).code, 0); // 되돌려 쓴 Blob 이 Postgres 와 같다
+    assert.equal((await cli("late", files)).code, 0);
+    // 다른 접두어로 내려 쓰기: 빈 곳이면 되고(본래 접두어의 기록을 바꾸지 않는다), 복사한 적 없는 접두어에 JSON 이 있으면 멈춘다
     assert.match((await cli("copy-out --prefix scratch-out --yes", files)).out, /Blob\(scratch-out\/\).*파일 \d+개 씀/);
     await assert.rejects(cli("copy-out --prefix ai-gl-other --yes", { ...files, list: async (pre: string) => [...(await files.list(pre)), { pathname: "ai-gl-other/hotels.json", uploadedAt: "2001-01-01T00:00:00.000Z" }] }), /복사한 기록이 없는데 그곳에 JSON 이 1개/);
-    await files.write("ai-gl/cms-inquiries/I9.json", '{"id":"I9"}');
-    await assert.rejects(cli("copy-out --yes", files), /에 쓰인 JSON 이 1개/); // scratch-out 으로 내려 쓴 일이 본래 접두어의 기준을 밀지 않았다
-    await files.remove("ai-gl/cms-inquiries/I9.json");
+    await files.write(I9, blobOnly);
+    await assert.rejects(cli("copy-out --yes", files), /에 1개 있습니다/); // scratch-out 으로 내려 쓴 일이 본래 접두어의 기록을 바꾸지 않았다
+    await files.remove(I9);
     for (const k of [...files.map.keys()]) if (k.startsWith("scratch-out/")) await files.remove(k);
   });
-  test("copy-out: 복사한 뒤 ‘운영 표시’를 켜기 전에 Blob 에 쓰인 것도 늦은 쓰기로 잡는다", async () => {
-    const D = `${C}_w`, f2 = blob();
-    const run = async (args: string) => { const out: string[] = []; await storePg([...args.split(" "), "--schema", D], { sql, files: f2, say: (x) => out.push(x) }); return out.join("\n"); };
+  test("늦은 쓰기: 쓰인 때가 같아도, 목록을 읽은 뒤에 생겼어도 가려내고 — copy-out 이 살핀 뒤에 생긴 파일은 지우지 않는다", async () => {
+    const D = `${C}_w`, AT = "2026-12-29T03:00:00.000Z";
+    const runWith = (f: JsonFiles) => async (args: string) => { const out: string[] = []; const code = await storePg([...args.split(" "), "--schema", D], { sql, files: f, say: (x) => out.push(x) }); return { code, out: out.join("\n") }; };
+    /** `list` 가 목록을 돌려준 바로 뒤에 한 번만 `then` 을 돌린다(목록을 읽은 뒤에 끼어든 쓰기) */
+    const after = (f: JsonFiles, then: () => Promise<void>): JsonFiles => { let armed = true; return { ...f, list: async (pre) => { const out = await f.list(pre); if (armed) { armed = false; await then(); } return out; } }; };
     try {
-      await f2.write("ai-gl/cms-inquiries/I-before.json", '{"id":"I-before"}'); // 복사 바로 앞에 들어온 문의 — 복사에 들어간다
-      await new Promise((r) => setTimeout(r, 5));
-      const copied = await run("copy-in --prefix ai-gl");
-      const hint = /`(changed-since \S+ --prefix ai-gl)`/.exec(copied)?.[1]; // 안내 명령에 같은 접두어가 실린다
-      assert.ok(hint, copied);
-      const quiet: string[] = []; await storePg(hint!.split(" "), { files: f2, say: (x) => quiet.push(x) });
-      assert.match(quiet.join("\n"), /쓰인 JSON 이 없습니다/); // 복사에 들어간 파일은 ‘그 뒤에 쓰인 것’이 아니다
+      // (1) Blob 의 모든 파일이 같은 순간에 쓰인 것으로 적혀 있다(시각만 견주면 아무것도 늦지 않다)
+      const f2 = memFiles(Object.fromEntries(blob().map), AT), run = runWith(f2);
+      const copied = await runWith(after(f2, () => f2.write("ai-gl/cms-inquiries/I-mid.json", '{"id":"I-mid"}')))("copy-in --prefix ai-gl"); // 복사가 목록을 읽은 바로 뒤에 들어온 문의
+      const hint = /`(late --schema \S+ --prefix ai-gl)`/.exec(copied.out)?.[1]; // 안내 명령에 같은 접두어가 실린다
+      assert.ok(hint, copied.out);
+      const shown: string[] = [];
+      assert.equal(await storePg(hint!.split(" "), { sql, files: f2, say: (x) => shown.push(x) }), 1); // 찍어 준 그대로 돌린다
+      assert.match(shown.join("\n"), /에 1개 있습니다[^]*cms-inquiries\/ 1개/);
+      await f2.write("ai-gl/cms-inquiries/I-tick.json", '{"id":"I-tick"}'); // 같은 순간에 쓰인 새 건
+      assert.match((await run("late")).out, /에 2개 있습니다/);
       await run("live on");
-      assert.doesNotMatch(await run("copy-out"), /주의/); // 깨끗한 되돌리기는 막지 않는다
-      await new Promise((r) => setTimeout(r, 5));
-      await f2.write("ai-gl/cms-inquiries/I-late.json", '{"id":"I-late"}'); // 복사 뒤에 들어온 문의(Postgres 에 없다) — 표시를 켠 때와 상관없이 잡는다
-      const noisy: string[] = []; await storePg(hint!.split(" "), { files: f2, say: (x) => noisy.push(x) });
-      assert.match(noisy.join("\n"), /쓰인 JSON 1개:\n\s+cms-inquiries\/ 1개/);
-      await assert.rejects(run("copy-out --yes"), /에 쓰인 JSON 이 1개/);
-      assert.equal(f2.map.get("ai-gl/cms-inquiries/I-late.json"), '{"id":"I-late"}'); // 지워지지 않았다
-      assert.match(await run("status"), /운영 표시를 켠 때: \d{4}-/);
-      // 다시 하기(live off → copy-in --replace → live on): 새 복사가 그 문의를 담았으므로 되돌리기가 막히지 않는다
+      await assert.rejects(run("copy-out --yes"), /다른 JSON 이 Blob\(ai-gl\/\)에 2개/);
+      assert.deepEqual([f2.map.has("ai-gl/cms-inquiries/I-mid.json"), f2.map.has("ai-gl/cms-inquiries/I-tick.json")], [true, true]); // 지워지지 않았다
+      assert.match((await run("status")).out, /운영 표시를 켠 때: \d{4}-/);
+      // 다시 하기(live off → copy-in --replace → live on): 새 복사가 그 문의들을 담았으므로 되돌리기가 막히지 않는다
       await run("live off"); await run("copy-in --replace"); await run("live on");
-      assert.doesNotMatch(await run("copy-out"), /주의/);
-      assert.match(await run("copy-out --yes"), /파일 \d+개 씀/);
+      assert.doesNotMatch((await run("copy-out")).out, /주의/);
+      // (2) copy-out 이 목록을 살핀 바로 뒤에 Blob 에 생긴 건: 세지 못했으니 지우지도 않는다 — 다음에 알린다
+      const late2 = "ai-gl/cms-inquiries/I-during.json";
+      assert.match((await runWith(after(f2, () => f2.write(late2, '{"id":"I-during"}')))("copy-out --yes")).out, /파일 \d+개 씀 · 0개 지움/);
+      assert.equal(f2.map.get(late2), '{"id":"I-during"}');
+      assert.match((await run("late")).out, /에 1개 있습니다[^]*cms-inquiries\/ 1개/);
+      await f2.remove(late2);
+      assert.equal((await run("late")).code, 0);
+      // (3) 다른 접두어에서 다시 넣으면 지난 copy-out 의 기록은 버린다 — 남겨 두면 그 접두어의 JSON 을 ‘본 것’으로 여겨 말없이 덮는다
+      for (const [k, v] of [...f2.map]) if (k.startsWith("ai-gl/") && k.endsWith(".json")) await f2.write(k.replace(/^ai-gl\//, "other/"), v);
+      await run("live off"); await run("copy-in --replace --prefix other"); await run("live on");
+      await assert.rejects(run("copy-out --yes"), /복사한 기록이 없는데 그곳에 JSON 이 \d+개/);
+      // (4) 운영이 쓰는 스키마에 copy-in 을 하면 아무것도 하기 전에 멈춘다(함수 · 트리거를 다시 만들지 않는다)
+      await sql.exec(`drop trigger docs_track on "${D}".docs`);
+      await assert.rejects(run("copy-in --replace --force"), /운영이 쓰고 있는 스키마입니다 — 덮어쓰지 않습니다\. 한 일이 없습니다/);
+      assert.equal((await sql.query<{ n: number }>(`select count(*)::int as n from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = $1 and t.tgname = 'docs_track'`, [D]))[0].n, 0);
     } finally { await sql.exec(`drop schema if exists "${D}" cascade`); }
   });
-  test("drop: aigl 과 없는 이름은 거절하고, 지운 뒤에는 실제로 없다", async () => {
+  test("drop: aigl 과 없는 이름은 거절하고, 지운 뒤에는 실제로 없다 — 그 스키마에 건 이력 정리 일정도 함께 지운다", async () => {
     await assert.rejects(storePg(["drop", "--schema", "aigl"], { sql, say: () => {} }), /이 명령으로 지우지 않습니다/);
     await assert.rejects(storePg(["drop", "--schema", `${C}x`], { sql, say: () => {} }), /그런 스키마가 없습니다/);
     await assert.rejects(storePg(["drop", "--schema", "public"], { sql, say: () => {} }), /aigl_ 로 시작/);
     await assert.rejects(storePg(["drop"], { sql, say: () => {} }), /--schema 를 적습니다/);
     assert.equal(await has(), true);
     await cli("live off");
-    assert.match((await cli("drop")).out, /지웠습니다/);
+    // 내장 Postgres 에는 pg_cron 이 없다 — 일정 목록과 지우는 함수만 흉내 낸다(실제 Supabase 에서는 진짜 pg_cron 에 걸고 지운다)
+    if (!REAL) await sql.exec(`create schema cron; create table cron.job (jobid bigserial primary key, jobname text, schedule text, command text, active boolean default true);
+      create function cron.unschedule(bigint) returns boolean language sql as $$ delete from cron.job where jobid = $1 returning true $$;`);
+    const I = `${C}_i`, say: string[] = [], jobs = async () => (await sql.query<{ n: number }>(`select count(*)::int as n from cron.job where jobname = $1`, [`${I}-purge-history`]))[0].n;
+    try {
+      await storePg(["init", "--schema", I, ...(REAL ? ["--cron"] : [])], { sql, say: (x) => say.push(x) }); // init 만으로 빈 스키마를 만든다
+      if (!REAL) await sql.query(`insert into cron.job (jobname, schedule, command) values ($1, '17 18 * * *', 'select 1')`, [`${I}-purge-history`]);
+      assert.match(say.join("\n"), /테이블을 준비했습니다/);
+      const st: string[] = []; await storePg(["status", "--schema", I], { sql, say: (x) => st.push(x) });
+      assert.match(st.join("\n"), /컬렉션 0개 · 0건 · 단일 문서 0개[^]*이력 정리 일정: 있음/);
+      assert.equal(await jobs(), 1);
+      const out: string[] = []; await storePg(["drop", "--schema", I], { sql, say: (x) => out.push(x) });
+      assert.match(out.join("\n"), /지웠습니다\(이력 정리 일정 1개도 지움\)/);
+      assert.equal(await jobs(), 0);
+      const plain = await cli("drop"); // 일정을 건 적 없는 스키마
+      assert.match(plain.out, /지웠습니다\. 남아 있는 스키마/);
+      assert.doesNotMatch(plain.out, /일정/);
+    } finally {
+      await sql.exec(`drop schema if exists "${I}" cascade`);
+      if (!REAL) await sql.exec(`drop schema cron cascade`);
+    }
     assert.equal(await has(), false);
     await assert.rejects(cli("drop"), /그런 스키마가 없습니다/);
     await assert.rejects(cli("status"), /그런 스키마가 없습니다/);
     await assert.rejects(cli("verify", files), /그런 스키마가 없습니다/);
+    await assert.rejects(cli("late", files), /그런 스키마가 없습니다/);
   });
 });

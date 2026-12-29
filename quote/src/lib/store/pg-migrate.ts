@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isStorableId, type CollectionKind, type Sql } from "./pg-collection";
 import { historyRulesSql, isSchemaName, schemaSql } from "./pg-schema";
 
@@ -29,6 +30,19 @@ export function newestAt(list: { uploadedAt?: string }[]): string | null {
   return max ? new Date(max).toISOString() : null;
 }
 
+/**
+ * Blob 파일 한 판(경로 + 쓰인 때)의 표식. 복사가 본 파일을 적어 둘 때 쓴다 — 경로에는 건의 id 가 들어 있어 그대로 적지 않고 줄인 값만 남긴다.
+ * 같은 경로라도 다시 쓰이면 쓰인 때가 달라져 다른 표식이 된다.
+ */
+export const blobMark = (pathname: string, uploadedAt?: string) => createHash("sha256").update(`${pathname}\n${uploadedAt ?? ""}`).digest("hex").slice(0, 16);
+export const blobMarks = (list: { pathname: string; uploadedAt?: string }[]) => list.map((f) => blobMark(f.pathname, f.uploadedAt));
+/** 경로를 컬렉션 이름으로 묶어 센다(`이름/` = 건별 폴더, `이름.json` = 통째 파일 · 단일 문서) — 이름 · 건수만 찍으려고 */
+export function groupCounts(list: { pathname: string }[], prefix: string): Map<string, number> {
+  const root = `${prefix.replace(/\/+$/, "")}/`, by = new Map<string, number>();
+  for (const f of list) { const parts = f.pathname.slice(root.length).split("/"), k = parts.length > 1 ? `${parts[0]}/` : parts[0]; by.set(k, (by.get(k) ?? 0) + 1); }
+  return by;
+}
+
 export interface SnapshotCollection { kind: CollectionKind; items: { id: string; text: string }[] }
 export interface Snapshot {
   collections: Map<string, SnapshotCollection>;
@@ -42,6 +56,8 @@ export interface Snapshot {
    * 이보다 늦게 쓰인 JSON 은 이 덩어리에 없을 수 있다 — PC 시계와 견주지 않으려고 Blob 의 시각을 그대로 적어 둔다.
    */
   blobMaxAt?: string | null;
+  /** Blob 에서 읽었을 때: 목록에서 본 자료 JSON 하나하나의 표식(`blobMark`) — 나중에 ‘복사가 본 것과 다른 파일’을 가려낸다 */
+  blobSeen?: string[];
 }
 /**
  * 컬렉션의 모양은 **코드가 읽는 방식**으로 정한다(Blob 에 놓인 모양이 아니라):
@@ -63,7 +79,7 @@ const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id 
 export async function readBlobSnapshot(files: JsonFiles, prefix: string, shape: StoreShape, concurrency = 16): Promise<Snapshot> {
   const root = `${prefix.replace(/\/+$/, "")}/`;
   const listed = await files.list(root);
-  const blobMaxAt = newestAt(dataJson(listed, prefix));
+  const seen = dataJson(listed, prefix), blobMaxAt = newestAt(seen), blobSeen = blobMarks(seen);
   const paths = listed.map((b) => b.pathname).filter((p) => p.startsWith(root)).sort();
   const whole = new Map<string, string>(), records = new Map<string, string[]>();
   const skipped = new Map<string, number>(), problems = new Map<string, number>();
@@ -84,7 +100,7 @@ export async function readBlobSnapshot(files: JsonFiles, prefix: string, shape: 
       texts.set(p, t);
     }));
   }
-  const snap: Snapshot = { collections: new Map(), singletons: new Map(), skipped, problems, blobMaxAt };
+  const snap: Snapshot = { collections: new Map(), singletons: new Map(), skipped, problems, blobMaxAt, blobSeen };
   // JSON.parse 의 오류 문구에는 원문 조각이 섞인다 — 이름만 남기고 다시 던진다
   const parseAt = (p: string, name: string): unknown => { try { return JSON.parse(texts.get(p)!); } catch { throw new Error(`[migrate] ${name}: JSON 으로 읽지 못한 파일이 있습니다`); } };
   const item = (v: unknown, name: string) => {
@@ -185,9 +201,25 @@ export async function loadSnapshot(sql: Sql, schema: string, snap: Snapshot, opt
     for (const [name, text] of snap.singletons) await query(`insert into ${t}.singletons (name, data) values ($1, $2::json)`, [name, text]);
     // dbAt = 이 묶음이 시작된 때(서버 시계) — 이 복사로 들어간 줄의 created_at 과 같고, 그 뒤의 저장은 이보다 늦다
     const [{ at }] = await query<{ at: string }>(`select to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`);
-    await writeMeta(sql, schema, "loaded", { at: new Date().toISOString(), dbAt: at, startedAt: opts.startedAt ?? null, blobMaxAt: snap.blobMaxAt ?? null, source: opts.source ?? "blob", ...countsOf(snap) }, query);
+    await writeMeta(sql, schema, "loaded", { at: new Date().toISOString(), dbAt: at, startedAt: opts.startedAt ?? null, blobMaxAt: snap.blobMaxAt ?? null, blobSeen: snap.blobSeen ?? null, source: opts.source ?? "blob", ...countsOf(snap) }, query);
+    // 지난 되돌리기(copy-out)의 기록은 새로 넣은 자료와 상관이 없다 — 남겨 두면 다른 접두어에서 넣은 자료를 그 접두어의 것으로 여긴다
+    await query(`delete from ${t}.meta where key like 'copied\\_out:%'`);
   });
   return countsOf(snap);
+}
+
+/**
+ * 복사가 본 것과 다른 Blob JSON — Postgres 에 없을 수 있는 것(복사 뒤에 Blob 에 쓰인 것).
+ * ‘본 것’ = 이 접두어에서 한 마지막 copy-in 이 목록에서 본 파일들과, 끝까지 간 지난 copy-out 이 쓴 파일들(파일 한 판 = 경로 + 쓰인 때).
+ * 시각을 견주지 않고 파일을 하나씩 견준다 — 시계가 어긋나도, 같은 순간에 쓰였어도, 목록을 읽는 도중에 생겼어도 놓치지 않는다.
+ * 이 접두어의 기록이 없으면(`known` 이 false) 그곳의 JSON 을 모두 돌려준다. 복사 뒤에 Blob 에서 지워진 파일은 보이지 않는다(`verify` 가 본다).
+ */
+export async function lateBlobJson<F extends { pathname: string; uploadedAt?: string }>(sql: Sql, schema: string, prefix: string, listing: F[]): Promise<{ late: F[]; known: boolean; total: number }> {
+  const loaded = await readMeta<{ source?: string; blobSeen?: string[] | null }>(sql, schema, "loaded");
+  const out = await readMeta<{ blobSeen?: string[] | null }>(sql, schema, `copied_out:${prefix}`);
+  const marks = [loaded?.source === `blob:${prefix}` ? loaded.blobSeen : null, out?.blobSeen].filter((m): m is string[] => Array.isArray(m));
+  const seen = new Set(marks.flat()), json = dataJson(listing, prefix);
+  return { late: json.filter((f) => !f.uploadedAt || !seen.has(blobMark(f.pathname, f.uploadedAt))), known: marks.length > 0, total: json.length };
 }
 
 /** 데이터베이스 서버의 지금 시각(ISO · UTC)에서 `backSeconds` 를 뺀 값 — PC 시계와 서버 시계가 어긋나도 `created_at` · `updated_at` 과 견줄 수 있다 */
@@ -201,9 +233,10 @@ export const FINGERPRINT_PARTS: Record<string, string> = { col: "열", con: "제
 /**
  * 스키마 정의의 지문. 같은 코드로(같은 역할이) 만든 스키마는 이름이 달라도 값이 같다 — 먼저 만들어 둔 운영 스키마가 지금 코드의 정의와 같은지,
  * 방금 만든 연습용 스키마와 견줘 본다(`create table if not exists` 는 다른 정의를 고치지 않는다).
- * 보는 것: 열(형식 · null · identity · 기본값) · 제약 · 인덱스 · 트리거(켜짐 · 부르는 함수) · 함수(본문 · 설정 · security definer) ·
+ * 보는 것: 열(형식 · null · identity · 기본값 · 정렬 규칙) · 제약 · 인덱스 · 트리거(때 · 켜짐 · 부르는 함수 · UPDATE OF 열 · 인자 · WHEN) ·
+ * 함수(인자 · 본문 · 설정 · security definer · 반환 형식 · 성질 · 언어) ·
  * RLS(켜짐 · 강제 · 정책) · 소유 역할과 권한 · 이력 규칙. 시스템 카탈로그만 읽는다(권한에 따라 줄이 달라지는 information_schema 는 쓰지 않는다).
- * 서버가 달라도(Postgres 판 · 정렬 규칙) 같은 정의면 같은 값이 나오게: 줄은 "C" 순서로 잇고, NOT NULL 은 열 줄에서만 본다
+ * 서버 · 세션이 달라도(Postgres 판 · 정렬 규칙 · search_path) 같은 정의면 같은 값이 나오게: 줄은 "C" 순서로 잇고, 이름은 카탈로그에서 스키마와 함께 읽고, NOT NULL 은 열 줄에서만 본다
  * (Postgres 18 부터는 NOT NULL 이 제약 목록에도 실린다 — 그 줄은 세지 않는다).
  */
 export async function schemaFingerprint(sql: Sql, schema: string): Promise<{ all: string; parts: Record<string, string> }> {
@@ -211,14 +244,19 @@ export async function schemaFingerprint(sql: Sql, schema: string): Promise<{ all
   const ns = `(select oid from pg_namespace where nspname = $1::text)`, x = (e: string) => `replace(${e}, $1::text, '§')`;
   const rows = await sql.query<{ grp: string; fp: string }>(
     `select split_part(line, ' ', 1) as grp, md5(string_agg(line, E'\n' order by line collate "C")) as fp from (
-       select 'col ' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull::text || ' [' || a.attidentity::text || '] ' || coalesce(${x("pg_get_expr(d.adbin, d.adrelid)")}, '') as line
+       select 'col ' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull::text || ' [' || a.attidentity::text || '] ' || coalesce(${x("pg_get_expr(d.adbin, d.adrelid)")}, '') || ' {' || coalesce((select collname from pg_collation where oid = a.attcollation), '') || '}' as line
          from pg_attribute a join pg_class c on c.oid = a.attrelid left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
         where c.relnamespace = ${ns} and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
        union all select 'con ' || c.relname || ' ' || o.conname || ' ' || ${x("pg_get_constraintdef(o.oid)")} from pg_constraint o join pg_class c on c.oid = o.conrelid where c.relnamespace = ${ns} and o.contype <> 'n'
        union all select 'idx ' || ${x("indexdef")} from pg_indexes where schemaname = $1::text
-       union all select 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgtype::text || ' ' || t.tgenabled::text || ' ' || ${x("t.tgfoid::regproc::text")}
-         from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = ${ns} and not t.tgisinternal
-       union all select 'fn ' || p.proname || ' ' || md5(${x("p.prosrc")}) || ' ' || p.prosecdef::text || ' ' || coalesce(p.proconfig::text, '') from pg_proc p where p.pronamespace = ${ns}
+       union all select 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgtype::text || ' ' || t.tgenabled::text || ' ' || ${x("n.nspname")} || '.' || p.proname
+           || ' [' || coalesce((select string_agg(a.attname, ',' order by a.attname collate "C") from pg_attribute a where a.attrelid = t.tgrelid and a.attnum = any(string_to_array(t.tgattr::text, ' ')::int2[])), '') || '] '
+           || encode(t.tgargs, 'hex') || ' ' || coalesce(substring(pg_get_triggerdef(t.oid) from ' WHEN \\((.*)\\) EXECUTE '), '')
+         from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid join pg_namespace n on n.oid = p.pronamespace
+        where c.relnamespace = ${ns} and not t.tgisinternal
+       union all select 'fn ' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ') ' || md5(${x("p.prosrc")}) || ' ' || p.prosecdef::text || ' ' || coalesce(p.proconfig::text, '')
+           || ' ' || p.prorettype::regtype::text || ' ' || p.provolatile::text || ' ' || p.proisstrict::text || ' ' || (select lanname from pg_language where oid = p.prolang)
+         from pg_proc p where p.pronamespace = ${ns}
        union all select 'rls ' || c.relname || ' ' || c.relrowsecurity::text || ' ' || c.relforcerowsecurity::text from pg_class c where c.relnamespace = ${ns} and c.relkind = 'r'
        union all select 'rls policy ' || tablename || ' ' || policyname || ' ' || cmd || ' ' || roles::text || ' ' || coalesce(qual, '') || ' ' || coalesce(with_check, '') from pg_policies where schemaname = $1::text
        union all select 'acl schema ' || pg_get_userbyid(nspowner) || ' ' || coalesce(nspacl::text, '') from pg_namespace where nspname = $1::text
@@ -291,15 +329,23 @@ export function diffSnapshots(a: Snapshot, b: Snapshot): Diff {
  * 예전 통째 파일은 앱이 함께 읽는 이름(`legacyMerge`)일 때만 비운다 — 비우지 않으면 Postgres 에서 지운 건이 예전 파일에서 되살아난다.
  * 앱이 읽지 않는 예전 파일 · `files/` · `secure/` 는 건드리지 않는다. `dryRun` 이면 세기만 한다.
  */
-export async function writeSnapshotToBlob(files: JsonFiles, prefix: string, snap: Snapshot, opts: { legacyMerge?: ReadonlySet<string>; dryRun?: boolean; concurrency?: number } = {}): Promise<{ written: number; removed: number }> {
+export async function writeSnapshotToBlob(
+  files: JsonFiles, prefix: string, snap: Snapshot,
+  opts: { legacyMerge?: ReadonlySet<string>; dryRun?: boolean; concurrency?: number; existing?: Iterable<string>; keep?: ReadonlySet<string> } = {},
+): Promise<{ written: number; removed: number; kept: number; paths: string[] }> {
   const root = `${prefix.replace(/\/+$/, "")}/`, concurrency = opts.concurrency ?? 16;
-  const existing = new Set((await files.list(root)).map((b) => b.pathname));
+  // `existing` = 부르는 쪽이 이미 살펴본 목록. 그 목록에 없던 파일(살핀 뒤에 생긴 것)은 지우지 않는다
+  const existing = new Set(opts.existing ?? (await files.list(root)).map((b) => b.pathname));
   const writes: [string, string][] = [], removes: string[] = [];
+  let kept = 0;
   for (const [name, c] of snap.collections) {
     if (c.kind === "file") { writes.push([`${root}${name}.json`, `[${c.items.map((x) => x.text).join(",")}]`]); continue; }
-    const dir = `${root}${name}/`, keep = new Set<string>();
-    for (const it of c.items) { const p = `${dir}${encodeURIComponent(it.id)}.json`; keep.add(p); writes.push([p, it.text]); }
-    for (const p of existing) if (p.startsWith(dir) && p.endsWith(".json") && !p.slice(dir.length).includes("/") && !keep.has(p)) removes.push(p);
+    const dir = `${root}${name}/`, own = new Set<string>();
+    for (const it of c.items) { const p = `${dir}${encodeURIComponent(it.id)}.json`; own.add(p); writes.push([p, it.text]); }
+    for (const p of existing) {
+      if (!p.startsWith(dir) || !p.endsWith(".json") || p.slice(dir.length).includes("/") || own.has(p)) continue;
+      if (opts.keep?.has(p)) kept++; else removes.push(p); // `keep` = Postgres 가 본 적 없는 파일(복사 뒤에 Blob 에 생긴 건) — 지우지 않는다
+    }
     if (opts.legacyMerge?.has(name) && existing.has(`${root}${name}.json`)) writes.push([`${root}${name}.json`, "[]"]);
   }
   for (const [name, text] of snap.singletons) writes.push([`${root}${name}.json`, text]);
@@ -307,7 +353,7 @@ export async function writeSnapshotToBlob(files: JsonFiles, prefix: string, snap
     for (let i = 0; i < writes.length; i += concurrency) await Promise.all(writes.slice(i, i + concurrency).map(([p, t]) => files.write(p, t)));
     for (let i = 0; i < removes.length; i += concurrency) await Promise.all(removes.slice(i, i + concurrency).map((p) => files.remove(p)));
   }
-  return { written: writes.length, removed: removes.length };
+  return { written: writes.length, removed: removes.length, kept, paths: writes.map(([p]) => p) };
 }
 
 /** `이름 N개` 를 한 줄로(이름 · 건수만) */
