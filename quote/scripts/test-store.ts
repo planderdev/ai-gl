@@ -155,7 +155,7 @@ describe("저장 구현이 같은 동작을 낸다", () => {
  * 그때 할 일: 운영 스키마에 같은 변경을 적용하고(함수 · 트리거 · 새 이력 규칙은 `init --schema aigl`, 테이블 · 인덱스 · 제약과 바뀌거나 빠진 이력 규칙은 직접 SQL —
  * `create … if not exists` 와 `on conflict do nothing` 은 이미 있는 것을 고치지 않는다) `status --schema aigl` 이 찍는 값으로 이 값을 고친다(시험이 찍는 값이 아니라).
  */
-const PROD_FINGERPRINT: { all: string; parts: Record<string, string> } = { all: "7d7b3a4a2f00", parts: { col: "9e974a", con: "805eb4", idx: "57ad87", trg: "cddb8d", fn: "071d06", rls: "6046ec", acl: "859b4d", rule: "569b08" } };
+const PROD_FINGERPRINT: { all: string; parts: Record<string, string> } = { all: "abaefcd7e6dd", parts: { col: "9e974a", con: "805eb4", idx: "57ad87", trg: "cddb8d", fn: "ab158e", rls: "6046ec", acl: "859b4d", rule: "569b08" } };
 
 describe("Postgres 에서 달라지는 것", () => {
   test("두 서버가 같은 컬렉션의 다른 건을 저장해도 서로 지우지 않는다", async () => {
@@ -280,6 +280,8 @@ describe("Postgres 에서 달라지는 것", () => {
         ["fn", "인자 기본값", `create function "${B}".g(n integer default 1) returns integer language sql as 'select n'`, `create function "${B}".g(n integer default 30) returns integer language sql as 'select n'`],
         ["trg", "WHEN 조건 안의 글자만 다름", ...(["a", "b"].map((v) => `drop trigger docs_track on "${B}".docs; create trigger docs_track after update or delete on "${B}".docs for each row when (old.id <> ') EXECUTE FUNCTION ' and old.collection = '${v}') execute function "${B}".docs_track()`) as [string, string])],
         ["col", "파티션 테이블의 열", `create table "${B}".pt (a integer, b text) partition by list (a)`, `create table "${B}".pt (a integer, b integer) partition by list (a)`],
+        ["rls", "파티션 테이블의 RLS", `create table "${B}".pt (a integer) partition by list (a)`, `create table "${B}".pt (a integer) partition by list (a); alter table "${B}".pt enable row level security`],
+        ["fn", "RETURNS TABLE 의 열", `create function "${B}".tf() returns table (a integer, b integer) language plpgsql as 'begin return; end'`, `create function "${B}".tf() returns table (a integer, b integer, c text) language plpgsql as 'begin return; end'`],
       ];
       for (const [part, label, one, two] of pairs) {
         const made: Record<string, string>[] = [];
@@ -297,6 +299,19 @@ describe("Postgres 에서 달라지는 것", () => {
       for (const X of [A, B]) await sql.exec(`alter table "${X}".meta add column "${A}_ref" integer; create index "${A}_idx" on "${X}".meta ("${A}_ref"); alter table "${X}".meta add constraint "${A}_chk" check ("${A}_ref" <> 0)`);
       assert.deepEqual(await fp(B), await fp(A), "스키마 이름과 같은 글자가 든 이름");
       assert.notEqual((await fp(A)).all, base.all);
+      // 그 스키마의 형식 · 함수 · 테이블을 가리키는 자리마다(열의 형식 · 함수의 인자와 반환 형식 · SQL 표준 본문 · 정책의 조건) 한정자가 가려져 두 스키마의 값이 같다
+      for (const X of [A, B]) await sql.exec(`create type "${X}".kind as enum ('a'); alter table "${X}".meta add column k "${X}".kind;
+        create function "${X}".f(v "${X}".kind default 'a') returns "${X}".kind language sql immutable as 'select v';
+        create function "${X}".n() returns bigint language sql stable return (select count(*) from "${X}".docs);
+        create function "${X}".t() returns table (a integer, k "${X}".kind) language plpgsql as 'begin return; end';
+        create policy p1 on "${X}".docs for all using ("${X}".f() is not null) with check ("${X}".n() >= 0)`);
+      assert.deepEqual(await fp(B), await fp(A), "그 스키마의 형식 · 함수를 가리키는 정의");
+      // 이름이 그 스키마 이름으로 끝나는 다른 스키마(x_…)는 가리지 않는다 — 가리면 한쪽 스키마에서만 가려져 값이 달라진다. (시험용 이름 밖의 스키마를 만들므로 내장 Postgres 에서만)
+      if (!REAL) try {
+        await sql.exec(`create schema "x_${A}"; create table "x_${A}".t (id integer primary key)`);
+        for (const X of [A, B]) await sql.exec(`alter table "${X}".meta add column o integer references "x_${A}".t (id)`);
+        assert.deepEqual(await fp(B), await fp(A), "이름이 스키마 이름으로 끝나는 다른 스키마");
+      } finally { await sql.exec(`drop schema if exists "x_${A}" cascade`); }
       // 세션의 search_path 에 그 스키마가 있어도 같은 값이다(지문은 search_path 를 비운 묶음 안에서 읽는다) — 그 스키마의 형식을 쓰는 열이 있을 때 드러난다
       // (search_path 에 있으면 형식 이름에 스키마가 붙지 않아 § 로 가릴 것이 없다). 풀러를 거치는 실제 연결에는 세션 설정을 남기지 않으려고 하지 않는다
       if (!REAL) {
@@ -305,7 +320,11 @@ describe("Postgres 에서 달라지는 것", () => {
         await sql.exec(`create type "${B}".kind as enum ('a'); alter table "${B}".meta add column k "${B}".kind`);
         const plain = await fp(B);
         assert.notEqual(plain.parts.col, base.parts.col);
-        try { await sql.exec(`set search_path = "${B}", public`); assert.deepEqual(await fp(B), plain, "search_path"); } finally { await sql.exec(`reset search_path`); }
+        try {
+          await sql.exec(`set search_path = "${B}", public`);
+          assert.deepEqual(await fp(B), plain, "search_path");
+          assert.match((await sql.query<{ search_path: string }>(`show search_path`))[0].search_path, new RegExp(B)); // 세션의 설정은 그대로다(묶음 안에서만 비운다)
+        } finally { await sql.exec(`reset search_path`); }
       }
     } finally { await sql.exec(`drop schema if exists "${A}" cascade; drop schema if exists "${B}" cascade;`); }
   });
@@ -735,6 +754,24 @@ describe("명령(store:pg)을 처음부터 끝까지 — 가짜 Blob 과 시험�
     assert.match((await cli("late", files)).out, /에 1개 있습니다[^]*\n  hotels\.json 1개\n/); // 못 읽은 그 파일만 남는다
     assert.equal((await cli("copy-out --yes --force", files)).code, 0);
     assert.equal((await cli("late", files)).code, 0);
+    // Postgres 에서 지운 건의 Blob 파일이 처음 살핀 뒤에 다시 저장됐으면: 지우기 직전에 한 번 더 살펴 지우지 않고 알린다(다시 저장되지 않았으면 지운다)
+    const I1 = "ai-gl/cms-inquiries/I1.json", resavedText = '{"id":"I1","v":2}';
+    assert.ok(files.map.has(I1));
+    await sql.query(`delete from "${C}".docs where collection = 'cms-inquiries' and id = 'I1'`);
+    assert.match((await cli("copy-out", files)).out, /쓰고 1개를 지우게 됩니다/);
+    let once = true;
+    const resaving: JsonFiles = { ...files, list: async (pre) => { const out = await files.list(pre); if (once) { once = false; await files.write(I1, resavedText); } return out; } };
+    const spared = await cli("copy-out --yes", resaving);
+    assert.deepEqual([spared.code, /· 0개 지움/.test(spared.out), /다시 저장된 것이 있어 지우지 않았습니다\(cms-inquiries\/ 1개\)/.test(spared.out)], [1, true, true]);
+    assert.equal(files.map.get(I1), resavedText);
+    assert.match((await cli("late", files)).out, /cms-inquiries\/ 1개/);
+    await files.write(I1, '{"id":"I1"}'); // 다시 ‘복사가 본’ 상태로: --force 는 Blob 에만 있는 건을 남기므로 지우려면 본 것으로 되돌려야 한다
+    await files.remove(I1); await files.write(I1, '{"id":"I1"}');
+    assert.equal((await cli("copy-out --yes --force", files)).code, 0); // 남긴다
+    assert.ok(files.map.has(I1));
+    await files.remove(I1);
+    const tidy = await cli("copy-out --yes", files);
+    assert.deepEqual([tidy.code, (await cli("late", files)).code, (await cli("verify", files)).code], [0, 0, 0]);
     // 다른 접두어로 내려 쓰기: 빈 곳이면 되고(본래 접두어의 기록을 바꾸지 않는다), 복사한 적 없는 접두어에 JSON 이 있으면 멈춘다
     assert.match((await cli("copy-out --prefix scratch-out --yes", files)).out, /Blob\(scratch-out\/\).*파일 \d+개 씀/);
     await assert.rejects(cli("copy-out --prefix ai-gl-other --yes", { ...files, list: async (pre: string) => [...(await files.list(pre)), { pathname: "ai-gl-other/hotels.json", uploadedAt: "2001-01-01T00:00:00.000Z" }] }), /복사한 기록이 없는데 그곳에 JSON 이 1개/);

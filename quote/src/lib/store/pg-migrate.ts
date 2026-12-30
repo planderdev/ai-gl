@@ -235,19 +235,21 @@ export const FINGERPRINT_PARTS: Record<string, string> = { col: "열", con: "제
  * 방금 만든 연습용 스키마와 견줘 본다(`create table if not exists` 는 다른 정의를 고치지 않는다).
  * 이 도구가 만드는 것(테이블 · 인덱스 · 제약 · 트리거 · 함수 · RLS · 권한 · 이력 규칙)이 달라졌는지 보려는 것이고, **같은 값이 스키마의 모든 것이 같다는 뜻은 아니다**.
  * 보는 것: 테이블(파티션 테이블 포함)의 열(형식 · null · identity · 생성 열 · 기본값 · 정렬 규칙) · 제약 · 인덱스 · 트리거(켜짐 + 정의 전체 — 때 · 열 · 조건 · 부르는 함수 · 인자) ·
- * 함수(인자와 인자 기본값 · 본문(글자로 적은 것과 SQL 표준 본문) · 설정 · security definer · 반환 형식 · 성질 · 종류 · COST · 언어 · 소유 · 실행 권한) ·
- * RLS(켜짐 · 강제 · 정책) · 테이블 · 시퀀스 · 뷰의 종류 · replica identity · 소유 · 권한 · 이력 규칙. 시스템 카탈로그만 읽는다(권한에 따라 줄이 달라지는 information_schema 는 쓰지 않는다).
+ * 함수(인자와 인자 기본값 · 본문(글자로 적은 것과 SQL 표준 본문) · 설정 · security definer · 반환 형식(SETOF · TABLE 의 열 포함) · 성질 · 종류 · COST · 언어 · 소유 · 실행 권한) ·
+ * RLS(켜짐 · 강제 · 정책) · 테이블 · 시퀀스 · 뷰의 종류 · replica identity 의 종류 · 소유 · 권한 · 이력 규칙. 시스템 카탈로그만 읽는다(권한에 따라 줄이 달라지는 information_schema 는 쓰지 않는다).
  * 보지 않는 것(전부는 아니다): 열의 순서, 시퀀스의 옵션, 뷰 · 구체화 뷰 · 외부 테이블의 열과 본문, 규칙(rewrite rule), 형식 · 도메인의 정의(enum 값 · 도메인의 CHECK — 열에는 형식 이름만 실린다),
- * 상속, 확장 통계, 열 단위 권한, 기본 권한(default privileges), 주석, 저장 옵션.
+ * replica identity 로 고른 인덱스, 상속, 확장 통계, 열 단위 권한, 기본 권한(default privileges), 주석, 저장 옵션.
  * 서버 · 세션이 달라도(Postgres 판 · 정렬 규칙 · search_path) 같은 정의면 같은 값이 나오게: 줄은 "C" 순서로 잇고, search_path 를 비운 묶음 안에서 읽어
- * 그 스키마의 이름이 늘 `스키마.` 로 붙게 한 뒤 **그 한정자 자리만** § 로 가리고(이름 · 글자 안에 스키마 이름과 같은 글자가 있어도 건드리지 않는다),
+ * 그 스키마의 이름이 늘 `스키마.` 로 붙게 한 뒤 **`스키마.` 꼴만** § 로 가리고(점이 붙지 않은 같은 글자 — 다른 이름의 일부 — 는 건드리지 않는다.
+ * 정의 안의 글자 · 본문에 `스키마.` 꼴이 들어 있으면 그것도 가려지므로, 그런 정의는 이름이 다른 스키마끼리 값이 달라진다 — 지금 정의에는 없다),
  * NOT NULL 은 열 줄에서만 본다(Postgres 18 부터는 NOT NULL 이 제약 목록에도 실린다 — 그 줄은 세지 않는다).
  */
 export async function schemaFingerprint(sql: Sql, schema: string): Promise<{ all: string; parts: Record<string, string> }> {
   if (!isSchemaName(schema)) throw new Error("invalid schema name");
   const ns = `(select oid from pg_namespace where nspname = $1::text)`;
-  // 한정자(`스키마.` · `"스키마".`)만 가린다 — 스키마 이름은 영문 소문자 · 숫자 · 밑줄뿐이라 정규식에 그대로 넣어도 된다
-  const x = (e: string) => `regexp_replace(${e}, '(^|[^[:alnum:]_$"])"?' || $1::text || '"?\\.', '\\1§.', 'g')`;
+  // `스키마.` · `"스키마".` 꼴만 가린다(앞 글자가 이름 글자 · 큰따옴표가 아닌 자리 — 점이 붙지 않은 이름은 건드리지 않는다). 글자 안에 든 `스키마.` 도 가려진다.
+  // 글자 종류([[:alnum:]])가 서버의 로캘을 따르지 않게 "C" 로 고정한다. 스키마 이름은 영문 소문자 · 숫자 · 밑줄뿐이라 정규식에 그대로 넣어도 된다
+  const x = (e: string) => `regexp_replace((${e}) collate "C", '(^|[^[:alnum:]_$"])"?' || $1::text || '"?\\.', '\\1§.', 'g')`;
   const text =
     `select split_part(line, ' ', 1) as grp, md5(string_agg(line, E'\n' order by line collate "C")) as fp from (
        select 'col ' || c.relname || '.' || a.attname || ' ' || ${x("format_type(a.atttypid, a.atttypmod)")} || ' ' || a.attnotnull::text || ' [' || a.attidentity::text || a.attgenerated::text || '] ' || coalesce(${x("pg_get_expr(d.adbin, d.adrelid)")}, '') || ' {' || coalesce((select collname from pg_collation where oid = a.attcollation), '') || '}' as line
@@ -258,7 +260,7 @@ export async function schemaFingerprint(sql: Sql, schema: string): Promise<{ all
        union all select 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgenabled::text || ' ' || ${x("pg_get_triggerdef(t.oid)")}
          from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = ${ns} and not t.tgisinternal
        union all select 'fn ' || p.proname || '(' || ${x("pg_get_function_arguments(p.oid)")} || ') ' || md5(${x("p.prosrc")} || '|' || coalesce(${x("pg_get_function_sqlbody(p.oid)")}, '')) || ' ' || p.prosecdef::text || ' ' || coalesce(p.proconfig::text, '')
-           || ' ' || ${x("p.prorettype::regtype::text")} || ' ' || p.proretset::text || ' ' || p.prokind::text || p.provolatile::text || p.proparallel::text || ' ' || p.proisstrict::text || ' ' || p.proleakproof::text || ' ' || p.procost::text
+           || ' ' || coalesce(${x("pg_get_function_result(p.oid)")}, '') || ' ' || p.prokind::text || p.provolatile::text || p.proparallel::text || ' ' || p.proisstrict::text || ' ' || p.proleakproof::text || ' ' || p.procost::text
            || ' ' || (select lanname from pg_language where oid = p.prolang) || ' ' || pg_get_userbyid(p.proowner) || ' ' || coalesce(p.proacl::text, '')
          from pg_proc p where p.pronamespace = ${ns}
        union all select 'rls ' || c.relname || ' ' || c.relrowsecurity::text || ' ' || c.relforcerowsecurity::text from pg_class c where c.relnamespace = ${ns} and c.relkind in ('r', 'p')
@@ -340,8 +342,8 @@ export function diffSnapshots(a: Snapshot, b: Snapshot): Diff {
  */
 export async function writeSnapshotToBlob(
   files: JsonFiles, prefix: string, snap: Snapshot,
-  opts: { legacyMerge?: ReadonlySet<string>; dryRun?: boolean; concurrency?: number; existing?: Iterable<string>; keep?: ReadonlySet<string> } = {},
-): Promise<{ written: number; removed: number; kept: number; files: Map<string, string> }> {
+  opts: { legacyMerge?: ReadonlySet<string>; dryRun?: boolean; concurrency?: number; existing?: Iterable<string>; keep?: ReadonlySet<string>; existingAt?: ReadonlyMap<string, string | undefined> } = {},
+): Promise<{ written: number; removed: number; kept: number; files: Map<string, string>; resaved: string[] }> {
   const root = `${prefix.replace(/\/+$/, "")}/`, concurrency = opts.concurrency ?? 16;
   // `existing` = 부르는 쪽이 이미 살펴본 목록. 그 목록에 없던 파일(살핀 뒤에 생긴 것)은 지우지 않는다
   const existing = new Set(opts.existing ?? (await files.list(root)).map((b) => b.pathname));
@@ -358,11 +360,19 @@ export async function writeSnapshotToBlob(
     if (opts.legacyMerge?.has(name) && existing.has(`${root}${name}.json`)) writes.push([`${root}${name}.json`, "[]"]);
   }
   for (const [name, text] of snap.singletons) writes.push([`${root}${name}.json`, text]);
+  // `existingAt` = 처음 살핀 목록의 ‘쓰인 때’. 지우기 직전에 목록을 한 번 더 읽어, 그 사이에 다시 저장된 파일(쓰인 때가 달라진 것)은 지우지 않고 돌려준다
+  const resaved: string[] = [];
+  let doomed = removes;
   if (!opts.dryRun) {
     for (let i = 0; i < writes.length; i += concurrency) await Promise.all(writes.slice(i, i + concurrency).map(([p, t]) => files.write(p, t)));
-    for (let i = 0; i < removes.length; i += concurrency) await Promise.all(removes.slice(i, i + concurrency).map((p) => files.remove(p)));
+    if (opts.existingAt && removes.length) {
+      const now = new Map((await files.list(root)).map((b) => [b.pathname, b.uploadedAt]));
+      doomed = [];
+      for (const p of removes) { if (!now.has(p)) continue; if (now.get(p) === opts.existingAt.get(p)) doomed.push(p); else resaved.push(p); }
+    }
+    for (let i = 0; i < doomed.length; i += concurrency) await Promise.all(doomed.slice(i, i + concurrency).map((p) => files.remove(p)));
   }
-  return { written: writes.length, removed: removes.length, kept, files: new Map(writes) };
+  return { written: writes.length, removed: doomed.length, kept, files: new Map(writes), resaved };
 }
 
 /** `이름 N개` 를 한 줄로(이름 · 건수만) */

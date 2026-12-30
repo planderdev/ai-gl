@@ -17,7 +17,8 @@
  * copy-out 의 안전장치(둘은 따로다): ‘운영이 쓰는 중’ 표시가 없으면 멈춘다(넘기려면 --not-live), 복사가 본 것과 다른 JSON 이 Blob 에 있으면 멈춘다
  * (넘기려면 --force — Postgres 에도 있는 파일은 Postgres 의 내용으로 덮고, Blob 에만 있는 건별 파일은 지우지 않고 남긴다).
  * 다 쓴 뒤 쓴 파일을 다시 읽어, 이 명령이 쓴 뒤에 달라졌거나 없어진 파일은 ‘본 것’으로 적지 않고 알린 뒤 1 로 끝난다
- * (처음 살핀 뒤 ~ 이 명령이 그 파일을 쓰기 전에 끼어든 쓰기는 덮이고 가려낼 수 없다 — 되돌리기는 저장이 없는 시간에 한다).
+ * 지울 파일(Postgres 에서 지운 건)은 지우기 직전에 한 번 더 살펴, 그 사이에 다시 저장된 것은 지우지 않고 알린다.
+ * (처음 살핀 뒤 ~ 이 명령이 그 파일을 쓰기 전에 끼어든 쓰기는 덮이고 가려낼 수 없다. 다시 살핀 뒤 ~ 지우기 전의 짧은 틈도 같다 — 되돌리기는 저장이 없는 시간에 한다).
  *
  * - **스키마는 늘 적는다**(`--schema 이름` 이나 `--schema=이름`): 운영은 aigl, 리허설은 `aigl_rehearsal` 처럼 `aigl_` 로 시작하는 다른 이름.
  *   적지 않거나 모르는 옵션 · 남는 글자가 있으면 아무것도 하지 않고 멈춘다(오타 하나로 운영 스키마를 상대하지 않게).
@@ -360,7 +361,7 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       const startedAt = await M.dbTime(sql, MARGIN_S);
       const snap = await M.readPgSnapshot(sql, schema);
       if (!M.countsOf(snap).docs && !snap.singletons.size) throw new Stop(`${schema} 가 비어 있습니다. Blob 을 비우지 않도록 멈춥니다.`);
-      const r = await M.writeSnapshotToBlob(files, prefix, snap, { legacyMerge: shape.legacyMerge, dryRun, existing: listing.map((f) => f.pathname), keep: new Set(late.map((f) => f.pathname)) });
+      const r = await M.writeSnapshotToBlob(files, prefix, snap, { legacyMerge: shape.legacyMerge, dryRun, existing: listing.map((f) => f.pathname), keep: new Set(late.map((f) => f.pathname)), existingAt: new Map(listing.map((f) => [f.pathname, f.uploadedAt])) });
       const own = r.files, over = late.filter((f) => own.has(f.pathname)).length;
       const lateDone = (will: boolean) => !late.length ? "" : ` 복사가 본 것과 다른 JSON ${late.length}개 가운데 ${over}개는 Postgres 의 내용으로 ${will ? "덮고" : "덮었고"} ${late.length - over}개는 그대로 ${will ? "둡니다" : "두었습니다"}.`;
       if (dryRun) {
@@ -385,9 +386,11 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개 씀 · ${r.removed}개 지움.${lateDone(false)}${notLive ? " (‘운영이 쓰는 중’ 표시가 없는 스키마였습니다.)" : ""} (읽기 시작 ${startedAt} · 서버 시계 — 배포를 바꾼 뒤 \`changed-since ${startedAt} --pg --schema ${schema}\` 로 그 사이 Postgres 에 쓰인 것이 없는지 봅니다.)`);
       const by = (list: { pathname: string }[]) => M.formatCounts(M.groupCounts(list, prefix));
       if (changed.length) say(`  주의: 쓴 뒤에 Blob 에서 달라진 파일이 있습니다(${by(changed)}) — 다른 쓰기가 끼어든 것입니다. ‘본 것’으로 적지 않았으니 \`late --schema ${schema}${prefixOpt}\` 에 나옵니다.`);
-      if (gone.length) say(`  주의: 방금 쓴 파일 가운데 없어진 것이 있습니다(${by(gone)}) — \`late\` 에는 나오지 않습니다(없는 파일은 보이지 않습니다). \`verify --schema ${schema}${prefixOpt}\` 로 봅니다.`);
+      if (gone.length) say(`  주의: 방금 쓴 파일 가운데 없어진 것이 있습니다(${by(gone)}) — \`late\` 에는 나오지 않습니다(없는 파일은 보이지 않습니다). \`verify --schema ${schema}${prefixOpt}\` 로 봅니다(빈 통째 파일 · 비워 둔 예전 파일은 없어도 앱에는 빈 것과 같아 verify 에도 나오지 않습니다 — copy-out 을 다시 돌리면 다시 씁니다).`);
       if (unread.length) say(`  주의: 쓴 뒤 다시 읽지 못한 파일이 있습니다(${by(unread)}) — 쓰기는 끝났지만 확인하지 못해 ‘본 것’으로 적지 않았습니다(\`late\` 에 나옵니다). \`verify --schema ${schema}${prefixOpt}\` 가 같다고 하면 쓴 그대로입니다.`);
-      if (changed.length || gone.length || unread.length) fail();
+      const resaved = r.resaved.map((pathname) => ({ pathname }));
+      if (resaved.length) say(`  주의: 지우려던 파일 가운데 그 사이에 다시 저장된 것이 있어 지우지 않았습니다(${by(resaved)}) — Postgres 에는 없는 건입니다. \`late --schema ${schema}${prefixOpt}\` 에 나옵니다.`);
+      if (changed.length || gone.length || unread.length || resaved.length) fail();
       return;
     }
   } finally {
