@@ -233,36 +233,45 @@ export const FINGERPRINT_PARTS: Record<string, string> = { col: "열", con: "제
 /**
  * 스키마 정의의 지문. 같은 코드로(같은 역할이) 만든 스키마는 이름이 달라도 값이 같다 — 먼저 만들어 둔 운영 스키마가 지금 코드의 정의와 같은지,
  * 방금 만든 연습용 스키마와 견줘 본다(`create table if not exists` 는 다른 정의를 고치지 않는다).
- * 보는 것: 열(형식 · null · identity · 기본값 · 정렬 규칙) · 제약 · 인덱스 · 트리거(때 · 켜짐 · 부르는 함수 · UPDATE OF 열 · 인자 · WHEN) ·
- * 함수(인자 · 본문 · 설정 · security definer · 반환 형식 · 성질 · 언어) ·
- * RLS(켜짐 · 강제 · 정책) · 소유 역할과 권한 · 이력 규칙. 시스템 카탈로그만 읽는다(권한에 따라 줄이 달라지는 information_schema 는 쓰지 않는다).
- * 서버 · 세션이 달라도(Postgres 판 · 정렬 규칙 · search_path) 같은 정의면 같은 값이 나오게: 줄은 "C" 순서로 잇고, 이름은 카탈로그에서 스키마와 함께 읽고, NOT NULL 은 열 줄에서만 본다
- * (Postgres 18 부터는 NOT NULL 이 제약 목록에도 실린다 — 그 줄은 세지 않는다).
+ * 이 도구가 만드는 것(테이블 · 인덱스 · 제약 · 트리거 · 함수 · RLS · 권한 · 이력 규칙)이 달라졌는지 보려는 것이고, **같은 값이 스키마의 모든 것이 같다는 뜻은 아니다**.
+ * 보는 것: 테이블(파티션 테이블 포함)의 열(형식 · null · identity · 생성 열 · 기본값 · 정렬 규칙) · 제약 · 인덱스 · 트리거(켜짐 + 정의 전체 — 때 · 열 · 조건 · 부르는 함수 · 인자) ·
+ * 함수(인자와 인자 기본값 · 본문(글자로 적은 것과 SQL 표준 본문) · 설정 · security definer · 반환 형식 · 성질 · 종류 · COST · 언어 · 소유 · 실행 권한) ·
+ * RLS(켜짐 · 강제 · 정책) · 테이블 · 시퀀스 · 뷰의 종류 · replica identity · 소유 · 권한 · 이력 규칙. 시스템 카탈로그만 읽는다(권한에 따라 줄이 달라지는 information_schema 는 쓰지 않는다).
+ * 보지 않는 것(전부는 아니다): 열의 순서, 시퀀스의 옵션, 뷰 · 구체화 뷰 · 외부 테이블의 열과 본문, 규칙(rewrite rule), 형식 · 도메인의 정의(enum 값 · 도메인의 CHECK — 열에는 형식 이름만 실린다),
+ * 상속, 확장 통계, 열 단위 권한, 기본 권한(default privileges), 주석, 저장 옵션.
+ * 서버 · 세션이 달라도(Postgres 판 · 정렬 규칙 · search_path) 같은 정의면 같은 값이 나오게: 줄은 "C" 순서로 잇고, search_path 를 비운 묶음 안에서 읽어
+ * 그 스키마의 이름이 늘 `스키마.` 로 붙게 한 뒤 **그 한정자 자리만** § 로 가리고(이름 · 글자 안에 스키마 이름과 같은 글자가 있어도 건드리지 않는다),
+ * NOT NULL 은 열 줄에서만 본다(Postgres 18 부터는 NOT NULL 이 제약 목록에도 실린다 — 그 줄은 세지 않는다).
  */
 export async function schemaFingerprint(sql: Sql, schema: string): Promise<{ all: string; parts: Record<string, string> }> {
   if (!isSchemaName(schema)) throw new Error("invalid schema name");
-  const ns = `(select oid from pg_namespace where nspname = $1::text)`, x = (e: string) => `replace(${e}, $1::text, '§')`;
-  const rows = await sql.query<{ grp: string; fp: string }>(
+  const ns = `(select oid from pg_namespace where nspname = $1::text)`;
+  // 한정자(`스키마.` · `"스키마".`)만 가린다 — 스키마 이름은 영문 소문자 · 숫자 · 밑줄뿐이라 정규식에 그대로 넣어도 된다
+  const x = (e: string) => `regexp_replace(${e}, '(^|[^[:alnum:]_$"])"?' || $1::text || '"?\\.', '\\1§.', 'g')`;
+  const text =
     `select split_part(line, ' ', 1) as grp, md5(string_agg(line, E'\n' order by line collate "C")) as fp from (
-       select 'col ' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull::text || ' [' || a.attidentity::text || '] ' || coalesce(${x("pg_get_expr(d.adbin, d.adrelid)")}, '') || ' {' || coalesce((select collname from pg_collation where oid = a.attcollation), '') || '}' as line
+       select 'col ' || c.relname || '.' || a.attname || ' ' || ${x("format_type(a.atttypid, a.atttypmod)")} || ' ' || a.attnotnull::text || ' [' || a.attidentity::text || a.attgenerated::text || '] ' || coalesce(${x("pg_get_expr(d.adbin, d.adrelid)")}, '') || ' {' || coalesce((select collname from pg_collation where oid = a.attcollation), '') || '}' as line
          from pg_attribute a join pg_class c on c.oid = a.attrelid left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
-        where c.relnamespace = ${ns} and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
+        where c.relnamespace = ${ns} and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped
        union all select 'con ' || c.relname || ' ' || o.conname || ' ' || ${x("pg_get_constraintdef(o.oid)")} from pg_constraint o join pg_class c on c.oid = o.conrelid where c.relnamespace = ${ns} and o.contype <> 'n'
        union all select 'idx ' || ${x("indexdef")} from pg_indexes where schemaname = $1::text
-       union all select 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgtype::text || ' ' || t.tgenabled::text || ' ' || ${x("n.nspname")} || '.' || p.proname
-           || ' [' || coalesce((select string_agg(a.attname, ',' order by a.attname collate "C") from pg_attribute a where a.attrelid = t.tgrelid and a.attnum = any(string_to_array(t.tgattr::text, ' ')::int2[])), '') || '] '
-           || encode(t.tgargs, 'hex') || ' ' || coalesce(substring(pg_get_triggerdef(t.oid) from ' WHEN \\((.*)\\) EXECUTE '), '')
-         from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid join pg_namespace n on n.oid = p.pronamespace
-        where c.relnamespace = ${ns} and not t.tgisinternal
-       union all select 'fn ' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ') ' || md5(${x("p.prosrc")}) || ' ' || p.prosecdef::text || ' ' || coalesce(p.proconfig::text, '')
-           || ' ' || p.prorettype::regtype::text || ' ' || p.provolatile::text || ' ' || p.proisstrict::text || ' ' || (select lanname from pg_language where oid = p.prolang)
+       union all select 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgenabled::text || ' ' || ${x("pg_get_triggerdef(t.oid)")}
+         from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = ${ns} and not t.tgisinternal
+       union all select 'fn ' || p.proname || '(' || ${x("pg_get_function_arguments(p.oid)")} || ') ' || md5(${x("p.prosrc")} || '|' || coalesce(${x("pg_get_function_sqlbody(p.oid)")}, '')) || ' ' || p.prosecdef::text || ' ' || coalesce(p.proconfig::text, '')
+           || ' ' || ${x("p.prorettype::regtype::text")} || ' ' || p.proretset::text || ' ' || p.prokind::text || p.provolatile::text || p.proparallel::text || ' ' || p.proisstrict::text || ' ' || p.proleakproof::text || ' ' || p.procost::text
+           || ' ' || (select lanname from pg_language where oid = p.prolang) || ' ' || pg_get_userbyid(p.proowner) || ' ' || coalesce(p.proacl::text, '')
          from pg_proc p where p.pronamespace = ${ns}
-       union all select 'rls ' || c.relname || ' ' || c.relrowsecurity::text || ' ' || c.relforcerowsecurity::text from pg_class c where c.relnamespace = ${ns} and c.relkind = 'r'
-       union all select 'rls policy ' || tablename || ' ' || policyname || ' ' || cmd || ' ' || roles::text || ' ' || coalesce(qual, '') || ' ' || coalesce(with_check, '') from pg_policies where schemaname = $1::text
+       union all select 'rls ' || c.relname || ' ' || c.relrowsecurity::text || ' ' || c.relforcerowsecurity::text from pg_class c where c.relnamespace = ${ns} and c.relkind in ('r', 'p')
+       union all select 'rls policy ' || tablename || ' ' || policyname || ' ' || permissive || ' ' || cmd || ' ' || roles::text || ' ' || coalesce(${x("qual")}, '') || ' ' || coalesce(${x("with_check")}, '') from pg_policies where schemaname = $1::text
        union all select 'acl schema ' || pg_get_userbyid(nspowner) || ' ' || coalesce(nspacl::text, '') from pg_namespace where nspname = $1::text
-       union all select 'acl ' || c.relname || ' ' || pg_get_userbyid(c.relowner) || ' ' || coalesce(c.relacl::text, '') from pg_class c where c.relnamespace = ${ns} and c.relkind in ('r', 'S')
+       union all select 'acl ' || c.relname || ' ' || c.relkind::text || c.relpersistence::text || c.relreplident::text || ' ' || pg_get_userbyid(c.relowner) || ' ' || coalesce(c.relacl::text, '') from pg_class c where c.relnamespace = ${ns} and c.relkind not in ('i', 'I', 'c', 't')
        union all select 'rule ' || collection || ' ' || keep_days::text || ' ' || keep_deleted::text from ${T(schema)}.history_rules
-     ) x group by 1 order by 1`, [schema]);
+     ) x group by 1 order by 1`;
+  // 이 묶음 안에서만 search_path 를 비운다 — 그래야 정의를 글자로 푸는 함수들이 세션의 search_path 와 상관없이 늘 스키마 이름을 붙이고, 그 한정자를 § 로 가릴 수 있다
+  const rows = await sql.tx(async (query) => {
+    await query(`select set_config('search_path', '', true)`);
+    return query<{ grp: string; fp: string }>(text, [schema]);
+  });
   const parts: Record<string, string> = {};
   for (const k of Object.keys(FINGERPRINT_PARTS)) parts[k] = (rows.find((r) => r.grp === k)?.fp ?? "-").slice(0, 6);
   const [{ all }] = await sql.query<{ all: string }>(`select md5($1::text) as all`, [Object.entries(parts).map(([k, v]) => `${k}:${v}`).join(" ")]);
@@ -332,7 +341,7 @@ export function diffSnapshots(a: Snapshot, b: Snapshot): Diff {
 export async function writeSnapshotToBlob(
   files: JsonFiles, prefix: string, snap: Snapshot,
   opts: { legacyMerge?: ReadonlySet<string>; dryRun?: boolean; concurrency?: number; existing?: Iterable<string>; keep?: ReadonlySet<string> } = {},
-): Promise<{ written: number; removed: number; kept: number; paths: string[] }> {
+): Promise<{ written: number; removed: number; kept: number; files: Map<string, string> }> {
   const root = `${prefix.replace(/\/+$/, "")}/`, concurrency = opts.concurrency ?? 16;
   // `existing` = 부르는 쪽이 이미 살펴본 목록. 그 목록에 없던 파일(살핀 뒤에 생긴 것)은 지우지 않는다
   const existing = new Set(opts.existing ?? (await files.list(root)).map((b) => b.pathname));
@@ -353,7 +362,7 @@ export async function writeSnapshotToBlob(
     for (let i = 0; i < writes.length; i += concurrency) await Promise.all(writes.slice(i, i + concurrency).map(([p, t]) => files.write(p, t)));
     for (let i = 0; i < removes.length; i += concurrency) await Promise.all(removes.slice(i, i + concurrency).map((p) => files.remove(p)));
   }
-  return { written: writes.length, removed: removes.length, kept, paths: writes.map(([p]) => p) };
+  return { written: writes.length, removed: removes.length, kept, files: new Map(writes) };
 }
 
 /** `이름 N개` 를 한 줄로(이름 · 건수만) */

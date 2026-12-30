@@ -12,10 +12,12 @@
  *   npm run -s store:pg -- changed-since <ISO 시각> --pg --schema S   # 그 뒤 Postgres 에서 생기거나 바뀐 건(이름 · 건수만, 읽기만)
  *   npm run -s store:pg -- live on|off --schema S            # ‘운영이 쓰는 중’ 표시 — 켜 두면 copy-in · drop 이 거절된다(전환할 때 켠다)
  *   npm run -s store:pg -- copy-out  --schema S [--yes]      # Postgres → Blob (되돌릴 때 — Blob 의 JSON 을 덮어쓴다). --yes 가 없으면 세기만 한다
- *   npm run -s store:pg -- drop      --schema aigl_…         # 연습용 스키마 지우기(이 도구가 만든 aigl_… 만 — 그 스키마에 건 이력 정리 일정도 함께)
+ *   npm run -s store:pg -- drop      --schema aigl_…         # 연습용 스키마 지우기(이 도구가 만든 aigl_… 만 — 그 스키마에 건 이력 정리 일정을 먼저 지운다)
  *
  * copy-out 의 안전장치(둘은 따로다): ‘운영이 쓰는 중’ 표시가 없으면 멈춘다(넘기려면 --not-live), 복사가 본 것과 다른 JSON 이 Blob 에 있으면 멈춘다
  * (넘기려면 --force — Postgres 에도 있는 파일은 Postgres 의 내용으로 덮고, Blob 에만 있는 건별 파일은 지우지 않고 남긴다).
+ * 다 쓴 뒤 쓴 파일을 다시 읽어, 이 명령이 쓴 뒤에 달라졌거나 없어진 파일은 ‘본 것’으로 적지 않고 알린 뒤 1 로 끝난다
+ * (처음 살핀 뒤 ~ 이 명령이 그 파일을 쓰기 전에 끼어든 쓰기는 덮이고 가려낼 수 없다 — 되돌리기는 저장이 없는 시간에 한다).
  *
  * - **스키마는 늘 적는다**(`--schema 이름` 이나 `--schema=이름`): 운영은 aigl, 리허설은 `aigl_rehearsal` 처럼 `aigl_` 로 시작하는 다른 이름.
  *   적지 않거나 모르는 옵션 · 남는 글자가 있으면 아무것도 하지 않고 멈춘다(오타 하나로 운영 스키마를 상대하지 않게).
@@ -223,13 +225,15 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       if (schema === DEFAULT_PG_SCHEMA) throw new Stop(`${DEFAULT_PG_SCHEMA} 는 이 명령으로 지우지 않습니다.`);
       await needSchema();
       if (await M.isLive(sql, schema)) throw new Stop(`${schema} 는 운영이 쓰고 있는 스키마입니다. 지우지 않습니다.`);
+      // 이력 정리 일정(init --cron)은 스키마 밖(pg_cron)에 있다 — 먼저 지운다. 지우지 못하면 스키마를 남겨 둔다(없는 스키마를 매일 부르는 일정만 남지 않게 — 다시 돌릴 수 있다)
+      const job = purgeJobName(schema);
+      const hasCron = (await sql.query<{ has: boolean }>(`select to_regclass('cron.job') is not null as has`))[0].has;
+      const jobs = !hasCron ? 0 : await sql.query<{ n: number }>(`select count(cron.unschedule(jobid))::int as n from cron.job where jobname = $1`, [job]).then((r) => r[0].n, () => -1);
+      if (jobs < 0) throw new Stop(`${schema}: 이력 정리 일정(${job})을 확인하거나 지우지 못했습니다(pg_cron). 스키마는 지우지 않았습니다 — 권한을 확인하고 다시 돌립니다.`);
       await sql.exec(`drop schema "${schema}" cascade`);
       const left = (await sql.query<{ nspname: string }>(`select nspname from pg_namespace where nspname = $1 or nspname like $2 order by 1`, [DEFAULT_PG_SCHEMA, `${DEFAULT_PG_SCHEMA}\\_%`])).map((r) => r.nspname);
       if (left.includes(schema)) throw new Stop(`${schema}: 지우지 못했습니다(아직 남아 있습니다).`);
-      // 이력 정리 일정(init --cron)은 스키마 밖(pg_cron)에 있다 — 함께 지우지 않으면 없는 스키마를 매일 부르는 일정이 남는다
-      const jobs = await sql.query<{ n: number }>(`select count(cron.unschedule(jobid))::int as n from cron.job where jobname = $1`, [purgeJobName(schema)]).then((r) => r[0].n, () => -1);
       say(`${schema}: 지웠습니다${jobs > 0 ? `(이력 정리 일정 ${jobs}개도 지움)` : ""}. 남아 있는 스키마: ${left.join(", ") || "(없음)"}`);
-      if (jobs < 0) say("  (이력 정리 일정은 확인하지 못했습니다 — pg_cron 을 읽지 못했습니다. `init --cron` 으로 일정을 건 적이 없다면 남은 것이 없습니다.)");
       return;
     }
     if (cmd === "live") {
@@ -357,7 +361,7 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       const snap = await M.readPgSnapshot(sql, schema);
       if (!M.countsOf(snap).docs && !snap.singletons.size) throw new Stop(`${schema} 가 비어 있습니다. Blob 을 비우지 않도록 멈춥니다.`);
       const r = await M.writeSnapshotToBlob(files, prefix, snap, { legacyMerge: shape.legacyMerge, dryRun, existing: listing.map((f) => f.pathname), keep: new Set(late.map((f) => f.pathname)) });
-      const own = new Set(r.paths), over = late.filter((f) => own.has(f.pathname)).length;
+      const own = r.files, over = late.filter((f) => own.has(f.pathname)).length;
       const lateDone = (will: boolean) => !late.length ? "" : ` 복사가 본 것과 다른 JSON ${late.length}개 가운데 ${over}개는 Postgres 의 내용으로 ${will ? "덮고" : "덮었고"} ${late.length - over}개는 그대로 ${will ? "둡니다" : "두었습니다"}.`;
       if (dryRun) {
         say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개를 쓰고 ${r.removed}개를 지우게 됩니다. 아직 한 일이 없습니다 — 하려면 --yes 를 붙입니다.`);
@@ -365,10 +369,25 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
         if (late.length) say(`  주의: ${lateNote}. ${force ? `--force 가 있어 --yes 는 멈추지 않습니다 —${lateDone(true)}` : `--yes 는 여기서 멈춥니다(${forceNote})`}`);
         return;
       }
-      // 이번에 쓴 파일의 표식을 적어 둔다(다음 copy-out 이 이 파일들을 ‘복사가 본 것과 다른 것’으로 세지 않게). 남겨 둔 파일은 적지 않는다 — 다음에도 다시 알린다
-      const blobSeen = M.blobMarks(M.dataJson(await files.list(`${prefix}/`), prefix).filter((f) => own.has(f.pathname)));
-      await M.writeMeta(sql, schema, `copied_out:${prefix}`, { at: new Date().toISOString(), startedAt, prefix, blobSeen, ...M.countsOf(snap) });
+      // 이번에 쓴 파일의 표식을 적어 둔다(다음 copy-out 이 이 파일들을 ‘복사가 본 것과 다른 것’으로 세지 않게). 남겨 둔 파일은 적지 않는다 — 다음에도 다시 알린다.
+      // 목록을 다시 읽은 뒤 그 파일을 읽어 방금 쓴 내용 그대로인 것만 적는다 — 이 명령이 쓴 **뒤에** 같은 경로에 끼어든 다른 쓰기를 ‘본 것’으로 적지 않게.
+      // (처음 살핀 뒤 ~ 이 명령이 그 파일을 쓰기 전에 끼어든 쓰기는 덮이고 흔적이 남지 않는다 — 가려낼 수 없다. 그래서 되돌리기는 저장이 없는 시간에 한다.)
+      const after = M.dataJson(await files.list(`${prefix}/`), prefix).filter((f) => own.has(f.pathname)), listed = new Set(after.map((f) => f.pathname));
+      const mine: typeof after = [], changed: { pathname: string }[] = [], unread: { pathname: string }[] = [];
+      const gone: { pathname: string }[] = [...own.keys()].filter((k) => !listed.has(k)).map((pathname) => ({ pathname }));
+      // 다시 읽기는 한 번 더 해 본다(Blob 의 읽기에는 다시 시도가 없다). 그래도 못 읽으면 쓰기를 물리지 않고 ‘확인하지 못함’으로 남긴다
+      const reread = (k: string) => files.read(k).catch(() => files.read(k)).then((t) => ({ t }), () => undefined);
+      for (let i = 0; i < after.length; i += 16) await Promise.all(after.slice(i, i + 16).map(async (f) => {
+        const got = await reread(f.pathname);
+        if (!got) unread.push(f); else if (got.t === null) gone.push(f); else if (got.t === own.get(f.pathname)) mine.push(f); else changed.push(f);
+      }));
+      await M.writeMeta(sql, schema, `copied_out:${prefix}`, { at: new Date().toISOString(), startedAt, prefix, blobSeen: M.blobMarks(mine), ...M.countsOf(snap) });
       say(`${schema} → Blob(${prefix}/): ${fmt(M.countsOf(snap))} · 파일 ${r.written}개 씀 · ${r.removed}개 지움.${lateDone(false)}${notLive ? " (‘운영이 쓰는 중’ 표시가 없는 스키마였습니다.)" : ""} (읽기 시작 ${startedAt} · 서버 시계 — 배포를 바꾼 뒤 \`changed-since ${startedAt} --pg --schema ${schema}\` 로 그 사이 Postgres 에 쓰인 것이 없는지 봅니다.)`);
+      const by = (list: { pathname: string }[]) => M.formatCounts(M.groupCounts(list, prefix));
+      if (changed.length) say(`  주의: 쓴 뒤에 Blob 에서 달라진 파일이 있습니다(${by(changed)}) — 다른 쓰기가 끼어든 것입니다. ‘본 것’으로 적지 않았으니 \`late --schema ${schema}${prefixOpt}\` 에 나옵니다.`);
+      if (gone.length) say(`  주의: 방금 쓴 파일 가운데 없어진 것이 있습니다(${by(gone)}) — \`late\` 에는 나오지 않습니다(없는 파일은 보이지 않습니다). \`verify --schema ${schema}${prefixOpt}\` 로 봅니다.`);
+      if (unread.length) say(`  주의: 쓴 뒤 다시 읽지 못한 파일이 있습니다(${by(unread)}) — 쓰기는 끝났지만 확인하지 못해 ‘본 것’으로 적지 않았습니다(\`late\` 에 나옵니다). \`verify --schema ${schema}${prefixOpt}\` 가 같다고 하면 쓴 그대로입니다.`);
+      if (changed.length || gone.length || unread.length) fail();
       return;
     }
   } finally {
