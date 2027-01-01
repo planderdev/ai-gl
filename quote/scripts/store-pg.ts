@@ -105,7 +105,8 @@ function connectHint(e: unknown): string {
 }
 
 async function setUrl() {
-  say("① Supabase 대시보드 › 프로젝트 ai-gl › 위쪽 Connect › Transaction pooler 의 주소를 복사해 그대로 붙여 넣습니다.");
+  say("① Supabase 대시보드 › 프로젝트 ai-gl › 위쪽 Connect › Direct › Transaction pooler 를 고르고 ‘Use IPv4 connection’ 을 켠 뒤 주소를 복사해 그대로 붙여 넣습니다.");
+  say("   (켜야 공유 풀러 주소가 나옵니다 — 꺼 두면 나오는 전용 풀러 주소는 IPv6 라 Vercel 에서 붙지 않습니다. ‘Enable IPv4 add-on’ 은 유료라 누르지 않습니다.)");
   say("   ([YOUR-PASSWORD] 자리는 고치지 않아도 됩니다 — 비밀번호는 다음 칸에서 따로 받습니다. 붙여 넣은 글자는 화면에 보이지 않습니다.)");
   const raw = (await askHidden("  접속 주소: ")).trim();
   if (!raw) throw new Stop("받은 값이 없습니다. 바뀐 것이 없습니다.");
@@ -114,13 +115,13 @@ async function setUrl() {
   const { url } = parsed;
   let value = raw;
   if (parsed.needsPassword) {
-    say("② 데이터베이스 비밀번호를 넣습니다(Database › Settings 의 Reset database password 로 정한 값). 화면에 보이지 않습니다.");
+    say("② 데이터베이스 비밀번호를 넣습니다(Connect 창 아래쪽이나 Database › Settings 의 Reset database password 로 정한 값). 화면에 보이지 않습니다.");
     const pw = await askHidden("  비밀번호: ");
     if (!pw) throw new Stop("비밀번호를 받지 못했습니다. 바뀐 것이 없습니다.");
     value = withStorePassword(url, pw);
   }
   const pooler = url.hostname.endsWith(".pooler.supabase.com");
-  if (!pooler) say("  알림: 풀러 주소(….pooler.supabase.com)가 아닙니다. 직접 연결 주소는 IPv6 전용이라 이 PC 나 Vercel 에서 닿지 않을 수 있습니다.");
+  if (!pooler) say("  알림: 공유 풀러 주소(….pooler.supabase.com)가 아닙니다. 직접 연결 · 전용 풀러 주소(db.….supabase.co)는 IPv6 라 Vercel 에서 닿지 않습니다 — Connect 창의 ‘Use IPv4 connection’ 을 켜고 다시 복사합니다.");
   else if (url.port !== "6543") say("  알림: 포트가 6543(Transaction pooler)이 아닙니다. 리허설은 되지만 운영(Vercel)에는 6543 주소를 씁니다.");
   process.env.STORE_DATABASE_URL = value;
   const { pgSql, pgEnd } = await import("../src/lib/store/pg");
