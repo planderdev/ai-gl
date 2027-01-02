@@ -1,0 +1,21 @@
+고객 사이트의 기본 사진(예시 사진) — public/sgl-photos/stock-*.webp
+
+Unsplash(https://unsplash.com)에서 받은 사진을 크기를 줄여 webp 로 바꾼 것이다.
+Unsplash License(https://unsplash.com/license): 무료로 내려받아 상업적 · 비상업적 용도로 쓸 수 있고 출처 표기는 요구되지 않는다.
+금지: 큰 수정 없이 사진 자체를 파는 것, 사진을 모아 비슷한 서비스를 만드는 것.
+이 라이선스는 저작권만 다룬다 — 사진 속 인물 · 상표의 권리는 포함하지 않는다(golf-friends · golf-swing 에 사람이 찍혀 있다).
+분위기 예시 밖의 용도(광고 소재 등)에는 쓰지 않는다.
+원본 주소는 https://images.unsplash.com/photo-<id> 이다. 2027-01-02 에 받았다.
+
+stock-golf-mist        1592937238247-cd0090e02f65
+stock-golf-links       1592919505780-303950717480
+stock-golf-aerial      1605144884374-ecbb643615f6
+stock-golf-bunker      1500932334442-8761ee4810a7
+stock-golf-course-map  1595789927828-b56b8a608bc0
+stock-golf-ball        1632946269126-0f8edbe8b068
+stock-golf-swing       1535131749006-b7f58c99034b
+stock-golf-friends     1629673120178-53a664eec9e8
+stock-ryokan           1522623349500-de37a56ea2a5
+stock-pagoda-dusk      1545569341-9eb8b30979d9
+stock-room-classic     1590490360182-c33d57733427
+stock-room-modern      1618773928121-c32242e63f39

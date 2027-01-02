@@ -17,31 +17,34 @@ export const SGL_DEFAULTS = {
   address: "제주특별자치도 제주시 전농로 119, 909호",
 } as const;
 
-/** 관리자에서 사진을 지정하지 않았을 때 쓰는 기본 사진(Unsplash). 실제 골프장·호텔 사진이 아니라 분위기 예시다 */
+/**
+ * 관리자에서 사진을 지정하지 않았을 때 쓰는 기본 사진. 실제 골프장·호텔 사진이 아니라 분위기 예시다.
+ * Unsplash 에서 받은 사진을 저장소(`public/sgl-photos/stock-이름.webp` + 카드용 `-s.webp`)에 두고 자체 서버에서 내려 준다
+ * — 방문자의 브라우저가 images.unsplash.com 에 닿지 않게(2027-01-02). 출처 id 는 `public/sgl-licenses/stock-photos.txt`,
+ * 파일은 `scripts/stock-photos.mjs` 로 다시 만든다.
+ */
+const stock = (name: string) => `/sgl-photos/stock-${name}.webp`;
 const PHOTO = {
-  golfMist: "1592937238247-cd0090e02f65",
-  golfLinks: "1592919505780-303950717480",
-  golfAerial: "1605144884374-ecbb643615f6",
-  golfBunker: "1500932334442-8761ee4810a7",
-  golfCourseMap: "1595789927828-b56b8a608bc0",
-  golfBall: "1632946269126-0f8edbe8b068",
-  golfSwing: "1535131749006-b7f58c99034b",
-  golfFriends: "1629673120178-53a664eec9e8",
-  golfHole: "1587174486073-ae5e5cff23aa",
-  golfPalm: "1587205476864-4a5a195167b4",
-  ryokan: "1522623349500-de37a56ea2a5",
-  pagodaDusk: "1545569341-9eb8b30979d9",
-  kyotoStreet: "1493976040374-85c8e12f0c0e",
-  roomClassic: "1590490360182-c33d57733427",
-  roomModern: "1618773928121-c32242e63f39",
+  golfMist: stock("golf-mist"),
+  golfLinks: stock("golf-links"),
+  golfAerial: stock("golf-aerial"),
+  golfBunker: stock("golf-bunker"),
+  golfCourseMap: stock("golf-course-map"),
+  golfBall: stock("golf-ball"),
+  golfSwing: stock("golf-swing"),
+  golfFriends: stock("golf-friends"),
+  ryokan: stock("ryokan"),
+  pagodaDusk: stock("pagoda-dusk"),
+  roomClassic: stock("room-classic"),
+  roomModern: stock("room-modern"),
 } as const;
-const unsplash = (id: string) => `https://images.unsplash.com/photo-${id}`;
-export const CARD_PHOTOS = [PHOTO.golfMist, PHOTO.golfAerial, PHOTO.golfLinks, PHOTO.golfBunker, PHOTO.golfFriends, PHOTO.golfBall, PHOTO.golfCourseMap, PHOTO.golfSwing].map(unsplash);
-export const GALLERY_PHOTOS = [PHOTO.roomModern, PHOTO.golfBall, PHOTO.ryokan, PHOTO.golfSwing, PHOTO.roomClassic].map(unsplash);
+export const CARD_PHOTOS: string[] = [PHOTO.golfMist, PHOTO.golfAerial, PHOTO.golfLinks, PHOTO.golfBunker, PHOTO.golfFriends, PHOTO.golfBall, PHOTO.golfCourseMap, PHOTO.golfSwing];
+export const GALLERY_PHOTOS: string[] = [PHOTO.roomModern, PHOTO.golfBall, PHOTO.ryokan, PHOTO.golfSwing, PHOTO.roomClassic];
 
 /**
- * 사진 주소에 너비를 붙인다. Unsplash 는 주소로 크기를 바꾸고, 직접 둔 상품 사진(`public/sgl-photos/이름.webp`)은
- * 카드용 작은 파일(`이름-s.webp`, 너비 900)이 함께 있다. 그 밖의 주소는 그대로 쓴다
+ * 사진 주소에 너비를 붙인다. 저장소에 둔 사진(`public/sgl-photos/이름.webp` — 상품 사진과 기본 사진)은
+ * 카드용 작은 파일(`이름-s.webp`, 너비 900)이 함께 있다. Unsplash 주소는 주소로 크기를 바꾼다(기본 사진은 더 이상 Unsplash 가 아니지만,
+ * 관리자가 상품군 사진 칸에 적어 둔 Unsplash 주소가 있을 수 있어 남겨 둔다). 그 밖의 주소는 그대로 쓴다
  */
 export function sized(url: string, w: number): string {
   if (url.startsWith("/sgl-photos/")) return w <= CARD_PHOTO_W ? url.replace(/\.webp$/, "-s.webp") : url;
@@ -56,9 +59,9 @@ export const CARD_PHOTO_W = 900;
 export interface HeroSlide { title: string[]; desc: string; photo: string; position: string }
 /** 히어로 3장. 마지막 장의 설명은 화면에서 판매 중인 지역 이름으로 바뀐다 */
 export const HERO_SLIDES: HeroSlide[] = [
-  { title: ["이번 라운드는", "일본에서"], desc: "항공 · 숙박 · 그린피 · 차량을 한 번에 준비해 드립니다", photo: unsplash(PHOTO.golfMist), position: "center 62%" },
-  { title: ["라운드를 마치면", "온천으로"], desc: "골프장에서 가까운 호텔을 골라 담았습니다", photo: unsplash(PHOTO.ryokan), position: "center 55%" },
-  { title: ["직항으로 닿는", "일본 골프 여행지"], desc: "시코쿠와 규슈의 골프 코스", photo: unsplash(PHOTO.pagodaDusk), position: "center 40%" },
+  { title: ["이번 라운드는", "일본에서"], desc: "항공 · 숙박 · 그린피 · 차량을 한 번에 준비해 드립니다", photo: PHOTO.golfMist, position: "center 62%" },
+  { title: ["라운드를 마치면", "온천으로"], desc: "골프장에서 가까운 호텔을 골라 담았습니다", photo: PHOTO.ryokan, position: "center 55%" },
+  { title: ["직항으로 닿는", "일본 골프 여행지"], desc: "시코쿠와 규슈의 골프 코스", photo: PHOTO.pagodaDusk, position: "center 40%" },
 ];
 
 export interface RegionInfo { en: string; area: string; blurb: string }

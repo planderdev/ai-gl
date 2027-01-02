@@ -30,6 +30,11 @@ function vercelHostRedirects() {
 const nextConfig: NextConfig = {
   serverExternalPackages: ["playwright", "exceljs"],
   experimental: { authInterrupts: true }, // 역할이 모자란 화면을 forbidden() → 403 으로 돌려준다
+  // 저장소에 둔 고객 화면 사진. 기본값(max-age=0)이면 화면을 열 때마다 사진마다 재검증 요청이 간다 → 하루 캐시.
+  // 파일 이름에 해시가 없어 더 길게 두지 않는다(같은 이름으로 사진을 바꾸면 이 기간만큼 옛 사진이 보일 수 있다)
+  async headers() {
+    return [{ source: "/sgl-photos/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] }];
+  },
   async redirects() {
     return [
       // 기본 주소(ai-gl.vercel.app)로 들어온 화면은 자체 도메인으로 — 아래 규칙보다 먼저 본다
