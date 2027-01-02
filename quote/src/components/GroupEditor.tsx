@@ -50,7 +50,12 @@ export default function GroupEditor({ group, regions, childCount = 0 }: { group?
         <label className="block text-sm"><span className="admin-label mb-1 block">한 줄 설명</span><input value={d.summary} onChange={set("summary")} className="w-full" placeholder="쥬라쿠 1박 + 넘버원 2박 · 썬셋힐 + 오쿠도고 + 에리에루" /></label>
         <fieldset className="min-w-0 space-y-3 rounded-xl border border-[var(--admin-border)] p-3">
           <legend className="admin-label px-1">고객 사이트(/sgl) 노출</legend>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.publicStatus === "publish"} onChange={(e) => setD({ ...d, publicStatus: e.target.checked ? "publish" : "hidden" })} /> <span>{d.publicStatus === "publish" ? "공개 — 출발일이 남은 여행상품이 고객 사이트에 상품으로 보입니다" : "숨김 — 고객 사이트에 보이지 않습니다"}</span></label>
+          <div className="flex items-center gap-2 text-sm">
+            <button type="button" role="switch" aria-checked={d.publicStatus === "publish"} aria-label="고객 사이트 공개" onClick={() => setD({ ...d, publicStatus: d.publicStatus === "publish" ? "hidden" : "publish" })}
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${d.publicStatus === "publish" ? "bg-[var(--admin-primary)]" : "bg-neutral-300"}`}>
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${d.publicStatus === "publish" ? "left-[18px]" : "left-0.5"}`} />
+            </button>
+            <span>{d.publicStatus === "publish" ? "공개 — 출발일이 남은 여행상품이 고객 사이트에 상품으로 보입니다" : "숨김 — 고객 사이트에 보이지 않습니다"}</span></div>
           <div className="grid gap-3 md:grid-cols-2">
             <label className="block text-sm"><span className="admin-label mb-1 block">고객용 상품명</span><input value={d.publicTitle} onChange={set("publicTitle")} className="w-full" placeholder="비우면 상품군 이름에서 괄호를 뺀 이름" /></label>
             <label className="block text-sm"><span className="admin-label mb-1 block">대표 사진 URL</span><input value={d.publicImage} onChange={set("publicImage")} className="w-full" placeholder="비우면 기본 예시 사진" /></label>
