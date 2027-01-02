@@ -10,12 +10,13 @@ import { historyRulesSql, isSchemaName, schemaSql } from "./pg-schema";
  * 화면에 찍는 것은 컬렉션 이름과 건수뿐이다 — 건의 내용 · id 는 찍지 않는다(id 가 사람을 가리킬 수 있다).
  */
 export interface JsonFiles {
-  /** `prefix` 아래의 모든 경로 */
-  list(prefix: string): Promise<{ pathname: string; uploadedAt?: string }[]>;
+  /** `prefix` 아래의 모든 경로. `etag` 는 그 파일의 지금 판 — 지울 때 넘기면 그 판일 때만 지운다 */
+  list(prefix: string): Promise<{ pathname: string; uploadedAt?: string; etag?: string }[]>;
   /** 없으면 null */
   read(pathname: string): Promise<string | null>;
   write(pathname: string, text: string): Promise<void>;
-  remove(pathname: string): Promise<void>;
+  /** `etag` 를 넘기면 그 판일 때만 지운다(그 사이에 다시 쓰였으면 지우지 않고 `"changed"`) */
+  remove(pathname: string, etag?: string): Promise<void | "changed">;
 }
 
 /** 접두어 아래의 자료 JSON 만(이미지 · 여권 사본 같은 파일 `files/` · `secure/` 는 뺀다) */
@@ -373,6 +374,40 @@ export async function writeSnapshotToBlob(
     for (let i = 0; i < doomed.length; i += concurrency) await Promise.all(doomed.slice(i, i + concurrency).map((p) => files.remove(p)));
   }
   return { written: writes.length, removed: doomed.length, kept, files: new Map(writes), resaved };
+}
+
+/**
+ * 전환 뒤 Blob 에 남은 옛 JSON 사본 가운데 지울 것을 고른다(고르기만 한다 — 지우는 일은 `purgeBlobFiles`).
+ * 지울 것 = 복사가 본 그대로이고, 복사가 Postgres 로 옮긴 모양(통째 · 건별 · 함께 읽는 예전 파일 · 단일 문서)이며, 그 이름이 Postgres 에 있는 파일.
+ * 그 밖의 것은 까닭과 함께 `left` 로 센다 — 모르는 것은 지우지 않는 쪽이다(Blob 이 마지막 사본일 수 있다).
+ */
+export function planBlobPurge<F extends { pathname: string; uploadedAt?: string; etag?: string }>(
+  listing: F[], prefix: string, shape: StoreShape, late: Iterable<{ pathname: string }>, pgNames: ReadonlySet<string>,
+): { targets: F[]; left: Map<string, number> } {
+  const root = `${prefix.replace(/\/+$/, "")}/`, lateSet = new Set([...late].map((f) => f.pathname));
+  const targets: F[] = [], left = new Map<string, number>();
+  for (const f of listing) {
+    if (!f.pathname.startsWith(root)) continue;
+    const parts = f.pathname.slice(root.length).split("/"), folder = parts.length > 1, name = folder ? parts[0] : parts[0].replace(/\.json$/, "");
+    const label = folder ? `${name}/` : parts[0];
+    const why =
+      folder && (name === "files" || name === "secure") ? "앱이 지금도 Blob 에 쓰는 파일"
+      : !f.pathname.endsWith(".json") || parts.length > 2 || (folder && !shape.record.has(name)) ? "이 도구가 옮기는 모양이 아닌 파일"
+      : lateSet.has(f.pathname) ? "복사 뒤에 쓰인 것 — Postgres 에 없을 수 있음"
+      : !folder && shape.record.has(name) && !shape.legacyMerge.has(name) ? "복사 때 옮기지 않은 예전 파일"
+      : !pgNames.has(name) ? "Postgres 에 없는 이름"
+      : !f.etag ? "판(ETag)을 알 수 없는 파일" : null;
+    if (why) bump(left, `${label} (${why})`); else targets.push(f);
+  }
+  return { targets, left };
+}
+/** 고른 파일을 지운다. 고른 뒤에 다시 쓰인 파일은 지우지 않는다. 하나가 실패해도 나머지는 이어 간다(다시 돌리면 남은 것만 본다) */
+export async function purgeBlobFiles<F extends { pathname: string; etag?: string }>(files: JsonFiles, targets: F[], concurrency = 16): Promise<{ removed: F[]; changed: F[]; failed: F[] }> {
+  const removed: F[] = [], changed: F[] = [], failed: F[] = [];
+  for (let i = 0; i < targets.length; i += concurrency) await Promise.all(targets.slice(i, i + concurrency).map(async (f) => {
+    try { ((await files.remove(f.pathname, f.etag)) === "changed" ? changed : removed).push(f); } catch { failed.push(f); }
+  }));
+  return { removed, changed, failed };
 }
 
 /** `이름 N개` 를 한 줄로(이름 · 건수만) */

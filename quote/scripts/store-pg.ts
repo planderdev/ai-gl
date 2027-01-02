@@ -12,6 +12,7 @@
  *   npm run -s store:pg -- changed-since <ISO 시각> --pg --schema S   # 그 뒤 Postgres 에서 생기거나 바뀐 건(이름 · 건수만, 읽기만)
  *   npm run -s store:pg -- live on|off --schema S            # ‘운영이 쓰는 중’ 표시 — 켜 두면 copy-in · drop 이 거절된다(전환할 때 켠다)
  *   npm run -s store:pg -- copy-out  --schema S [--yes]      # Postgres → Blob (되돌릴 때 — Blob 의 JSON 을 덮어쓴다). --yes 가 없으면 세기만 한다
+ *   npm run -s store:pg -- purge-blob --schema S [--confirm-delete N]   # 전환 뒤 Blob 에 남은 옛 JSON 사본 지우기. 기본은 지울 대상만 보여 준다(읽기만)
  *   npm run -s store:pg -- drop      --schema aigl_…         # 연습용 스키마 지우기(이 도구가 만든 aigl_… 만 — 그 스키마에 건 이력 정리 일정을 먼저 지운다)
  *
  * copy-out 의 안전장치(둘은 따로다): ‘운영이 쓰는 중’ 표시가 없으면 멈춘다(넘기려면 --not-live), 복사가 본 것과 다른 JSON 이 Blob 에 있으면 멈춘다
@@ -19,6 +20,10 @@
  * 다 쓴 뒤 쓴 파일을 다시 읽어, 이 명령이 쓴 뒤에 달라졌거나 없어진 파일은 ‘본 것’으로 적지 않고 알린 뒤 1 로 끝난다
  * 지울 파일(Postgres 에서 지운 건)은 지우기 직전에 한 번 더 살펴, 그 사이에 다시 저장된 것은 지우지 않고 알린다.
  * (처음 살핀 뒤 ~ 이 명령이 그 파일을 쓰기 전에 끼어든 쓰기는 덮이고 가려낼 수 없다. 다시 살핀 뒤 ~ 지우기 전의 짧은 틈도 같다 — 되돌리기는 저장이 없는 시간에 한다).
+ *
+ * purge-blob 은 되돌릴 수 없다: 미리 보기가 찍은 파일 수를 `--confirm-delete N` 으로 그대로 적어야 지운다(그 사이에 수가 달라졌으면 멈춘다).
+ * 이미지 · 여권 사본(files/ · secure/)과, 복사 뒤에 쓰였거나 Postgres 로 옮기지 않은 파일은 지우지 않고 알린다.
+ * 복사 뒤에 쓰인 JSON 이 있으면 Blob 을 쓰는 배포가 남아 있을 수 있어 멈춘다(넘기려면 --force — 그 파일은 그래도 남긴다).
  *
  * - **스키마는 늘 적는다**(`--schema 이름` 이나 `--schema=이름`): 운영은 aigl, 리허설은 `aigl_rehearsal` 처럼 `aigl_` 로 시작하는 다른 이름.
  *   적지 않거나 모르는 옵션 · 남는 글자가 있으면 아무것도 하지 않고 멈춘다(오타 하나로 운영 스키마를 상대하지 않게).
@@ -50,14 +55,14 @@ function needBlob() {
 
 /** 운영 Blob 을 JsonFiles 모양으로 */
 async function blobFiles(): Promise<JsonFiles> {
-  const { del, get, list, put } = await import("@vercel/blob");
+  const { BlobPreconditionFailedError, del, get, list, put } = await import("@vercel/blob");
   return {
     async list(prefix) {
-      const out: { pathname: string; uploadedAt?: string }[] = [];
+      const out: { pathname: string; uploadedAt?: string; etag?: string }[] = [];
       let cursor: string | undefined;
       do {
         const page = await list({ prefix, cursor, limit: 1000 });
-        out.push(...page.blobs.map((b) => ({ pathname: b.pathname, uploadedAt: new Date(b.uploadedAt).toISOString() })));
+        out.push(...page.blobs.map((b) => ({ pathname: b.pathname, uploadedAt: new Date(b.uploadedAt).toISOString(), etag: b.etag })));
         cursor = page.hasMore ? page.cursor : undefined;
       } while (cursor);
       return out;
@@ -68,7 +73,10 @@ async function blobFiles(): Promise<JsonFiles> {
       return new Response(res.stream).text();
     },
     async write(pathname, text) { await put(pathname, text, { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true }); },
-    async remove(pathname) { await del(pathname); },
+    async remove(pathname, etag) {
+      try { await del(pathname, etag ? { ifMatch: etag } : undefined); }
+      catch (e) { if (e instanceof BlobPreconditionFailedError) return "changed"; throw e; }
+    },
   };
 }
 
@@ -138,7 +146,7 @@ async function setUrl() {
  * 남는 글자는 되찍지 않는다(잘못 붙여 넣은 주소 · 비밀번호일 수 있다).
  */
 export function parseArgs(argv: string[], posCount: (cmd: string) => number) {
-  const VALUE = new Set(["--schema", "--prefix"]), FLAG = new Set(["--replace", "--yes", "--force", "--not-live", "--pg", "--cron"]);
+  const VALUE = new Set(["--schema", "--prefix", "--confirm-delete"]), FLAG = new Set(["--replace", "--yes", "--force", "--not-live", "--pg", "--cron"]);
   const [cmd = "", ...rest] = argv;
   const values = new Map<string, string>(), flags = new Set<string>(), pos: string[] = [];
   for (let i = 0; i < rest.length; i++) {
@@ -166,7 +174,7 @@ export async function main(argv: string[] = process.argv.slice(2), deps: Deps = 
 }
 async function run(argv: string[], deps: Deps, fail: () => void) {
   if (!argv.length || argv[0] === "help" || argv[0] === "--help") { say(readFileSync(fileURLToPath(import.meta.url), "utf8").split("*/")[0].replace(/^\/\*\*\n?/, "").replace(/^ \* ?/gm, "")); return; }
-  const COMMANDS = ["set-url", "init", "copy-in", "late", "verify", "adapters", "status", "changed-since", "live", "copy-out", "drop"];
+  const COMMANDS = ["set-url", "init", "copy-in", "late", "verify", "adapters", "status", "changed-since", "live", "copy-out", "purge-blob", "drop"];
   if (!COMMANDS.includes(argv[0])) throw new Stop("모르는 명령입니다(help 로 목록을 봅니다).");
   const { cmd, values, flags, pos } = parseArgs(argv, (c) => (c === "changed-since" || c === "live" ? 1 : 0));
   if (cmd === "set-url") { if (values.size || flags.size) throw new Stop("set-url 에는 옵션이 없습니다."); return setUrl(); }
@@ -187,9 +195,10 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
     for (const [k, n] of [...snap.problems].sort()) say(`  확인 필요: ${k} ${n}개`);
   };
   const usesDb = !(cmd === "changed-since" && !flags.has("--pg"));
-  const allowed: Record<string, string[]> = { init: ["--cron"], "copy-in": ["--replace", "--force"], "copy-out": ["--yes", "--force", "--not-live"], "changed-since": ["--pg"] };
+  const allowed: Record<string, string[]> = { init: ["--cron"], "copy-in": ["--replace", "--force"], "copy-out": ["--yes", "--force", "--not-live"], "changed-since": ["--pg"], "purge-blob": ["--force"] };
   for (const f of flags) if (!(allowed[cmd] ?? []).includes(f)) throw new Stop(`${cmd} 에는 ${f} 를 쓰지 않습니다.`);
-  if (values.has("--prefix") && !["copy-in", "late", "verify", "copy-out", "changed-since"].includes(cmd)) throw new Stop(`${cmd} 에는 --prefix 를 쓰지 않습니다.`);
+  if (values.has("--prefix") && !["copy-in", "late", "verify", "copy-out", "purge-blob", "changed-since"].includes(cmd)) throw new Stop(`${cmd} 에는 --prefix 를 쓰지 않습니다.`);
+  if (values.has("--confirm-delete") && cmd !== "purge-blob") throw new Stop(`${cmd} 에는 --confirm-delete 를 쓰지 않습니다.`);
 
   if (!usesDb) {
     if (values.has("--schema")) throw new Stop("Blob 쪽 changed-since 에는 --schema 를 쓰지 않습니다(Postgres 쪽은 --pg 를 붙입니다).");
@@ -341,6 +350,44 @@ async function run(argv: string[], deps: Deps, fail: () => void) {
       }
       say(bad ? `\n다른 곳 ${bad}개.` : "\n두 구현이 같은 내용을 돌려줍니다.");
       if (bad) fail();
+      return;
+    }
+    if (cmd === "purge-blob") {
+      const confirm = values.get("--confirm-delete"), force = flags.has("--force");
+      if (confirm !== undefined && !/^\d+$/.test(confirm)) throw new Stop("--confirm-delete 뒤에는 미리 보기가 찍은 파일 수를 숫자로 적습니다. 한 일이 없습니다.");
+      const listing = await files.list(`${prefix}/`), snap = await M.readPgSnapshot(sql, schema);
+      const { late, known } = await M.lateBlobJson(sql, schema, prefix, listing);
+      const { targets, left } = M.planBlobPurge(listing, prefix, shape, late, new Set([...snap.collections.keys(), ...snap.singletons.keys()]));
+      // 운영이 정말 이 스키마를 쓰고 있고 Blob 이 지난 사본일 때만 지운다. 하나라도 어긋나면 옵션으로도 넘기지 못한다
+      const blocks: string[] = [];
+      if (!(await M.isLive(sql, schema))) blocks.push(`${schema} 는 ‘운영이 쓰는 중’으로 표시돼 있지 않습니다 — 운영이 Blob 을 쓰고 있을 수 있습니다`);
+      if (!known) blocks.push(`${schema} 는 Blob(${prefix}/)에서 복사한 기록이 없습니다`);
+      if (await M.readMeta(sql, schema, `copied_out:${prefix}`)) blocks.push(`복사 뒤에 Blob(${prefix}/)으로 되돌린 기록(copy-out)이 있습니다 — 운영이 다시 Blob 을 쓰고 있을 수 있습니다`);
+      if (!M.countsOf(snap).docs) blocks.push(`${schema} 가 비어 있습니다`);
+      else if (known && (await M.writesSinceLoad(sql, schema)) <= 0) blocks.push(`복사 뒤에 ${schema} 에 쓰인 것이 하나도 없습니다 — 운영이 정말 이 스키마를 쓰는지 알 수 없습니다`);
+      const lateNote = `복사 뒤에 Blob 에 쓰인 JSON 이 ${late.length}개 있습니다(${M.formatCounts(M.groupCounts(late, prefix))}) — Blob 을 쓰는 배포나 스크립트가 남아 있을 수 있습니다. 어디서 썼는지 먼저 봅니다(--force 는 그 파일을 남기고 나머지를 지웁니다)`;
+      const showLeft = () => { for (const [k, n] of [...left].sort()) say(`  남김: ${k} ${n}개`); };
+      const lateBlocks = known && late.length > 0 && !force;
+
+      if (confirm === undefined) {
+        say(`[미리 보기 — 지운 것이 없습니다] Blob(${prefix}/)에서 지울 옛 JSON 사본 ${targets.length}개${targets.length ? ":" : ""}`);
+        for (const [k, n] of [...M.groupCounts(targets, prefix)].sort()) say(`  지움: ${k} ${n}개`);
+        showLeft();
+        for (const b of blocks) say(`  지금은 지울 수 없습니다: ${b}.`);
+        if (lateBlocks) say(`  지금은 지울 수 없습니다: ${lateNote}.`);
+        if (targets.length && !blocks.length && !lateBlocks) say(`  지우면 되살릴 수 없습니다. README 의 ‘옛 사본 지우기’를 확인한 뒤 지우려면: purge-blob --schema ${schema}${prefixOpt}${force ? " --force" : ""} --confirm-delete ${targets.length}`);
+        return;
+      }
+      if (blocks.length) throw new Stop(`${blocks.join(".\n")}.\n지운 것이 없습니다.`);
+      if (lateBlocks) throw new Stop(`${lateNote}. 지운 것이 없습니다.`);
+      if (Number(confirm) !== targets.length) throw new Stop(`지울 파일은 지금 ${targets.length}개인데 --confirm-delete 에는 ${Number(confirm)} 이 적혀 있습니다. 지운 것이 없습니다 — 미리 보기를 다시 봅니다.`);
+      if (!targets.length) { say("지울 것이 없습니다."); showLeft(); return; }
+      const r = await M.purgeBlobFiles(files, targets), by = (l: { pathname: string }[]) => M.formatCounts(M.groupCounts(l, prefix));
+      say(`Blob(${prefix}/)에서 옛 JSON 사본 ${r.removed.length}개를 지웠습니다${r.removed.length ? ` (${by(r.removed)})` : ""}.`);
+      showLeft();
+      if (r.changed.length) say(`  주의: 지우기 직전에 다시 쓰인 파일이 있어 남겼습니다(${by(r.changed)}) — Blob 을 쓰는 배포나 스크립트가 남아 있습니다.`);
+      if (r.failed.length) say(`  주의: 지우지 못한 파일이 있습니다(${by(r.failed)}) — 미리 보기부터 다시 돌리면 남은 것만 지웁니다.`);
+      if (r.changed.length || r.failed.length) fail();
       return;
     }
     if (cmd === "copy-out") {
