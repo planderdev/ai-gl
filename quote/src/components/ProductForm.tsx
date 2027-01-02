@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { GolfCourse, Hotel, Product, ProductGroup, VehicleRule } from "@/types";
 import ProductCodeChip from "@/components/ProductCodeChip";
 import { productCode, type CodeBase } from "@/lib/products/codes";
+import { airlineOf, airlinesOf, flightLabel, type FlightInfo } from "@/lib/fares/flights";
 
 const Field = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) => (<label className="block text-sm"><span className="admin-label mb-1 block">{label}</span>{children}{hint && <span className="mt-0.5 block text-[11px] text-neutral-400">{hint}</span>}</label>);
 const Section = ({ icon, title, hint, children }: { icon: string; title: string; hint?: string; children: React.ReactNode }) => (
@@ -14,7 +15,7 @@ const Section = ({ icon, title, hint, children }: { icon: string; title: string;
 );
 
 /** codeBase = 상품 코드를 만드는 기초 코드(지역 · 호텔 · 골프장 · 이동 · 빈 자리 표기), regions = 고를 수 있는 지역(지역 관리에 등록된 지역 + 원가표에서 쓰는 지역) */
-type Props = { product?: Product; groups: ProductGroup[]; hotels: Hotel[]; courses: GolfCourse[]; vehicles: VehicleRule[]; defaults: { exchangeRate: number; margins: number[] }; codeBase: CodeBase; regions: string[] };
+type Props = { product?: Product; groups: ProductGroup[]; hotels: Hotel[]; courses: GolfCourse[]; vehicles: VehicleRule[]; defaults: { exchangeRate: number; margins: number[] }; codeBase: CodeBase; regions: string[]; /** 항공 원가표의 항공편 목록 — 항공사 코드 · 항공편을 여기서 고른다 */ flights?: FlightInfo[] };
 type Stay = { hotelId: string; nights: number };
 type Round = { courseId: string; style: string };
 type Extra = { label: string; krw: string; jpy: string };
@@ -33,7 +34,7 @@ const stylesOf = (c?: GolfCourse) => [...new Set((c?.periods ?? []).map((p) => p
 
 const NO_LEG = { flightNo: "", origin: "", destination: "", dep: "", arr: "" };
 
-export default function ProductForm({ product, groups, hotels, courses, vehicles, defaults, codeBase, regions }: Props) {
+export default function ProductForm({ product, groups, hotels, courses, vehicles, defaults, codeBase, regions, flights = [] }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -71,6 +72,23 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
   const regionHotels = (id: string) => hotels.filter((h) => h.region === f.region || h.id === id);
   const regionCourses = (id: string) => courses.filter((c) => c.region === f.region || c.id === id);
   const land = f.saleType === "land";
+  // 항공사 · 항공편은 항공 원가표의 목록에서 고른다(2027-01-02 사용자 지시). 목록에 없는 편은 ‘직접 입력’으로 적는다
+  const [manualAir, setManualAir] = useState(() => !flights.length);
+  const airlines = airlinesOf(flights);
+  const byNo = new Map(flights.map((x) => [x.flightNo, x]));
+  const airFlights = flights.filter((x) => x.airline === f.airline.toUpperCase());
+  const backFlights = airFlights.filter((x) => !f.destination || !x.origin || x.origin === f.destination.toUpperCase());
+  const legOf = (no: string) => { const x = byNo.get(no); return x ? { dep: x.dep, arr: x.arr } : null; };
+  /** 출발편을 고르면 구간 · 시각과 짝편(귀국편)까지 채운다. 시각을 모르는 편은 적혀 있던 값을 지우고 빈칸으로 둔다(다른 편의 시각이 남지 않게) */
+  const pickOut = (no: string, base = f) => {
+    const x = byNo.get(no); if (!x) return setF({ ...base, outFlight: no });
+    const back = x.pair ? byNo.get(x.pair) : undefined;
+    setF({ ...base, airline: x.airline, outFlight: x.flightNo, origin: x.origin || base.origin, destination: x.destination || base.destination, outDep: x.dep, outArr: x.arr,
+      // 짝편을 모르면 다른 항공사의 귀국편이 남지 않게 비운다(같은 항공사의 편이면 그대로 둔다)
+      ...(back ? { inFlight: back.flightNo, inDep: back.dep, inArr: back.arr } : byNo.get(base.inFlight)?.airline === x.airline ? {} : { inFlight: "", inDep: "", inArr: "" }) });
+  };
+  const pickIn = (no: string) => { const t = legOf(no); setF({ ...f, inFlight: no, ...(t ? { inDep: t.dep, inArr: t.arr } : {}) }); };
+  const pickAirline = (code: string) => { const first = flights.find((x) => x.airline === code && x.pair && x.origin === "ICN") ?? flights.find((x) => x.airline === code); if (first) pickOut(first.flightNo, { ...f, airline: code }); else setF({ ...f, airline: code }); };
   // 지금 고른 구성으로 만든 상품 코드(저장하면 이 코드가 붙는다). 계산은 서버 · 목록과 같은 함수
   const code = productCode({ region: f.region, airline: f.airline, saleType: f.saleType as "air" | "land", nights, hotelId: stays[0]?.hotelId ?? "", stays: stays.filter((x) => x.hotelId).map((x) => ({ hotelId: x.hotelId, nights: Number(x.nights) || 0 })), golfCourseIds: shownRounds.map((r) => r.courseId).filter(Boolean), vehicleRuleId: f.vehicleRuleId }, codeBase);
   const regionOptions = [...new Set([...regions, f.region].filter(Boolean))];
@@ -148,15 +166,34 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
       <Section icon="ri-flight-takeoff-line" title={land ? "일정" : "항공 · 일정"} hint={land ? "현지착: 항공편이 없는 상품입니다(항공권은 고객이 직접 준비). 항공편을 넣으려면 판매 유형을 ‘항공 포함’으로 바꾸세요" : "인디비 운임은 크롤러, 그룹가는 표에서 날짜별 입력"}>
         <div className="grid gap-3 md:grid-cols-7">
           {!land && <>
+          {manualAir ? <>
           <Field label="항공사 코드"><input value={f.airline} onChange={set("airline")} className="w-full" /></Field>
-          <Field label="출발편"><input value={f.outFlight} onChange={set("outFlight")} className="w-full" /></Field>
+          <Field label="출발편"><input value={f.outFlight} onChange={(e) => setF({ ...f, outFlight: e.target.value, airline: airlineOf(e.target.value) || f.airline })} className="w-full" /></Field>
           <Field label="출발 → 도착"><div className="flex gap-1"><input value={f.origin} onChange={set("origin")} className="w-full" /><input value={f.destination} onChange={set("destination")} className="w-full" /></div></Field>
+          </> : <>
+          <Field label="항공사 코드"><select value={f.airline} onChange={(e) => pickAirline(e.target.value)} className="w-full">
+            {!airlines.some((a) => a.code === f.airline) && <option value={f.airline}>{f.airline || "고르기"} (목록에 없음)</option>}
+            {airlines.map((a) => <option key={a.code} value={a.code}>{a.code}{a.name !== a.code ? ` · ${a.name}` : ""}</option>)}
+          </select></Field>
+          <Field label="출발편"><select value={f.outFlight} onChange={(e) => pickOut(e.target.value)} className="w-full">
+            {!airFlights.some((x) => x.flightNo === f.outFlight) && <option value={f.outFlight}>{f.outFlight || "고르기"} (목록에 없음)</option>}
+            {airFlights.map((x) => <option key={x.flightNo} value={x.flightNo}>{flightLabel(x)}</option>)}
+          </select></Field>
+          <Field label="출발 → 도착"><div className="flex h-[38px] items-center gap-1 rounded-lg border border-[var(--admin-border)] bg-neutral-50 px-2 text-sm text-[var(--admin-text-muted)]">{f.origin || "—"} → {f.destination || "—"}</div></Field>
+          </>}
           <Field label="출발편 시간"><div className="flex gap-1"><input value={f.outDep} onChange={set("outDep")} className="w-full" /><input value={f.outArr} onChange={set("outArr")} className="w-full" /></div></Field>
-          <Field label="귀국편"><input value={f.inFlight} onChange={set("inFlight")} className="w-full" /></Field>
+          <Field label="귀국편">{manualAir ? <input value={f.inFlight} onChange={set("inFlight")} className="w-full" /> : <select value={f.inFlight} onChange={(e) => pickIn(e.target.value)} className="w-full">
+            {!backFlights.some((x) => x.flightNo === f.inFlight) && <option value={f.inFlight}>{f.inFlight || "고르기"} (목록에 없음)</option>}
+            {backFlights.map((x) => <option key={x.flightNo} value={x.flightNo}>{flightLabel(x)}</option>)}
+          </select>}</Field>
           <Field label="귀국편 시간"><div className="flex gap-1"><input value={f.inDep} onChange={set("inDep")} className="w-full" /><input value={f.inArr} onChange={set("inArr")} className="w-full" /></div></Field>
           </>}
           <Field label="박수"><input type="number" min={1} max={14} value={f.nights} onChange={(e) => { setF({ ...f, nights: Number(e.target.value) }); if (stays.length === 1) setStays([{ ...stays[0], nights: Number(e.target.value) }]); }} className="w-full" /></Field>
         </div>
+        {!land && <p className="text-[11px] text-[var(--admin-text-muted)]">
+          {manualAir ? "항공사 코드 · 편명 · 구간을 직접 적습니다." : <>항공사 코드와 항공편은 <a href="/mng/fares#flights" target="_blank" className="font-semibold text-[var(--admin-primary)] underline">항공 원가표</a>의 항공편 목록에서 고릅니다. 출발편을 고르면 구간 · 시각 · 귀국편이 채워지고, 시각은 고칠 수 있습니다(목록에 시각이 없는 편은 빈칸 — 직접 적습니다).</>}
+          {flights.length > 0 && <button type="button" onClick={() => setManualAir(!manualAir)} className="ml-2 font-semibold text-[var(--admin-primary)] underline">{manualAir ? "목록에서 고르기" : "목록에 없는 편 직접 입력"}</button>}
+        </p>}
         <div className="grid gap-3 md:grid-cols-4">
           <Field label="출발일 시작"><input type="date" required value={f.dateFrom} onChange={set("dateFrom")} className="w-full" /></Field>
           <Field label="출발일 끝"><input type="date" required value={f.dateTo} onChange={set("dateTo")} className="w-full" /></Field>

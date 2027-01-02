@@ -68,6 +68,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
   {
     id: "fare", label: "항공 원가표(운임) · 차량 요금", icon: "ri-plane-line", summary: "여행상품에 들어가는 항공 운임(항공 원가표)과 공항 송영 요금을 수집하고 관리합니다.",
     features: [
+      { name: "항공사 · 항공편 목록", desc: "크롤러 노선 · 수집된 운임 · 여행상품에서 항공사 코드와 항공편 목록이 저절로 만들어지고, 여행상품을 등록할 때 이 목록에서 고릅니다.", href: "/mng/fares#flights" },
       { name: "항공 원가표 — 운임 조회 · 직접 입력", desc: "편명·날짜별 운임을 보고 직접 넣습니다. 운항없음·마감·미정도 함께 표시합니다.", href: "/mng/fares" },
       { name: "항공 운임 수집", desc: "에어서울·제주항공·진에어 홈페이지의 운임을 수집 프로그램이 모아 서버에 올립니다. 수집 프로그램은 사무실 PC 에서 실행합니다.", href: "/mng/fares", tags: ["auto"] },
       { name: "수집 요청", desc: "운임이 비어 있는 구간을 여행상품에서 골라 수집을 요청하고 진행 상태를 봅니다.", href: "/mng/fares" },

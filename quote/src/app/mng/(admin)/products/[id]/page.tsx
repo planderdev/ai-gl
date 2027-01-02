@@ -14,6 +14,7 @@ import ProductCodeChip from "@/components/ProductCodeChip";
 import { codeRule, productCode } from "@/lib/products/codes";
 import { codeBaseOf, listRegions } from "@/lib/products/codes-service";
 import { getSiteSettings } from "@/lib/cms/service";
+import { listFlights } from "@/lib/fares/flights-service";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   if (!q) notFound();
   const [h, g, v, s, groups, all, codeRegions, siteSettings] = await Promise.all([hotels().list(), golfCourses().list(), vehicleRules().list(), getSettings(), productGroups().list(), products().list(), listRegions().catch(() => []), getSiteSettings().catch(() => ({}))]);
   const codeBase = codeBaseOf(codeRegions, h, g, v, codeRule(siteSettings));
+  const flights = await listFlights().catch(() => []);
   const regionOptions = [...new Set([...codeRegions.filter((r) => r.active).map((r) => r.name), ...h.map((x) => x.region), ...g.map((x) => x.region), ...v.map((x) => x.region)])].sort((a, b) => a.localeCompare(b, "ko"));
   const { product: p, rows, ctx, missing } = q;
   const edit = sp?.edit === "1";
@@ -59,7 +61,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           <a href={`/api/product-groups/${encodeURIComponent(group.id)}/export`} className="admin-btn admin-btn--light admin-btn--xs ml-auto" title="이 상품군의 여행상품을 시트로 묶은 파일"><i className="ri-file-excel-2-line" /> 묶음 .xlsx</a>
         </nav>
       )}
-      {edit ? <ProductForm product={p} groups={groups} hotels={h} courses={g} vehicles={v} defaults={{ exchangeRate: s.exchangeRate, margins: s.margins }} codeBase={codeBase} regions={regionOptions} /> : <ProductComposition product={p} ctx={ctx} courses={g} />}
+      {edit ? <ProductForm product={p} groups={groups} hotels={h} courses={g} vehicles={v} defaults={{ exchangeRate: s.exchangeRate, margins: s.margins }} codeBase={codeBase} regions={regionOptions} flights={flights} /> : <ProductComposition product={p} ctx={ctx} courses={g} />}
       <QuoteTable product={p} rows={rows} />
     </>
   );

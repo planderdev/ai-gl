@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ProductGroup } from "@/types";
+import { AIRLINES } from "@/lib/format";
 
 type Draft = { name: string; country: string; region: string; airline: string; summary: string; sortOrder: string; publicStatus: "publish" | "hidden"; publicTitle: string; publicImage: string; publicGallery: string; publicDescription: string; publicHighlights: string };
 const toDraft = (g?: ProductGroup, region = ""): Draft => ({
@@ -17,7 +18,7 @@ export default function GroupEditor({ group, regions, childCount = 0 }: { group?
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [d, setD] = useState<Draft>(() => toDraft(group, regions[0]));
-  const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setD({ ...d, [k]: e.target.value });
+  const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setD({ ...d, [k]: e.target.value });
 
   async function call(method: "POST" | "PATCH" | "DELETE") {
     setBusy(true); setErr("");
@@ -44,7 +45,11 @@ export default function GroupEditor({ group, regions, childCount = 0 }: { group?
         <div className="grid gap-3 md:grid-cols-4">
           <label className="block text-sm"><span className="admin-label mb-1 block">국가</span><input value={d.country} onChange={set("country")} className="w-full" /></label>
           <label className="block text-sm"><span className="admin-label mb-1 block">지역</span><input required value={d.region} onChange={set("region")} list="group-regions" className="w-full" /><datalist id="group-regions">{regions.map((r) => <option key={r} value={r} />)}</datalist></label>
-          <label className="block text-sm"><span className="admin-label mb-1 block">항공사 코드</span><input value={d.airline} onChange={set("airline")} className="w-full" placeholder="7C" /></label>
+          <label className="block text-sm"><span className="admin-label mb-1 block">항공사 코드</span><select value={d.airline} onChange={set("airline")} className="w-full">
+            <option value="">정하지 않음</option>
+            {!!d.airline && !Object.keys(AIRLINES).includes(d.airline.toUpperCase()) && <option value={d.airline}>{d.airline}</option>}
+            {Object.entries(AIRLINES).map(([code, name]) => <option key={code} value={code}>{code} · {name}</option>)}
+          </select></label>
           <label className="block text-sm"><span className="admin-label mb-1 block">정렬 순서</span><input type="number" value={d.sortOrder} onChange={set("sortOrder")} className="w-full" /></label>
         </div>
         <label className="block text-sm"><span className="admin-label mb-1 block">한 줄 설명</span><input value={d.summary} onChange={set("summary")} className="w-full" placeholder="쥬라쿠 1박 + 넘버원 2박 · 썬셋힐 + 오쿠도고 + 에리에루" /></label>

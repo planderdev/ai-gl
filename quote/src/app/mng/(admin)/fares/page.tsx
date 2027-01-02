@@ -3,6 +3,7 @@ import CostTabs from "@/components/CostTabs";
 import CrawlButton from "@/components/CrawlButton";
 import PageHead from "@/components/PageHead";
 import { fareRequests, listFares } from "@/lib/fares/service";
+import { listFlights } from "@/lib/fares/flights-service";
 import { krw } from "@/lib/format";
 import { weekdayLabel } from "@/lib/pricing/date";
 
@@ -14,7 +15,7 @@ export default async function FaresPage({ searchParams }: PageProps<"/mng/fares"
   const flightNo = typeof sp.flightNo === "string" ? sp.flightNo : undefined;
   const from = typeof sp.from === "string" ? sp.from : undefined;
   const to = typeof sp.to === "string" ? sp.to : undefined;
-  const [items, reqs] = await Promise.all([listFares({ flightNo, from, to }), fareRequests().list()]);
+  const [items, reqs, flightList] = await Promise.all([listFares({ flightNo, from, to }), fareRequests().list(), listFlights()]);
   const flights = [...new Set(items.map((f) => f.flightNo))].sort();
   const byDate = new Map<string, Record<string, (typeof items)[number]>>();
   for (const f of items) { if (!byDate.has(f.date)) byDate.set(f.date, {}); byDate.get(f.date)![f.flightNo] = f; }
@@ -30,6 +31,32 @@ export default async function FaresPage({ searchParams }: PageProps<"/mng/fares"
     <CostTabs current="air" />
     <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
       <div className="space-y-4">
+        <div className="card space-y-2 p-0" id="flights">
+          <div className="px-4 pt-4">
+            <h2 className="font-bold">항공사 · 항공편</h2>
+            <p className="mt-1 text-xs text-neutral-500">크롤러가 수집하는 노선, 수집 · 입력된 운임, 항공 포함 여행상품에 적힌 편에서 저절로 만들어지는 목록입니다. 여행상품을 등록할 때 항공사 코드와 항공편을 이 목록에서 고릅니다. 새 편은 아래 수동 입력으로 운임을 한 줄 넣으면 목록에 생깁니다.</p>
+          </div>
+          <div className="max-h-72 overflow-auto">
+            <table className="w-full text-sm">
+              <thead><tr><th className="th">항공사 코드</th><th className="th">항공사</th><th className="th">편명</th><th className="th">구간</th><th className="th">시각</th><th className="th">짝편</th><th className="th">운임</th><th className="th">여행상품</th><th className="th">수집</th></tr></thead>
+              <tbody>
+                {flightList.map((x) => (
+                  <tr key={x.flightNo} className="hover:bg-neutral-50">
+                    <td className="td text-center font-mono font-semibold">{x.airline}</td><td className="td">{x.airlineName === x.airline ? "—" : x.airlineName}</td>
+                    <td className="td text-center"><a className="font-semibold text-[var(--admin-primary)] hover:underline" href={`/mng/fares?flightNo=${encodeURIComponent(x.flightNo)}`}>{x.flightNo}</a></td>
+                    <td className="td text-center">{x.origin && x.destination ? `${x.origin} → ${x.destination}` : "—"}</td>
+                    <td className="td text-center">{x.dep ? `${x.dep} – ${x.arr}` : <span className="text-neutral-400">모름</span>}</td>
+                    <td className="td text-center">{x.pair || "—"}</td>
+                    <td className="td text-center">{x.fareDays ? `${x.okDays}/${x.fareDays}일` : <span className="text-neutral-400">없음</span>}</td>
+                    <td className="td text-center">{x.products || "—"}</td>
+                    <td className="td text-center text-[11px] text-neutral-500">{x.crawl ? `크롤러(${x.crawl})` : "직접 입력"}{x.lastCaptured ? ` · ${x.lastCaptured.slice(0, 10)}` : ""}</td>
+                  </tr>
+                ))}
+                {!flightList.length && <tr><td colSpan={9} className="py-6 text-center text-neutral-500">항공편이 없습니다.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
         <div className="card space-y-3">
           <h2 className="font-bold">조회 · 수동 입력</h2>
           <form className="flex flex-wrap items-end gap-2 text-sm">
