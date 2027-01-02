@@ -121,6 +121,13 @@ export async function crawlJinRoutes(routes: RouteConfig[], from: string, to: st
             log(`${o}→${d} ${date}: 쉬어도 계속 차단 — 수집 중단(지금까지 ${out.length}건 반환, 남은 날짜는 다음 실행에서 이어서)`);
             break legLoop;
           }
+          // 2027-01-02 확인: 진에어가 항공편 조회(getAirAvailabilityJson)에 Cloudflare Turnstile(봇 확인) 토큰을 요구한다 — 토큰 없이 부르면 423.
+          // 봇 확인을 우회하지 않는다: 날짜마다 계속 부르지 않고 바로 멈춘다(남은 날짜를 수백 번 두드리지 않게).
+          if (raw.status === 423) {
+            state.blocked = true;
+            log(`${o}→${d} ${date}: 진에어가 항공편 조회에 봇 확인(Cloudflare Turnstile)을 요구합니다(HTTP 423) — 크롤러로 수집할 수 없어 중단합니다. 운임 · 시각은 항공 원가표에서 직접 입력하세요.`);
+            break legLoop;
+          }
           try { j = JSON.parse(raw.text) as AvailJson; parsed = true; } catch { break; }
         }
         if (!parsed || !j) {

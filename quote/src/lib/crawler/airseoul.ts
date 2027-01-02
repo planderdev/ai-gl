@@ -25,7 +25,7 @@ export interface FetchOptions {
   /** 이미 최신 값이 있어 건너뛸 `${origin}_${destination}_${date}` 목록 */
   skip?: Set<string>;
   /** 크롤러가 빈도 제한으로 중단했는지 호출자에게 알려주는 공유 상태 */
-  state?: { rateLimited?: boolean };
+  state?: { rateLimited?: boolean; blocked?: boolean };
 }
 
 /** 한국 시간 기준 오늘(YYYY-MM-DD) */

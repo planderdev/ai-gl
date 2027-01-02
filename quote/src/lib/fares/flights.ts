@@ -21,7 +21,15 @@ export interface FlightInfo {
   okDays: number; // 그 가운데 금액이 확인된 날 수
   lastCaptured: string; // 마지막 수집 · 입력 시각(없으면 "")
   products: number; // 이 편을 쓰는 여행상품 수
+  /** 시각을 담당자가 직접 적었는가(적은 값이 수집 · 여행상품의 값보다 앞선다) */
+  timeByHand: boolean;
+  /** 직접 더한 편(수집 노선 · 운임 · 여행상품 어디에도 없다) — 지울 수 있다 */
+  handOnly: boolean;
 }
+/** 담당자가 항공편 목록에 직접 적은 값(`flight-notes`, id = 편명) — 시각, 그리고 목록에 없는 편을 더할 때의 구간 · 짝편 */
+export interface FlightNote { id: string; dep: string; arr: string; origin?: string; destination?: string; pair?: string; updatedAt: string }
+export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const FLIGHT_RE = /^[A-Z0-9]{2}\d{2,4}[A-Z]?$/;
 export interface CrawlRoute { label: string; departure: string; arrival: string; outboundFlightNo: string; returnFlightNo: string }
 
 export const airlineOf = (flightNo: string) => flightNo.toUpperCase().replace(/\d+[A-Z]?$/, "");
@@ -33,12 +41,12 @@ export function hhmm(v: unknown): string {
   return /^\d{4}$/.test(v.trim()) ? `${v.trim().slice(0, 2)}:${v.trim().slice(2)}` : "";
 }
 
-export function buildFlights(fares: FlightFare[], products: Product[], routes: CrawlRoute[]): FlightInfo[] {
+export function buildFlights(fares: FlightFare[], products: Product[], routes: CrawlRoute[], notes: FlightNote[] = []): FlightInfo[] {
   const map = new Map<string, FlightInfo>();
   const get = (flightNo: string, origin = "", destination = "") => {
     const no = flightNo.trim().toUpperCase();
     let x = map.get(no);
-    if (!x) { const a = airlineOf(no); x = { airline: a, airlineName: airlineName(a), flightNo: no, origin: "", destination: "", dep: "", arr: "", pair: "", crawl: "", fareDays: 0, okDays: 0, lastCaptured: "", products: 0 }; map.set(no, x); }
+    if (!x) { const a = airlineOf(no); x = { airline: a, airlineName: airlineName(a), flightNo: no, origin: "", destination: "", dep: "", arr: "", pair: "", crawl: "", fareDays: 0, okDays: 0, lastCaptured: "", products: 0, timeByHand: false, handOnly: false }; map.set(no, x); }
     if (!x.origin && origin) x.origin = origin.toUpperCase();
     if (!x.destination && destination) x.destination = destination.toUpperCase();
     return x;
@@ -65,6 +73,15 @@ export function buildFlights(fares: FlightFare[], products: Product[], routes: C
     if (!back.dep && p.inbound.dep) { back.dep = p.inbound.dep; back.arr = p.inbound.arr; }
     out.pair ||= back.flightNo; back.pair ||= out.flightNo;
   }
+  // 직접 적은 값: 시각은 다른 출처보다 앞서고, 구간 · 짝편은 모르는 자리만 채운다
+  for (const n of notes) {
+    const known = map.has(n.id.trim().toUpperCase());
+    const x = get(n.id, n.origin, n.destination);
+    if (!known) x.handOnly = true;
+    if (n.dep && n.arr) { x.dep = n.dep; x.arr = n.arr; x.timeByHand = true; }
+    if (n.pair && !x.pair) x.pair = n.pair.toUpperCase();
+  }
+  for (const x of map.values()) { const b = x.pair ? map.get(x.pair) : undefined; if (b && !b.pair) b.pair = x.flightNo; }
   return [...map.values()].filter((x) => x.airline && x.airline !== x.flightNo).sort((a, b) => a.airline.localeCompare(b.airline) || a.flightNo.localeCompare(b.flightNo, "en", { numeric: true }));
 }
 
