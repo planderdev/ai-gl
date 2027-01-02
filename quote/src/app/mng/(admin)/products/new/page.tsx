@@ -2,7 +2,7 @@ import Link from "next/link";
 import ProductForm from "@/components/ProductForm";
 import ImportForm from "@/components/ImportForm";
 import PageHead from "@/components/PageHead";
-import { getSettings, golfCourses, hotels, vehicleRules } from "@/lib/masters/service";
+import { getSettingsForSave, golfCourses, hotels, vehicleRules } from "@/lib/masters/service";
 import { productGroups } from "@/lib/products/service";
 import { codeRule } from "@/lib/products/codes";
 import { codeBaseOf, listRegions } from "@/lib/products/codes-service";
@@ -10,7 +10,7 @@ import { getSiteSettings } from "@/lib/cms/service";
 
 export const dynamic = "force-dynamic";
 export default async function NewProduct() {
-  const [h, g, v, s, groups, codeRegions, siteSettings] = await Promise.all([hotels().list(), golfCourses().list(), vehicleRules().list(), getSettings(), productGroups().list(), listRegions().catch(() => []), getSiteSettings().catch(() => ({}))]);
+  const [h, g, v, s, groups, codeRegions, siteSettings] = await Promise.all([hotels().list(), golfCourses().list(), vehicleRules().list(), getSettingsForSave(), productGroups().list(), listRegions().catch(() => []), getSiteSettings().catch(() => ({}))]);
   const codeBase = codeBaseOf(codeRegions, h, g, v, codeRule(siteSettings));
   const regionOptions = [...new Set([...codeRegions.filter((r) => r.active).map((r) => r.name), ...h.map((x) => x.region), ...g.map((x) => x.region), ...v.map((x) => x.region)])].sort((a, b) => a.localeCompare(b, "ko"));
   return (

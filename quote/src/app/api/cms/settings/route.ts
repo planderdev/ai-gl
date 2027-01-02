@@ -1,14 +1,14 @@
 import { fail, handle, json } from "@/lib/api";
 import { currentActor } from "@/lib/auth/access";
 import { assertCan } from "@/lib/auth/roles";
-import { getSiteSettings, saveSiteSettings } from "@/lib/cms/service";
+import { getSiteSettingsForSave, saveSiteSettings } from "@/lib/cms/service";
 import { AGENT_SETTING_PREFIX } from "@/lib/agent/labels";
 import { NOTIFY_SETTING_PREFIX, sameSetting } from "@/lib/notify/labels";
 import { cancelTableProblem } from "@/lib/sgl/cancel";
 import { blankProblem, cleanCode, CODE_SETTING_PREFIX } from "@/lib/products/codes";
 import { PLUUUG_RETENTION_FIELD, PLUUUG_RETENTION_MAX, PLUUUG_RETENTION_MIN, retentionMonthsOf } from "@/lib/customers/pluuug";
 
-export const GET = handle(async () => json(await getSiteSettings()));
+export const GET = handle(async () => json(await getSiteSettingsForSave()));
 /**
  * 보낸 칸만 덮어쓴다. 취소 수수료 표(`cancel_fee_table`)는 형식이 틀린 줄이 있으면 저장하지 않고 400 과 이유를 돌려준다.
  * 상품 코드의 빈 자리 표기(`pcode_*`)도 형식이 틀리면 400 과 이유를 돌려준다.
@@ -37,12 +37,12 @@ export const PUT = handle(async (req: Request) => {
   }
   const notifyKeys = Object.keys(patch).filter((k) => k.startsWith(NOTIFY_SETTING_PREFIX));
   if (notifyKeys.length) {
-    const cur = await getSiteSettings();
+    const cur = await getSiteSettingsForSave();
     if (notifyKeys.some((k) => !sameSetting(cur[k], patch[k]))) assertCan(await currentActor(), "notify.manage");
   }
   const agentKeys = Object.keys(patch).filter((k) => k.startsWith(AGENT_SETTING_PREFIX));
   if (agentKeys.length) {
-    const cur = await getSiteSettings();
+    const cur = await getSiteSettingsForSave();
     if (agentKeys.some((k) => !sameSetting(cur[k], patch[k]))) assertCan(await currentActor(), "agent.manage");
   }
   return json(await saveSiteSettings(patch));

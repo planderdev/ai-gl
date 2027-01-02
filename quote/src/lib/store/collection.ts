@@ -48,7 +48,9 @@ class FileCollection<T extends { id: string }> implements RecordCollection<T> {
     try {
       const arr = JSON.parse(await fs.readFile(this.file, "utf8")) as T[];
       this.cache = new Map(arr.map((x) => [x.id, x]));
-    } catch {
+    } catch (e) {
+      // 파일이 없을 때만 빈 컬렉션이다. 읽지 못한 것을 빈 것으로 보면 다음 저장이 파일을 통째로 덮어쓴다(Blob · Postgres 구현도 던진다)
+      if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e;
       this.cache = new Map();
     }
     return this.cache;
@@ -95,7 +97,7 @@ export function recordCollection<T extends { id: string }>(name: string): Record
   return gr.__aiglRecordCollections.get(name) as unknown as RecordCollection<T>;
 }
 
-/** 단일 문서(설정 등) */
+/** 단일 문서(설정 등)를 **보여 주거나 계산에 쓰려고** 읽는다: 읽지 못해도 기본값을 돌려준다. 읽은 값을 고쳐 다시 저장할 때는 `readDocForSave` 를 쓴다 */
 export async function readDoc<T>(name: string, fallback: T): Promise<T> {
   const driver = storeDriver();
   if (driver === "postgres") { try { return { ...fallback, ...((await pgReadDoc<T>(pgSql, pgSchemaName(), name)) ?? {}) }; } catch { return fallback; } }
@@ -113,6 +115,22 @@ export async function readDocStrict<T>(name: string): Promise<T | null> {
   if (driver === "blob") return blobReadJson<T>(name);
   try { return JSON.parse(await fs.readFile(path.join(resolveDataDir(), `${name}.json`), "utf8")) as T; }
   catch (e) { if ((e as NodeJS.ErrnoException)?.code === "ENOENT") return null; throw e; }
+}
+/** 저장돼 있는 문서를 읽지 못해 저장을 그만둔 것. 문구는 화면에 그대로 보인다(자세한 까닭은 `cause` — 서버 로그에만) */
+export class DocReadError extends Error {
+  constructor(readonly doc: string, cause: unknown) {
+    super("저장돼 있는 값을 읽지 못해 새로 저장하지 않았습니다. 잠시 뒤 다시 시도해 주세요.", { cause });
+    this.name = "DocReadError";
+  }
+}
+/**
+ * 읽고 → 고쳐 → 통째로 저장하는 곳(과 그 저장의 바탕이 되는 편집 화면)에서 단일 문서를 읽는다.
+ * 문서가 없으면 기본값이고, **읽지 못하면 던진다** — 기본값 위에 저장해 다른 칸을 지우지 않는다.
+ */
+export async function readDocForSave<T>(name: string, fallback: T): Promise<T> {
+  let doc: T | null;
+  try { doc = await readDocStrict<T>(name); } catch (e) { throw new DocReadError(name, e); }
+  return { ...fallback, ...(doc ?? {}) };
 }
 export async function writeDoc<T>(name: string, doc: T): Promise<T> {
   const driver = storeDriver();

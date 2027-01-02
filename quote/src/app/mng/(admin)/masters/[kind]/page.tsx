@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import CostTabs, { COST_KINDS, COST_LABEL, costHref, type CostKind } from "@/components/CostTabs";
 import { GolfEditor, HotelEditor, SettingsEditor, VehicleEditor } from "@/components/MasterEditors";
 import PageHead from "@/components/PageHead";
-import { getSettings, golfCourses, hotels, vehicleRules } from "@/lib/masters/service";
+import { getSettingsForSave, golfCourses, hotels, vehicleRules } from "@/lib/masters/service";
 import { regionNames } from "@/lib/products/codes-service";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ const DESC: Record<CostKind, string> = {
 export default async function CostSheetPage({ params, searchParams }: PageProps<"/mng/masters/[kind]">) {
   const { kind } = await params;
   if (kind === "settings") {
-    const s = await getSettings();
+    const s = await getSettingsForSave(); // 읽지 못하면 화면을 열지 않는다(기본값으로 열린 폼을 저장하면 지금 값이 덮인다)
     return (
       <>
         <PageHead crumb="상품/행사 › 원가표 › 환율 · 마진 · 공휴일" title="환율 · 마진 · 공휴일" desc="새 여행상품의 기본 환율 · 마진과, 골프장 요금의 연휴를 정하는 일본 공휴일입니다. 이미 만든 여행상품은 각자 환율 · 마진을 가집니다." stats={[{ label: "기본 환율", value: s.exchangeRate }]} />

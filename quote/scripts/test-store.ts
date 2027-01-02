@@ -7,9 +7,10 @@
  *  1) 같은 시험을 로컬 파일 구현과 Postgres 구현에 돌려 동작이 같은지 본다.
  *  2) Postgres 에서만 달라지는 것(행 단위 저장 · 이력 · 보관 규칙)을 본다.
  *  3) Blob → Postgres 복사 · 대조 · Postgres → Blob 되돌리기를 왕복으로 본다.
+ *  4) 읽기가 실패했을 때 앱의 저장 함수가 있던 값을 덮어쓰지 않는지 본다.
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -412,6 +413,107 @@ describe("저장 위치 고르기(STORE_DRIVER)", () => {
       if (keep.d === undefined) delete process.env.STORE_DRIVER; else process.env.STORE_DRIVER = keep.d;
       if (keep.b === undefined) delete process.env.BLOB_READ_WRITE_TOKEN; else process.env.BLOB_READ_WRITE_TOKEN = keep.b;
     }
+  });
+});
+
+/**
+ * 읽고 → 고쳐 → 통째로 저장하는 곳: 읽기가 실패하면 저장하지 않고 던진다(기본값 · 빈 목록 위에 저장해 있던 값을 지우지 않는다).
+ * 앱의 저장 함수를 그대로 부른다. Postgres 는 앱이 쓰는 연결 자리(`__aiglPg`)에 읽기만 실패하는 통로를 넣어 본다.
+ */
+describe("읽지 못하면 저장하지 않는다", () => {
+  const ENV = ["STORE_DRIVER", "BLOB_READ_WRITE_TOKEN", "STORE_PG_SCHEMA", "DATA_DIR"] as const;
+  const g = globalThis as unknown as { __aiglPg?: Promise<Sql>; __aiglCollections?: unknown; __aiglRecordCollections?: unknown };
+  const REFUSED = /저장돼 있는 값을 읽지 못해/;
+  let keep: { env: (string | undefined)[]; pg: typeof g.__aiglPg; c: unknown; r: unknown };
+  let failing: RegExp | null = null, failed = 0;
+  /** 앱이 저장 위치를 다시 고르게 한다(만들어 둔 컬렉션은 처음 고른 위치를 기억한다) */
+  const use = (driver: "file" | "postgres", dir?: string) => {
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+    process.env.STORE_DRIVER = driver; process.env.STORE_PG_SCHEMA = S;
+    if (dir) process.env.DATA_DIR = dir;
+    g.__aiglCollections = undefined; g.__aiglRecordCollections = undefined;
+  };
+  const failOn = async <T,>(re: RegExp, fn: () => Promise<T>) => { failing = re; failed = 0; try { return await fn(); } finally { failing = null; assert.ok(failed > 0, "읽기 실패가 일어나지 않았다"); } };
+  before(() => {
+    keep = { env: ENV.map((k) => process.env[k]), pg: g.__aiglPg, c: g.__aiglCollections, r: g.__aiglRecordCollections };
+    const query: Sql["query"] = async (text, params) => {
+      if (failing && /^\s*select/i.test(text) && failing.test(`${text} ${JSON.stringify(params ?? [])}`)) { failed++; throw Object.assign(new Error("connection terminated"), { code: "08006" }); }
+      return sql.query(text, params);
+    };
+    g.__aiglPg = Promise.resolve({ ...sql, query });
+  });
+  after(() => {
+    ENV.forEach((k, i) => { if (keep.env[i] === undefined) delete process.env[k]; else process.env[k] = keep.env[i]; });
+    g.__aiglPg = keep.pg; g.__aiglCollections = keep.c; g.__aiglRecordCollections = keep.r;
+  });
+  const docOf = (name: string) => pgReadDoc<Record<string, unknown>>(source, S, name);
+
+  test("Postgres: 설정 · 환율 · AI 사용량", async () => {
+    use("postgres");
+    const { getSiteSettings, saveSiteSettings } = await import("../src/lib/cms/service");
+    const { getSettings, saveSettings } = await import("../src/lib/masters/service");
+    const { bumpUsage } = await import("../src/lib/agent/llm");
+    // 문서가 아직 없으면 실패가 아니다: 기본값에서 시작해 저장된다
+    await saveSiteSettings({ sgl_site_open: 1, sgl_brand_name: "SGL" });
+    await saveSettings({ exchangeRate: 9.9, margins: [0.3] });
+    assert.ok((await getSettings()).holidays.length > 0);
+    await saveSettings({ holidays: ["2027-01-01"] });
+    await bumpUsage(); assert.equal(await bumpUsage(), 2);
+    const was = { site: await docOf("cms-settings"), set: await docOf("settings"), use: await docOf("agent-usage") };
+
+    await failOn(/singletons/, () => assert.rejects(saveSiteSettings({ sgl_brand_name: "새 이름" }), REFUSED));
+    await failOn(/singletons/, () => assert.rejects(saveSettings({ margins: [0.1] }), REFUSED));
+    await failOn(/singletons/, () => assert.rejects(bumpUsage(), REFUSED));
+    assert.deepEqual({ site: await docOf("cms-settings"), set: await docOf("settings"), use: await docOf("agent-usage") }, was);
+    // 보여 주기만 하는 읽기는 지금처럼 기본값으로 이어 간다
+    assert.deepEqual(await failOn(/singletons/, () => getSiteSettings()), {});
+
+    await saveSiteSettings({ sgl_brand_name: "새 이름" }); // 읽히면 고친 칸만 바뀐다
+    const now = await docOf("cms-settings");
+    assert.deepEqual([now?.sgl_site_open, now?.sgl_brand_name], [1, "새 이름"]);
+  });
+  test("설정 API: 읽지 못하면 500 과 이유를 돌려주고 저장하지 않는다", async () => {
+    use("postgres");
+    const site = await import("../src/app/api/cms/settings/route"), base = await import("../src/app/api/settings/route");
+    const put = (body: unknown) => new Request("http://local/", { method: "PUT", body: JSON.stringify(body) });
+    const was = [await docOf("cms-settings"), await docOf("settings")];
+    for (const call of [() => site.PUT(put({ sgl_brand_name: "x" })), () => base.PUT(put({ exchangeRate: 8 })), () => site.GET(), () => base.GET()]) {
+      const res = await failOn(/singletons/, call);
+      assert.equal(res.status, 500);
+      assert.match(((await res.json()) as { error: string }).error, REFUSED);
+    }
+    assert.deepEqual([await docOf("cms-settings"), await docOf("settings")], was);
+    assert.equal((await site.PUT(put({ sgl_brand_name: "SGL" }))).status, 200);
+  });
+  test("고객 목록 맞추기: 예약 · 정산 · 고객 목록을 읽지 못하면 고객을 고치거나 또 만들지 않는다", async () => {
+    use("postgres");
+    const { syncCustomersFromTrips, syncCustomerByPhone } = await import("../src/lib/customers/analysis");
+    const { cmsStore } = await import("../src/lib/cms/service");
+    const { collectionById } = await import("../src/lib/cms/schema");
+    const phone = "010-0000-0001";
+    await cmsStore(collectionById("bookings")!).upsert({ id: "BK-T1", customer_name: "예시", customer_phone: phone, date: "2027-01-10", people: 2, total_price: 1000, payment_amount: 1000, status: "confirmed", created_at: "2027-01-01 10:00:00" });
+    await syncCustomersFromTrips("2027-01-02");
+    const rows = () => sql.query(`select id, data from "${S}".docs where collection = 'cms-customers' order by id`);
+    const was = await rows();
+    assert.ok(was.length > 0);
+    for (const name of ["cms-bookings", "settlements", "cms-customers"]) {
+      for (const run of [() => syncCustomersFromTrips("2027-01-02"), () => syncCustomerByPhone(phone, "2027-01-02")]) {
+        use("postgres"); // 5초 캐시를 비워 실제로 다시 읽게 한다
+        await failOn(new RegExp(`\\["${name}"`), () => assert.rejects(run(), /connection terminated/));
+        assert.deepEqual(await rows(), was, name);
+      }
+    }
+  });
+  test("로컬 파일: 깨진 파일을 빈 것으로 보고 덮어쓰지 않는다", async () => {
+    const dir = dataDir; // 폴더는 처음 고른 값으로 굳으므로(`resolveDataDir`) 이 시험만의 폴더를 따로 만들지 않는다
+    use("file", dir);
+    const { saveSiteSettings } = await import("../src/lib/cms/service");
+    const { collection } = await import("../src/lib/store/collection");
+    await saveSiteSettings({ a: 1 }); // 파일이 없으면 새로 만든다
+    for (const f of ["cms-settings.json", "guard-x.json"]) writeFileSync(path.join(dir, f), '[{"id":"a"');
+    await assert.rejects(saveSiteSettings({ b: 1 }), REFUSED);
+    await assert.rejects(collection<Item>("guard-x").upsert({ id: "b" }));
+    for (const f of ["cms-settings.json", "guard-x.json"]) assert.equal(readFileSync(path.join(dir, f), "utf8"), '[{"id":"a"');
   });
 });
 

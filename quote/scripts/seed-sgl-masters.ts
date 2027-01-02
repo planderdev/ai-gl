@@ -11,7 +11,7 @@
 import { readFileSync } from "node:fs";
 import ExcelJS from "exceljs";
 import type { FlightFare, GolfCourse, Hotel, MoneyOrLabel, Product, RowOverride, VehicleRule, WeekdayRates } from "../src/types";
-import { golfCourses, hotels, vehicleRules, getSettings } from "../src/lib/masters/service";
+import { golfCourses, hotels, vehicleRules, getSettingsForSave } from "../src/lib/masters/service";
 import { keepCodes } from "../src/lib/products/codes";
 import { products } from "../src/lib/products/service";
 import { fares } from "../src/lib/fares/service";
@@ -104,7 +104,7 @@ const VEHICLES: VehicleRule[] = [
 async function importBeppu(file: string) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(readFileSync(file) as unknown as ArrayBuffer);
-  const settings = await getSettings();
+  const settings = await getSettingsForSave();
   const holidays = new Set(settings.holidays);
   const [hotel, yufu, tsurumi] = [HOTELS.find((h) => h.id === "hotel-카메노이호텔-벳부")!, COURSES.find((c) => c.id === "golf-벳부gc-유후코스")!, COURSES.find((c) => c.id === "golf-벳부gc-쯔루미코스")!];
   const num = (v: ExcelJS.CellValue): number | null => (typeof v === "number" ? v : typeof v === "object" && v && "result" in v && typeof v.result === "number" ? v.result : null);
@@ -171,7 +171,7 @@ async function importBeppu(file: string) {
 async function seedMatsuyamaProduct() {
   const id = "prd-마쓰야마-도큐레이-3박-54홀-제주항공";
   if (await products().get(id)) { console.log("마쓰야마 상품 이미 존재 — 유지"); return; }
-  const settings = await getSettings();
+  const settings = await getSettingsForSave();
   const dateFrom = new Date(Date.now() + 9 * 3600_000 + 86400_000).toISOString().slice(0, 10);
   const product: Product = {
     id, name: "마쓰야마 도큐레이호텔 3박4일 54홀 (제주항공 7C1703/1704)", region: "마쓰야마", airline: "7C",
@@ -187,7 +187,7 @@ async function seedMatsuyamaProduct() {
 
 /** 진에어 노선 상품 2개: 기타큐슈(벳부골프클럽 3박 72홀), 다카마쓰(사카이데 3박 54홀) */
 async function seedJinairProducts() {
-  const settings = await getSettings();
+  const settings = await getSettingsForSave();
   const dateFrom = new Date(Date.now() + 9 * 3600_000 + 86400_000).toISOString().slice(0, 10);
   const defs: Product[] = [
     {

@@ -24,7 +24,7 @@ async function main() {
     const name = f.replace(/\.json$/, "");
     if (name === "cms-vip-applications") continue;
     if ((only && !only.includes(name)) || skip.has(name)) { console.log(`skip ${name} (${only ? "--only 대상 아님" : "크롤링 산출물 — --include-crawled 또는 --only 로 명시"})`); continue; }
-    const existing = await blobReadJson<unknown>(name).catch(() => null);
+    const existing = await blobReadJson<unknown>(name); // 읽지 못하면 멈춘다(없는 것으로 보고 덮어쓰지 않는다)
     if (existing && !force) { console.log(`skip ${name} (이미 존재, --force 로 덮어쓰기)`); continue; }
     const data = JSON.parse(readFileSync(path.join(dir, f), "utf8"));
     await blobWriteJson(name, data);
