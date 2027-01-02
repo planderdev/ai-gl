@@ -7,15 +7,15 @@ import Link from "next/link";
  */
 export const COST_KINDS = ["hotels", "golf", "vehicles"] as const;
 export type CostKind = (typeof COST_KINDS)[number];
-export type CostTab = CostKind | "air" | "settings";
-export const COST_LABEL: Record<CostTab, string> = { hotels: "호텔", golf: "골프장", vehicles: "차량", air: "항공", settings: "환율 · 마진 · 공휴일" };
-const ICON: Record<CostTab, string> = { hotels: "ri-hotel-line", golf: "ri-golf-ball-line", vehicles: "ri-taxi-line", air: "ri-plane-line", settings: "ri-settings-4-line" };
+export type CostTab = CostKind | "air" | "settings" | "convert";
+export const COST_LABEL: Record<CostTab, string> = { hotels: "호텔", golf: "골프장", vehicles: "차량", air: "항공", settings: "환율 · 마진 · 공휴일", convert: "요금표 변환기" };
+const ICON: Record<CostTab, string> = { hotels: "ri-hotel-line", golf: "ri-golf-ball-line", vehicles: "ri-taxi-line", air: "ri-plane-line", settings: "ri-settings-4-line", convert: "ri-magic-line" };
 /** 그 종류의 원가표 화면 주소. 지역은 호텔 · 골프장 · 차량에만 붙는다 */
 export const costHref = (tab: CostTab, region?: string) =>
-  tab === "air" ? "/mng/fares" : `/mng/masters/${tab}${region && tab !== "settings" ? `?region=${encodeURIComponent(region)}` : ""}`;
+  tab === "air" ? "/mng/fares" : `/mng/masters/${tab}${region && tab !== "settings" && tab !== "convert" ? `?region=${encodeURIComponent(region)}` : ""}`;
 
 export default function CostTabs({ current, region }: { current: CostTab; region?: string }) {
-  const tabs: CostTab[] = [...COST_KINDS, "air", "settings"];
+  const tabs: CostTab[] = [...COST_KINDS, "air", "settings", "convert"];
   return (
     <nav className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="원가표 종류">
       <span className="mr-1 font-bold text-[var(--admin-text-muted)]"><i className="ri-price-tag-3-fill text-[var(--admin-primary)]" /> 원가표</span>

@@ -215,7 +215,7 @@ export default function CodeBoard({ data, region }: { data: CodeBoardData; regio
 
       <section className="admin-card">
         <div className="admin-card__head">
-          <div><h2>상품 코드{region ? <span className="ml-2 text-sm font-semibold text-[var(--admin-text-muted)]">{region}</span> : null}</h2><p className="admin-card__desc">여행상품의 구성(지역 · 항공 · 호텔과 박수 · 골프장 · 이동)으로 자동으로 만든 코드입니다. 손으로 적지 않습니다. 칸에 마우스를 올리면 어느 기초데이터에서 온 코드인지 보입니다.</p></div>
+          <div><h2>상품 코드{region ? <span className="ml-2 text-sm font-semibold text-[var(--admin-text-muted)]">{region}</span> : null}</h2><p className="admin-card__desc">여행상품의 구성(항공(현지착) · 지역 · 호텔과 박수 · 골프장 · 이동)으로 자동으로 만든 코드입니다. 손으로 적지 않습니다. 칸에 마우스를 올리면 어느 기초데이터에서 온 코드인지 보입니다.</p></div>
           <span className="text-xs text-[var(--admin-text-muted)]">완성 {products.filter((p) => p.code.complete).length} / {products.length}</span>
         </div>
         <div className="admin-card__body admin-card__body--flush overflow-x-auto">

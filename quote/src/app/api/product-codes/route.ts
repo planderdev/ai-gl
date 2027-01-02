@@ -6,7 +6,7 @@ import { products } from "@/lib/products/service";
 import { productCodeActionSchema } from "@/lib/schemas";
 
 /**
- * 상품 코드(지역 → 항공 → 호텔 → 골프장 → 이동).
+ * 상품 코드(항공(현지착) → 지역 → 호텔 → 골프장 → 이동).
  * GET  → 여행상품마다 지금의 상품 코드. 코드는 저장해 둔 값이 아니라 기초데이터의 코드로 그때그때 만든다(complete 가 false 면 빠진 자리가 `??`).
  * POST → 기초 코드를 고친다: { action: "region", id?, name?, country, code } · { action: "code", kind: "hotel"|"golf"|"vehicle", id, code }
  *        · { action: "link", id, name } — 표기만 다르게 등록된(아무 데도 쓰이지 않는) 지역을 원가표 · 여행상품이 쓰는 이름에 잇는다

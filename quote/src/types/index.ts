@@ -56,7 +56,7 @@ export interface VehicleRule {
   region: string;
   feesByWeekday: WeekdayRates;
   memo?: string;
-  /** 상품 코드의 이동(렌터카) 자리에 들어가는 코드(영문 대문자·숫자 2자) */
+  /** 상품 코드의 이동(차량) 자리에 들어가는 코드(영문 대문자·숫자 2자) */
   code?: string;
   updatedAt: string;
 }

@@ -30,7 +30,7 @@ const MENU: Group[] = [
     { label: "기초데이터 · 상품 코드", href: "/mng/products/codes" }, { label: "국가 관리", href: "/mng/cms/taxonomy-countries" }, { label: "지역 관리", href: "/mng/cms/taxonomy-regions" },
     { section: "원가표" },
     { label: "호텔 원가표", href: "/mng/masters/hotels" }, { label: "골프장 원가표", href: "/mng/masters/golf" }, { label: "차량 원가표", href: "/mng/masters/vehicles" }, { label: "항공 원가표", href: "/mng/fares" },
-    { label: "환율 · 마진 · 공휴일", href: "/mng/masters/settings" }, { label: "차량 요금표(MK택시)", href: "/mng/vehicles" },
+    { label: "환율 · 마진 · 공휴일", href: "/mng/masters/settings" }, { label: "요금표 변환기", href: "/mng/masters/convert" }, { label: "차량 요금표(MK택시)", href: "/mng/vehicles" },
   ] },
   // 문의(상담) → 예약 → 수배 → 정산 → 입금·미수 → 실적
   { key: "booking", label: "상담/예약", icon: "ri-calendar-check-line", children: [

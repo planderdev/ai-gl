@@ -19,6 +19,12 @@ type Stay = { hotelId: string; nights: number };
 type Round = { courseId: string; style: string };
 type Extra = { label: string; krw: string; jpy: string };
 
+/** 저장하지 않고 본 일자별 원가표(`POST /api/products/preview`) */
+type Cost = number | "미정" | "마감";
+interface DailyPreview { rows: { date: string; weekday: string; returnDate: string; hotelJpy: number; golfJpy: number; vehicleKrw: number; extrasKrw: number; air: Cost; cost: Cost; sales: Cost[]; hotel: number[]; golf: { course: string; holes: number; jpy: number; dayType: string; style: string }[] }[]; land: boolean; margins: number[]; exchangeRate: number; missing: string[] }
+const won = (v: Cost) => (typeof v === "number" ? Math.round(v).toLocaleString("ko-KR") : v);
+const DAY_TYPE: Record<string, string> = { weekday: "평일", weekend: "주말", holiday: "공휴일" };
+
 const textLines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 const wonOf = (s: string) => Number(s.replace(/[^\d]/g, ""));
 const parsePlan = (s: string) => s.split(",").map((x) => parseInt(x.trim()) || 0);
@@ -29,6 +35,8 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [pv, setPv] = useState<DailyPreview | null>(null);
+  const [pvBusy, setPvBusy] = useState(false);
   const [f, setF] = useState(() => ({
     name: product?.name ?? "", groupId: product?.groupId ?? "", saleType: product?.saleType ?? "air", paxBasis: product?.paxBasis ? String(product.paxBasis) : "",
     region: product?.region ?? hotels[0]?.region ?? "다카마쓰", airline: product?.airline ?? "RS",
@@ -65,14 +73,11 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
   const code = productCode({ region: f.region, airline: f.airline, saleType: f.saleType as "air" | "land", nights, hotelId: stays[0]?.hotelId ?? "", stays: stays.filter((x) => x.hotelId).map((x) => ({ hotelId: x.hotelId, nights: Number(x.nights) || 0 })), golfCourseIds: shownRounds.map((r) => r.courseId).filter(Boolean), vehicleRuleId: f.vehicleRuleId }, codeBase);
   const regionOptions = [...new Set([...regions, f.region].filter(Boolean))];
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault(); setErr(null);
-    if (stayNights !== nights) { setErr(`숙박 구성의 박수 합(${stayNights}박)이 전체 박수(${nights}박)와 다릅니다.`); return; }
-    setBusy(true);
+  function buildBody() {
     const groupTaxByMonth: Record<string, number | "미정"> = {};
     for (const line of f.groupTax.split("\n")) { const [k, v] = line.split("="); if (k?.trim()) groupTaxByMonth[k.trim()] = v?.trim() === "미정" || !v ? "미정" : Number(v.replace(/[^\d]/g, "")); }
     const cleanStays = stays.filter((s) => s.hotelId && s.nights > 0).map((s) => ({ hotelId: s.hotelId, nights: Number(s.nights) }));
-    const body = {
+    return {
       name: f.name, groupId: f.groupId, saleType: f.saleType, paxBasis: f.paxBasis ? Number(f.paxBasis) : undefined, region: f.region, airline: f.airline,
       outbound: { flightNo: f.outFlight, origin: f.origin, destination: f.destination, dep: f.outDep, arr: f.outArr },
       inbound: { flightNo: f.inFlight, origin: f.destination, destination: f.origin, dep: f.inDep, arr: f.inArr },
@@ -83,9 +88,31 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
       exchangeRate: Number(f.exchangeRate), margins: f.margins.split(",").map((m) => Number(m) / 100).filter((m) => m > 0),
       dateFrom: f.dateFrom, dateTo: f.dateTo, legend: f.legend, groupTaxByMonth,
     };
+  }
+  const issueText = (j: { error?: string; issues?: { path: string[]; message: string }[] }, fallback: string) => (j.error === "validation_error" ? JSON.stringify(j.issues?.map((i) => `${i.path.join(".")}: ${i.message}`)) : j.error ?? fallback);
+
+  /** 저장하지 않고 지금 고른 구성의 일자별 원가표를 본다(서버가 저장 뒤와 같은 함수로 계산한다) */
+  async function preview() {
+    setErr(null);
+    if (!f.dateFrom || !f.dateTo) { setErr("출발일의 시작과 끝을 넣으면 일자별 원가표를 볼 수 있습니다."); return; }
+    if (stayNights !== nights) { setErr(`숙박 구성의 박수 합(${stayNights}박)이 전체 박수(${nights}박)와 다릅니다.`); return; }
+    setPvBusy(true);
+    // 이미 저장된 여행상품이면 날짜별 수동 조정도 그대로 반영해 본다
+    const res = await fetch("/api/products/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...buildBody(), name: f.name || "미리 보기", ...(product ? { overrides: product.overrides, groupFares: product.groupFares } : {}) }) }).catch(() => null);
+    setPvBusy(false);
+    const j = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) { setErr(issueText(j, "일자별 원가표를 계산하지 못했습니다.")); return; }
+    setPv(j as DailyPreview);
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setErr(null);
+    if (stayNights !== nights) { setErr(`숙박 구성의 박수 합(${stayNights}박)이 전체 박수(${nights}박)와 다릅니다.`); return; }
+    setBusy(true);
+    const body = buildBody();
     const res = await fetch(product ? `/api/products/${product.id}` : "/api/products", { method: product ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     setBusy(false);
-    if (!res.ok) { const j = await res.json().catch(() => ({})); setErr(j.error === "validation_error" ? JSON.stringify(j.issues?.map((i: { path: string[]; message: string }) => `${i.path.join(".")}: ${i.message}`)) : j.error ?? res.statusText); return; }
+    if (!res.ok) { const j = await res.json().catch(() => ({})); setErr(issueText(j, res.statusText)); return; }
     const p = await res.json();
     router.push(`/mng/products/${p.id}`); router.refresh();
   }
@@ -112,7 +139,7 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-4 py-3 text-sm" aria-live="polite">
         <span className="font-bold text-[var(--admin-text-strong)]"><i className="ri-barcode-line mr-1 text-[var(--admin-primary)]" />상품 코드(자동)</span>
         <ProductCodeChip code={code} />
-        <span className="text-xs text-[var(--admin-text-muted)]">{code.complete ? "지역 · 항공 · 호텔과 박수 · 골프장 · 이동을 고르면 저절로 바뀝니다. 손으로 적지 않습니다." : <>코드가 아직 없는 기초데이터: {code.missing.join(" · ")} — <a href={`/mng/products/codes?region=${encodeURIComponent(f.region)}`} target="_blank" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</a>에서 적으면 채워집니다.</>}</span>
+        <span className="text-xs text-[var(--admin-text-muted)]">{code.complete ? "항공(현지착) · 지역 · 호텔과 박수 · 골프장 · 이동을 고르면 저절로 바뀝니다. 손으로 적지 않습니다." : <>코드가 아직 없는 기초데이터: {code.missing.join(" · ")} — <a href={`/mng/products/codes?region=${encodeURIComponent(f.region)}`} target="_blank" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</a>에서 적으면 채워집니다.</>}</span>
       </div>
 
       <Section icon="ri-flight-takeoff-line" title="항공 · 일정" hint={land ? "현지착: 항공료는 원가에 넣지 않고 참고용으로만 보여 줍니다" : "인디비 운임은 크롤러, 그룹가는 표에서 날짜별 입력"}>
@@ -165,7 +192,7 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
 
       <Section icon="ri-taxi-line" title="차량 · 기타 원가" hint="1인 기준 금액">
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="차량+지원비 규칙"><select value={f.vehicleRuleId} onChange={set("vehicleRuleId")} className="w-full"><option value="">없음</option>{vehicles.filter((v) => v.region === f.region || v.id === f.vehicleRuleId).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
+          <Field label="차량+지원비 규칙"><select value={f.vehicleRuleId} onChange={set("vehicleRuleId")} className="w-full"><option value="">없음</option>{vehicles.filter((v) => v.region === f.region).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}{vehicles.some((v) => v.region !== f.region) && <optgroup label="다른 지역에 등록된 차량(도착 공항 기준 송영 등)">{vehicles.filter((v) => v.region !== f.region).map((v) => <option key={v.id} value={v.id}>{v.region} · {v.name}</option>)}</optgroup>}</select></Field>
           <div className="space-y-1.5">
             <span className="admin-label block text-sm">기타 원가(석식·가이드비 등)</span>
             {extras.map((x, i) => (
@@ -202,7 +229,38 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
         </div>
       </Section>
       {err && <p className="text-sm text-red-600">{err}</p>}
-      <div className="flex gap-2"><button className="btn" disabled={busy}>{product ? "저장" : "여행상품 만들기"}</button>{product && <span className="self-center text-xs text-neutral-500">날짜별 그룹가·판매가·수동조정은 아래 표에서 셀을 직접 편집하세요.</span>}</div>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn" disabled={busy}>{product ? "저장" : "여행상품 만들기"}</button>
+        <button type="button" className="btn-ghost" disabled={pvBusy} onClick={preview}><i className="ri-calendar-2-line" /> {pvBusy ? "계산하는 중…" : "일자별 원가표 미리 보기"}</button>
+        {product && <span className="self-center text-xs text-neutral-500">날짜별 그룹가·판매가·수동조정은 아래 표에서 셀을 직접 편집하세요.</span>}
+      </div>
+      {pv && (
+        <section className="space-y-2 rounded-2xl border border-[var(--admin-border)] p-3" aria-live="polite">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <b className="text-[var(--admin-text-strong)]"><i className="ri-calendar-2-line mr-1 text-[var(--admin-primary)]" />일자별 원가표(미리 보기 · 저장 전)</b>
+            <ProductCodeChip code={code} />
+            <span className="text-xs text-[var(--admin-text-muted)]">출발일 {pv.rows.length}일 · 환율 {pv.exchangeRate} · 1인 기준{pv.land ? " · 현지착(항공 제외)" : ""}</span>
+            <button type="button" className="ml-auto text-xs text-[var(--admin-text-muted)] underline" onClick={() => setPv(null)}>닫기</button>
+          </div>
+          {!!pv.missing.length && <p className="text-xs text-[var(--admin-warning-hover)]">고른 {pv.missing.join(" · ")}을(를) 찾지 못해 그 원가는 0으로 계산됐습니다.</p>}
+          <div className="max-h-[28rem] overflow-auto rounded-xl border border-[var(--admin-border)]">
+            <table className="w-full min-w-[720px] text-right text-xs tabular-nums">
+              <thead className="sticky top-0 bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"><tr>
+                <th className="px-2 py-1.5 text-left">출발일</th><th className="px-2 py-1.5">호텔(엔)</th><th className="px-2 py-1.5">골프(엔)</th><th className="px-2 py-1.5">차량(원)</th><th className="px-2 py-1.5">기타(원)</th>{!pv.land && <th className="px-2 py-1.5">항공(원)</th>}<th className="px-2 py-1.5">원가(원)</th>{pv.margins.map((m) => <th key={m} className="px-2 py-1.5">판매가 {Math.round(m * 100)}%</th>)}
+              </tr></thead>
+              <tbody>{pv.rows.map((r) => (
+                <tr key={r.date} className="border-t border-[var(--admin-border)]">
+                  <td className="whitespace-nowrap px-2 py-1 text-left">{r.date.slice(5)} ({r.weekday})</td>
+                  <td className="px-2 py-1" title={r.hotel.map((x, i) => `${i + 1}박 ${x.toLocaleString("ko-KR")}`).join(" + ")}>{r.hotelJpy.toLocaleString("ko-KR")}</td>
+                  <td className="px-2 py-1" title={r.golf.map((g) => `${g.course} ${g.holes}H ${DAY_TYPE[g.dayType] ?? g.dayType}${g.style ? ` · ${g.style}` : ""} ${g.jpy.toLocaleString("ko-KR")}`).join(" + ")}>{r.golfJpy.toLocaleString("ko-KR")}</td>
+                  <td className="px-2 py-1">{r.vehicleKrw.toLocaleString("ko-KR")}</td><td className="px-2 py-1">{r.extrasKrw.toLocaleString("ko-KR")}</td>{!pv.land && <td className="px-2 py-1">{won(r.air)}</td>}
+                  <td className="px-2 py-1 font-bold text-[var(--admin-text-strong)]">{won(r.cost)}</td>{r.sales.map((x, i) => <td key={i} className="px-2 py-1">{won(x)}</td>)}
+                </tr>))}</tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-[var(--admin-text-muted)]">호텔 · 골프 칸에 올리면 박별 · 라운드별 금액이 보입니다. 저장 뒤의 표와 같은 계산입니다 — 원가표(호텔 · 골프장 · 차량)를 고치면 함께 바뀝니다.</p>
+        </section>
+      )}
     </form>
   );
 }

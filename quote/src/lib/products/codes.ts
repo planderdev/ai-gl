@@ -1,10 +1,10 @@
 import type { Product } from "@/types";
 
 /**
- * 상품 코드(2026-12-08 회의 결정 · 같은 날 사용자가 정한 자리별 규칙) — 순수 함수만 둔다(화면 · 서버 공용, 저장소를 읽지 않는다).
+ * 상품 코드(2026-12-08 회의 결정 · 같은 날 사용자가 정한 자리별 규칙 · 2027-01-02 사용자 지시로 순서와 현지착 표기를 바꿈) — 순수 함수만 둔다(화면 · 서버 공용, 저장소를 읽지 않는다).
  *
- * 규칙: **지역 → 항공 → 호텔 → 골프장 → 이동(렌터카)** 순서로, 등록해 둔 기초데이터의 코드를 이어 붙인다.
- * 자리별 글자 수는 지역 3 · 항공 2 · 호텔 4 · 골프장 2 · 이동 2 = 13자(예: `TAK` `RS` `SK03` `SG` `MV`).
+ * 규칙: **항공(현지착) → 지역 → 호텔 → 골프장 → 이동(차량)** 순서로, 등록해 둔 기초데이터의 코드를 이어 붙인다.
+ * 자리별 글자 수는 항공 2 · 지역 3 · 호텔 4 · 골프장 2 · 이동 2 = 13자(예: `RS` `TAK` `SK03` `SG` `MV`, 현지착은 `NN` `BEP` `PH02` `BT` `B3`).
  * - 담당자가 코드를 손으로 적지 않는다: 여행상품에서 고른 지역 · 항공사 · 호텔 · 골프장 · 차량의 코드로 만든다.
  * - 지역 코드는 지역 관리의 슬러그(공항 코드처럼 **영문 3자**, 예: 다카마쓰 TAK), 항공은 여행상품의 항공사 코드.
  * - 호텔 · 골프장 · 이동의 기초 코드는 **영문 · 숫자 2자**로 고정한다.
@@ -12,21 +12,23 @@ import type { Product } from "@/types";
  *   숙박 순서대로 잇는다(SK 2박 + JQ 1박 → `S2J1`).
  * - 골프장 자리 = 골프장이 한 곳이면 그 코드 2자, 여러 곳이면 골프장마다 코드 앞글자를 라운드 순서대로 잇는다(SH · EH · MG → `SEM`).
  * - 박수는 호텔 자리에 들어간다. 그 밖의 옵션(홀수 · 기타 원가)은 코드에 넣지 않는다 — 구성과 박수가 같은 여행상품은 코드가 같다.
- * - 항공 미포함(현지착)과 구성에 없는 자리(호텔 · 골프장 · 이동 없음)는 설정 › 상품 코드의 표기로 채운다(기본 NON · 00).
+ * - 항공 자리는 항공 포함 · 현지착 모두 **2자**다. 항공 미포함(현지착)은 `NN`, 구성에 없는 자리(호텔 · 골프장 · 이동 없음)는 `00` 으로 채운다(설정 › 상품 코드의 표기 — 기본 NN · 00).
  * - 코드는 저장하지 않고 읽을 때마다 이 함수로 만든다. 기초 코드를 고치면 그 코드를 쓰는 상품 코드가 함께 바뀐다.
  */
 export type CodeSlot = "region" | "air" | "hotel" | "golf" | "vehicle";
-export const CODE_SLOTS: CodeSlot[] = ["region", "air", "hotel", "golf", "vehicle"];
-export const SLOT_LABEL: Record<CodeSlot, string> = { region: "지역", air: "항공", hotel: "호텔", golf: "골프장", vehicle: "이동(렌터카)" };
+export const CODE_SLOTS: CodeSlot[] = ["air", "region", "hotel", "golf", "vehicle"];
+export const SLOT_LABEL: Record<CodeSlot, string> = { air: "항공", region: "지역", hotel: "호텔", golf: "골프장", vehicle: "이동(차량)" };
 /** 지역 코드는 영문 3자, 호텔 · 골프장 · 이동의 기초 코드는 영문 · 숫자 2자 */
 export const REGION_LEN = 3, ITEM_LEN = 2;
-/** 기준 길이: 지역 3 + 항공 2 + 호텔 4 + 골프장 2 + 이동 2. 넘어도 막지 않고 화면에 알리기만 한다 */
+/** 항공 자리(항공사 코드 · 현지착 표기)는 2자 */
+export const AIR_LEN = 2;
+/** 기준 길이: 항공 2 + 지역 3 + 호텔 4 + 골프장 2 + 이동 2. 넘어도 막지 않고 화면에 알리기만 한다 */
 export const CODE_MAX = 13;
 
 /** 설정 › 상품 코드 설정의 칸 이름(`cms-settings`). 저장 API 가 이 이름으로 형식을 검사한다 */
 export const CODE_SETTING_PREFIX = "pcode_";
 export interface CodeRule { noAir: string; noHotel: string; noGolf: string; noVehicle: string }
-export const CODE_RULE_DEFAULT: CodeRule = { noAir: "NON", noHotel: "00", noGolf: "00", noVehicle: "00" };
+export const CODE_RULE_DEFAULT: CodeRule = { noAir: "NN", noHotel: "00", noGolf: "00", noVehicle: "00" };
 const RULE_KEYS: Record<keyof CodeRule, string> = { noAir: "pcode_no_air", noHotel: "pcode_no_hotel", noGolf: "pcode_no_golf", noVehicle: "pcode_no_vehicle" };
 
 /** 코드로 쓸 수 있는 글자만 남긴다(영문 대문자 · 숫자) */
@@ -56,7 +58,9 @@ export function blankProblem(v: unknown): string | null {
 /** 설정 값에서 규칙을 읽는다. 비었거나 형식이 틀린 칸은 기본값 */
 export function codeRule(settings: Record<string, unknown> | null | undefined): CodeRule {
   const pick = (k: keyof CodeRule) => { const v = settings?.[RULE_KEYS[k]]; return String(v ?? "").trim() && !blankProblem(v) ? cleanCode(v) : CODE_RULE_DEFAULT[k]; };
-  return { noAir: pick("noAir"), noHotel: pick("noHotel"), noGolf: pick("noGolf"), noVehicle: pick("noVehicle") };
+  // 항공 자리는 2자로 고정(2027-01-02 사용자 지시) — 예전 표기(NON 등 2자가 아닌 값)가 설정에 남아 있으면 기본값 NN 으로 읽는다
+  const noAir = pick("noAir").length === AIR_LEN ? pick("noAir") : CODE_RULE_DEFAULT.noAir;
+  return { noAir, noHotel: pick("noHotel"), noGolf: pick("noGolf"), noVehicle: pick("noVehicle") };
 }
 
 /** 지역 관리(`taxonomy-regions`)의 슬러그가 지역 코드다. 영문 3자가 아닌 슬러그(예: jeju · hokkaido)는 코드로 치지 않는다 */
@@ -97,13 +101,13 @@ export function productCode(p: CodeInput, base: CodeBase): ProductCode {
   };
   const find = (list: CodeItem[], id: string) => { const it = list.find((x) => x.id === id); return { name: it?.name ?? "등록되지 않은 항목", code: it ? validCode(it.code) : "" }; };
 
+  const land = (p.saleType ?? "air") === "land";
+  if (land) push("air", base.rule.noAir, "항공 미포함(현지착)", { none: true });
+  else { const air = cleanCode(p.airline); push("air", air || HOLE.repeat(AIR_LEN), air ? `항공사 ${air}` : "항공사 코드 없음", air ? {} : { lack: ["항공사 코드 없음"] }); }
+
   const regionName = (p.region ?? "").trim();
   const rc = base.regions.find((r) => r.name.trim() === regionName)?.code ?? "";
   push("region", rc || HOLE.repeat(REGION_LEN), regionName || "지역 없음", rc ? {} : { lack: [regionName || "지역 없음"] });
-
-  const land = (p.saleType ?? "air") === "land";
-  if (land) push("air", base.rule.noAir, "항공 미포함(현지착)", { none: true });
-  else { const air = cleanCode(p.airline); push("air", air || HOLE.repeat(2), air ? `항공사 ${air}` : "항공사 코드 없음", air ? {} : { lack: ["항공사 코드 없음"] }); }
 
   // 호텔: 숙박 순서대로, 이어서 묵는 같은 호텔은 한 번으로 합친다
   const stays: { hotelId: string; nights: number }[] = [];
@@ -140,9 +144,7 @@ export function productCode(p: CodeInput, base: CodeBase): ProductCode {
   else { const v = find(base.vehicles, p.vehicleRuleId); push("vehicle", v.code || HOLE.repeat(ITEM_LEN), v.name, v.code ? {} : { lack: [v.name] }); }
 
   const code = parts.map((x) => x.text).join("");
-  // 현지착 표기(NON)가 항공사 코드(2자)보다 긴 만큼은 기준 길이에 더해 준다 — 현지착 여행상품을 모두 ‘길다’고 알리지 않게
-  const limit = CODE_MAX + (land ? Math.max(0, base.rule.noAir.length - 2) : 0);
-  return { code, complete: !missing.length, parts, missing, over: code.length > limit };
+  return { code, complete: !missing.length, parts, missing, over: code.length > CODE_MAX };
 }
 
 /** 같은 지역 · 같은 종류에서 코드가 겹치는 항목(코드 → 이름들). 겹쳐도 막지 않고 화면에 알린다(패키지 그린피 · 박수별 차량 규칙처럼 일부러 같은 코드를 쓰는 경우가 있다) */

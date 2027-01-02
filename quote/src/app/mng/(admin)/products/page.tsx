@@ -22,7 +22,7 @@ type Quote = NonNullable<Awaited<ReturnType<typeof quoteProduct>>>;
 /** 상품관리 첫 화면: 국가 › 지역 › 상품군(여행상품 파일) › 여행상품(시트) */
 export default async function ProductsPage() {
   const [list, groups, h, g, v, sgl, codeRegions, siteSettings] = await Promise.all([products().list(), productGroups().list(), hotels().list(), golfCourses().list(), vehicleRules().list(), loadConfig(), listRegions().catch(() => []), getSiteSettings().catch(() => ({}))]);
-  // 상품 코드(지역 → 항공 → 호텔 → 골프장 → 이동)는 저장해 둔 값이 아니라 기초데이터의 코드로 그때그때 만든다
+  // 상품 코드(항공(현지착) → 지역 → 호텔 → 골프장 → 이동)는 저장해 둔 값이 아니라 기초데이터의 코드로 그때그때 만든다
   const codeBase = codeBaseOf(codeRegions, h, g, v, codeRule(siteSettings));
   const regionCountry = new Map(codeRegions.map((r) => [r.name, r.country]));
   const siteOpen = sgl.status === "open"; // 설정 › 고객 사이트의 공개 스위치와 사이트 상태
@@ -97,7 +97,7 @@ export default async function ProductsPage() {
       <PageHead
         crumb="상품/행사"
         title="상품 구조 · 여행상품"
-        desc={<>국가 › 지역 › <b>상품군</b>(여행상품 엑셀 파일 1개) › <b>여행상품</b>(시트 1장) 순으로 묶여 있습니다. 여행상품마다 숙박·골프·차량·기타 원가와 항공(포함 또는 현지착)을 조합해 출발일별 원가와 판매가를 계산합니다. 여행상품 이름 아래의 칸은 자동으로 만든 <b>상품 코드</b>(지역 · 항공 · 호텔 · 골프장 · 이동)입니다 — 코드는 <Link href="/mng/products/codes" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</Link>에서 등록합니다.</>}
+        desc={<>국가 › 지역 › <b>상품군</b>(여행상품 엑셀 파일 1개) › <b>여행상품</b>(시트 1장) 순으로 묶여 있습니다. 여행상품마다 숙박·골프·차량·기타 원가와 항공(포함 또는 현지착)을 조합해 출발일별 원가와 판매가를 계산합니다. 여행상품 이름 아래의 칸은 자동으로 만든 <b>상품 코드</b>(항공 · 지역 · 호텔 · 골프장 · 이동)입니다 — 코드는 <Link href="/mng/products/codes" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</Link>에서 등록합니다.</>}
         stats={[{ label: "지역", value: regions.length }, { label: "상품군", value: groups.length }, { label: "여행상품", value: list.length }, { label: "운임 미수집", value: missing }]}
         actions={<>
           <Link href="/mng/products/new" className="admin-btn admin-btn--primary"><i className="ri-add-line" /> 새 여행상품</Link>

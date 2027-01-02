@@ -105,9 +105,10 @@ export default async function GuidePage() {
               <tr><td className="whitespace-nowrap"><Go href="/mng/masters/hotels">호텔 원가표</Go></td><td>지역별 호텔의 1인 1박 요금(요일 단가 · 일자별 요금)을 고칩니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/mng/masters/golf">골프장 원가표</Go></td><td>지역별 골프장의 그린피(기간 · 스타일별 평일/주말/연휴 요금 · 일자별 요금)를 고칩니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/mng/masters/vehicles">차량 원가표</Go></td><td>지역별 차량 + 지원비의 출발 요일별 1인 금액을 고칩니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/mng/masters/convert">요금표 변환기</Go></td><td>거래처에서 받은 일자별 요금표 엑셀 · 변환표를 올려 호텔 · 골프장 · 차량 원가표에 넣습니다. 바뀌는 내용을 먼저 보고 ‘반영’을 눌러야 저장됩니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/mng/fares">항공 원가표</Go></td><td>항공사에서 수집한 편명 · 날짜별 운임을 보고, 직접 입력하거나 수집을 요청합니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/mng/masters/settings">환율 · 마진 · 공휴일</Go></td><td>새 여행상품의 기본 환율 · 마진과 일본 공휴일(골프 연휴 요금 판정)을 고칩니다.</td></tr>
-              <tr><td className="whitespace-nowrap"><Go href="/mng/products/codes">기초데이터 · 상품 코드</Go></td><td>국가 → 지역 → 호텔 → 골프장 → 이동(렌터카) 순서로 코드를 적어 두는 화면입니다. 여행상품마다 자동으로 만들어진 상품 코드도 여기서 봅니다.</td></tr>
+              <tr><td className="whitespace-nowrap"><Go href="/mng/products/codes">기초데이터 · 상품 코드</Go></td><td>국가 → 지역 → 호텔 → 골프장 → 이동(차량) 순서로 코드를 적어 두는 화면입니다. 여행상품마다 자동으로 만들어진 상품 코드도 여기서 봅니다.</td></tr>
               <tr><td className="whitespace-nowrap"><Go href="/mng/vehicles">차량 요금표(MK택시)</Go></td><td>MK택시 공항 송영 요금표를 도시별로 봅니다.</td></tr>
               <tr><td className="whitespace-nowrap">전체 여행상품 다운로드</td><td>모든 여행상품을 시트로 담은 엑셀 파일 하나를 받습니다.</td></tr>
             </tbody>
@@ -281,7 +282,7 @@ export default async function GuidePage() {
       </Section>
 
       <Section id="codes" icon="ri-barcode-line" title="기초데이터 · 상품 코드">
-        <p>여행상품마다 <b>상품 코드</b>가 저절로 붙습니다. 코드는 손으로 적지 않고, 여행상품에서 고른 <b>지역 → 항공 → 호텔 → 골프장 → 이동(렌터카)</b>의 코드를 그 순서로 이어 붙여 만듭니다. 자리별 글자 수는 지역 3 · 항공 2 · 호텔 4 · 골프장 2 · 이동 2, 모두 13자입니다. 예: 다카마쓰(TAK) · 에어서울(RS) · 사카이데 호텔 3박(SK03) · 골프장(SG) · 차량(MV) → <code className="rounded bg-[var(--admin-surface-muted)] px-1 font-mono">TAKRSSK03SGMV</code>.</p>
+        <p>여행상품마다 <b>상품 코드</b>가 저절로 붙습니다. 코드는 손으로 적지 않고, 여행상품에서 고른 <b>항공(현지착) → 지역 → 호텔 → 골프장 → 이동(차량)</b>의 코드를 그 순서로 이어 붙여 만듭니다. 자리별 글자 수는 지역 3 · 항공 2 · 호텔 4 · 골프장 2 · 이동 2, 모두 13자입니다. 예: 다카마쓰(TAK) · 에어서울(RS) · 사카이데 호텔 3박(SK03) · 골프장(SG) · 차량(MV) → <code className="rounded bg-[var(--admin-surface-muted)] px-1 font-mono">TAKRSSK03SGMV</code>.</p>
         <p>그래서 코드가 붙으려면 기초데이터에 코드를 먼저 적어 두어야 합니다. <Go href="/mng/products/codes">기초데이터 · 상품 코드</Go> 화면에서 위에서부터 차례로 등록합니다.</p>
         <Steps items={[
           <><b>국가</b> — <Go href="/mng/cms/taxonomy-countries">국가 관리</Go>에 나라를 등록합니다(한국 · 일본 · 태국 · 베트남 …).</>,
@@ -290,11 +291,11 @@ export default async function GuidePage() {
           <>아래 <b>상품 코드</b> 표와 <Go href="/mng/products">상품 구조 · 여행상품</Go>의 여행상품 이름 아래에서 만들어진 코드를 확인합니다. 코드가 아직 없는 자리는 <code className="rounded bg-[var(--admin-surface-muted)] px-1 font-mono">?</code> 로 보이고 ‘미완성’으로 표시됩니다.</>,
         ]} />
         <ul className="list-disc space-y-1.5 pl-5">
-          <li><b>현지착</b>(항공 미포함) 여행상품은 항공 자리에 <b>NON</b> 이 들어갑니다. 호텔 · 골프장 · 차량이 없는 구성은 그 자리에 <b>00</b> 이 들어갑니다. 이 표기는 <Go href="/mng/cms/settings/product-code">설정 › 상품 코드 설정</Go>에서 바꿉니다.</li>
+          <li><b>현지착</b>(항공 미포함) 여행상품은 항공 자리에 <b>NN</b> 이 들어갑니다. 호텔 · 골프장 · 차량이 없는 구성은 그 자리에 <b>00</b> 이 들어갑니다. 이 표기는 <Go href="/mng/cms/settings/product-code">설정 › 상품 코드 설정</Go>에서 바꿉니다.</li>
           <li><b>호텔 자리</b>는 호텔 코드 2자 + 박수 2자리입니다(사카이데 3박 → SK03). 호텔을 나눠 묵으면 호텔마다 <b>코드 앞글자 + 그 호텔 박수</b>를 숙박 순서대로 잇습니다(SK 2박 + JQ 1박 → S2J1).</li>
           <li><b>골프장 자리</b>는 골프장이 한 곳이면 그 코드 2자, 여러 곳이면 골프장마다 <b>코드 앞글자</b>를 라운드 순서대로 잇습니다(SH · EH · MG → SEM). 같은 골프장을 여러 번 쳐도 한 번만 들어갑니다.</li>
           <li>박수는 호텔 자리에 들어가고, 그 밖의 <b>옵션</b>(홀수 · 기타 원가)은 코드에 넣지 않습니다. 구성과 박수가 같은 여행상품은 코드가 같습니다.</li>
-          <li>현지착은 NON 이 3자라 14자가 됩니다. 호텔을 세 곳 이상 나눠 묵거나 골프장이 세 곳 이상이면 13자를 넘고, 그때는 코드 옆에 글자 수가 표시됩니다(막지는 않습니다).</li>
+          <li>호텔을 세 곳 이상 나눠 묵거나 골프장이 세 곳 이상이면 13자를 넘고, 그때는 코드 옆에 글자 수가 표시됩니다(막지는 않습니다).</li>
           <li>기초 코드를 고치면 그 코드를 쓰는 상품 코드도 함께 바뀝니다(코드를 따로 저장해 두지 않습니다).</li>
           <li>지역 코드는 서로 겹치면 안 됩니다. 호텔 · 골프장 · 이동 코드는 같은 지역 안에서 겹쳐도 저장되지만 ‘같은 코드’로 표시됩니다.</li>
         </ul>
