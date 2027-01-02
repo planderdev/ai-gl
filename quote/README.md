@@ -13,6 +13,8 @@ npm run export:costsheet -- out.xlsx        # 전체 상품 여행상품 파일 
 ```
 데이터는 `./.data/*.json` 파일 스토어(`src/lib/store`)에 저장된다. 인터페이스(`Collection<T>`)를 유지한 채 Supabase 어댑터로 교체 가능.
 
+글꼴(Pretendard 정적 9굵기) · 아이콘(Remix Icon `ri-…`)은 CDN 이 아니라 npm 패키지(`pretendard` · `remixicon`)의 CSS 를 루트 레이아웃(`src/app/layout.tsx`)에서 import 해 자체 서버(`/_next/static/media/`)로 낸다 — 방문자의 브라우저가 글꼴을 받으러 제3자 서버(jsDelivr)에 닿지 않는다(2027-01-02, 그 전에는 `<head>` 에서 같은 버전의 CSS 를 jsDelivr 로 불렀다). 버전은 `package.json` 에 정확한 값으로 고정돼 있고 올릴 때도 거기서 바꾼다(가변 글꼴 · 부분 집합으로 바꾸면 모양이 달라진다). 브라우저는 화면이 실제로 쓰는 굵기의 woff2 만 받는다(미리 받기 없음). 두 패키지의 라이선스 사본(OFL 1.1 · Apache 2.0)은 `public/sgl-licenses/` 에 둔다 — 버전을 올리면 사본도 패키지의 것으로 다시 맞춘다.
+
 ## 주소 구성 (2026-12-08 — 자체 도메인 `ai-gl.ai` 연결)
 | 주소 | 무엇 | 누가 |
 |---|---|---|
