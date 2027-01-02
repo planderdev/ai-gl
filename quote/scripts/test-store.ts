@@ -448,12 +448,13 @@ function memFiles(init: Record<string, unknown> = {}, frozen?: string): JsonFile
   const SKEW = 3 * 3600_000;
   let tick = Date.now() - SKEW;
   const now = () => frozen ?? new Date((tick = Math.max(tick + 1, Date.now() - SKEW))).toISOString();
+  const etagOf = (p: string) => `"${at.get(p) ?? "0"}:${map.get(p)?.length}"`;
   return {
     map, at,
-    list: async (prefix) => [...map.keys()].filter((p) => p.startsWith(prefix)).map((pathname) => ({ pathname, uploadedAt: at.get(pathname) ?? frozen ?? "2000-01-01T00:00:00.000Z" })),
+    list: async (prefix) => [...map.keys()].filter((p) => p.startsWith(prefix)).map((pathname) => ({ pathname, uploadedAt: at.get(pathname) ?? frozen ?? "2000-01-01T00:00:00.000Z", etag: etagOf(pathname) })),
     read: async (p) => map.get(p) ?? null,
     write: async (p, t) => { map.set(p, t); at.set(p, now()); },
-    remove: async (p) => { map.delete(p); at.delete(p); },
+    remove: async (p, etag) => { if (etag && map.has(p) && etag !== etagOf(p)) return "changed"; map.delete(p); at.delete(p); },
   };
 }
 
@@ -829,6 +830,55 @@ describe("명령(store:pg)을 처음부터 끝까지 — 가짜 Blob 과 시험�
       assert.equal((await sql.query<{ n: number }>(`select count(*)::int as n from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = $1 and t.tgname = 'docs_track'`, [D]))[0].n, 0);
     } finally { await sql.exec(`drop schema if exists "${D}" cascade`); }
   });
+  test("purge-blob: 기본은 미리 보기, 확인한 수를 적어야 지우고 — 파일 · 늦은 쓰기 · 옮기지 않은 것은 남긴다", async () => {
+    const f = memFiles({ ...Object.fromEntries(blob().map), "ai-gl/cms-inquiries.json": [{ id: "stale" }], "ai-gl/secure/pp_a.bin": "(sealed)", "ai-gl/files/meta.json": "{}", "ai-gl-other/hotels.json": [] });
+    const W = `${C}_w`, run = async (args: string, on: JsonFiles = f) => { const out: string[] = []; const code = await storePg([...args.split(" "), "--schema", W], { sql, files: on, say: (x) => out.push(x) }); return { code, out: out.join("\n") }; };
+    const before = () => [...f.map.keys()].sort().join("\n");
+    try {
+      await run("copy-in");
+      const all = before(), pgWrite = () => new PgCollection<Item>(source, W, "hotels", "file").upsert({ id: "h3", name: "전환 뒤" });
+      // 운영이 쓰는 스키마라는 근거가 없으면 미리 보기만 되고, 확인 옵션 · --force 로도 지우지 못한다
+      assert.match((await run("purge-blob")).out, /미리 보기[^]*지금은 지울 수 없습니다: .*‘운영이 쓰는 중’/);
+      await assert.rejects(run("purge-blob --force --confirm-delete 6"), /‘운영이 쓰는 중’[^]*지운 것이 없습니다/);
+      await run("live on");
+      await assert.rejects(run("purge-blob --confirm-delete 6"), /쓰인 것이 하나도 없습니다/);
+      await pgWrite();
+      const p = await run("purge-blob");
+      assert.equal(p.code, 0);
+      assert.match(p.out, /지울 옛 JSON 사본 6개:/);
+      for (const k of ["files/ (앱이 지금도 Blob 에 쓰는 파일) 2개", "secure/ (앱이 지금도 Blob 에 쓰는 파일) 1개", "cms-inquiries.json (복사 때 옮기지 않은 예전 파일) 1개"]) assert.ok(p.out.includes(`남김: ${k}`), k);
+      assert.match(p.out, /--confirm-delete 6$/);
+      assert.doesNotMatch(p.out, /I1|B1|m1/); // id 는 찍지 않는다
+      assert.match((await run("purge-blob --prefix nothing")).out, /복사한 기록이 없습니다/);
+      for (const bad of ["--yes", "--confirm-delete", "--confirm-delete all", "--confirm-delete 5"]) await assert.rejects(run(`purge-blob ${bad}`));
+      await assert.rejects(run("verify --confirm-delete 6"), /쓰지 않습니다/);
+      assert.equal(before(), all);
+      // 복사 뒤에 Blob 에 쓰인 것이 있으면 멈추고, --force 로도 그 파일은 남긴다
+      await f.write("ai-gl/hotels.json", "[]");
+      await f.write("ai-gl/cms-inquiries/I9.json", '{"id":"I9"}');
+      await assert.rejects(run("purge-blob --confirm-delete 5"), /복사 뒤에 Blob 에 쓰인 JSON 이 2개/);
+      assert.match((await run("purge-blob --force")).out, /사본 5개:[^]*--force --confirm-delete 5$/);
+      // 고른 뒤 지우기 직전에 다시 쓰인 파일은 남고, 지우지 못한 파일은 알린다
+      const racy: JsonFiles = { ...f, remove: async (k, e) => { if (k.endsWith("m1.json")) throw new Error("503"); if (k.endsWith("settings.json")) await f.write(k, '{"fx":10}'); return f.remove(k, e); } };
+      const r = await run("purge-blob --force --confirm-delete 5", racy);
+      assert.deepEqual([r.code, /사본 3개를 지웠습니다/.test(r.out), /다시 쓰인 파일이 있어 남겼습니다\(settings\.json 1개\)/.test(r.out), /지우지 못한 파일이 있습니다\(member-links\/ 1개\)/.test(r.out)], [1, true, true, true]);
+      assert.equal((await run("purge-blob --force --confirm-delete 1")).code, 0);
+      assert.deepEqual([...f.map.keys()].sort(), ["ai-gl-other/hotels.json", "ai-gl/cms-inquiries.json", "ai-gl/cms-inquiries/I9.json", "ai-gl/files/meta.json", "ai-gl/files/poster.png", "ai-gl/hotels.json", "ai-gl/secure/pp_a.bin", "ai-gl/settings.json"]);
+      // 사본을 지운 뒤에도 copy-out 은 Postgres 의 지금 내용으로 Blob 을 다시 채운다. 그 뒤에는 Blob 이 운영일 수 있어 지우지 않는다
+      for (const k of ["ai-gl/hotels.json", "ai-gl/settings.json", "ai-gl/cms-inquiries/I9.json"]) await f.remove(k);
+      assert.equal((await run("copy-out --yes")).code, 0);
+      assert.equal((await run("verify")).code, 0);
+      await assert.rejects(run("purge-blob --confirm-delete 6"), /되돌린 기록/);
+    } finally { await sql.exec(`drop schema if exists "${W}" cascade`); }
+  });
+  test("전환 뒤에도 Blob 을 쓰는 코드는 files.ts 하나다 — 늘어나면 purge-blob 이 남길 경로도 함께 고친다", () => {
+    const sdk: string[] = [], json: string[] = [];
+    const walk = (dir: string) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (/\.tsx?$/.test(e.name)) { const s = readFileSync(f, "utf8"), rel = path.relative(path.join(quoteDir, "src"), f).split(path.sep).join("/"); if (/["']@vercel\/blob(\/[a-z]+)?["']/.test(s)) sdk.push(rel); if (/["'][^"']*\/blob-collection["']/.test(s)) json.push(rel); } } };
+    walk(path.join(quoteDir, "src"));
+    assert.deepEqual(sdk.sort(), ["lib/store/blob-collection.ts", "lib/store/files.ts"]);
+    assert.deepEqual(json.sort(), ["lib/cms/service.ts", "lib/store/collection.ts"]); // 둘 다 storeDriver() 가 blob 일 때만 쓴다
+  });
+
   test("drop: aigl 과 없는 이름은 거절하고, 지운 뒤에는 실제로 없다 — 그 스키마에 건 이력 정리 일정도 함께 지운다", async () => {
     await assert.rejects(storePg(["drop", "--schema", "aigl"], { sql, say: () => {} }), /이 명령으로 지우지 않습니다/);
     await assert.rejects(storePg(["drop", "--schema", `${C}x`], { sql, say: () => {} }), /그런 스키마가 없습니다/);
