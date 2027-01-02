@@ -10,6 +10,7 @@ import { loadConfig } from "@/lib/sgl/catalog";
 import { golfText, SALE_TYPE_LABEL, saleTypeOf, stayText } from "@/lib/products/describe";
 import { airlineName } from "@/lib/format";
 import ProductCodeChip from "@/components/ProductCodeChip";
+import ProductPublicSwitch from "@/components/ProductPublicSwitch";
 import { codeRule, productCode } from "@/lib/products/codes";
 import { codeBaseOf, listRegions } from "@/lib/products/codes-service";
 import { getSiteSettings } from "@/lib/cms/service";
@@ -29,6 +30,7 @@ export default async function ProductsPage() {
   const quotes = new Map((await Promise.all(list.map((p) => quoteProduct(p.id)))).filter((q): q is Quote => !!q).map((q) => [q.product.id, q]));
   const hotelsById = new Map(h.map((x) => [x.id, x])), coursesById = new Map(g.map((x) => [x.id, x]));
   const groupIds = new Set(groups.map((x) => x.id));
+  const groupHidden = new Set(groups.filter((x) => x.publicStatus === "hidden").map((x) => x.id));
   const countryOf = new Map(groups.map((x) => [x.region, x.country]));
   const regions = [...new Set([...groups.map((x) => x.region), ...list.map((p) => p.region)])].sort((a, b) => a.localeCompare(b, "ko"));
   const masterRegions = [...new Set([...regions, ...h.map((x) => x.region), ...g.map((x) => x.region)])].sort((a, b) => a.localeCompare(b, "ko"));
@@ -45,12 +47,13 @@ export default async function ProductsPage() {
           <span className="mt-1 block pl-6"><ProductCodeChip code={productCode(p, codeBase)} compact /></span>
         </td>
         <td className="whitespace-nowrap"><span className={`admin-chip ${type === "land" ? "admin-chip--success" : ""}`}>{SALE_TYPE_LABEL[type]}</span>{p.paxBasis ? <span className="ml-1 text-xs text-[var(--admin-text-soft)]">{p.paxBasis}인</span> : null}</td>
-        <td className="text-[var(--admin-text-muted)]">{p.nights}박{p.nights + 1}일 · {p.outbound.flightNo}/{p.inbound.flightNo}</td>
+        <td className="text-[var(--admin-text-muted)]">{p.nights}박{p.nights + 1}일{type === "air" ? ` · ${p.outbound.flightNo}/${p.inbound.flightNo}` : ""}</td>
         <td>{stayText(p, hotelsById)}</td>
         <td>{golfText(p, coursesById)}</td>
         <td className="whitespace-nowrap text-[var(--admin-text-muted)]">{p.dateFrom.slice(2)} ~ {p.dateTo.slice(2)}</td>
         <td className="num">{q?.rows.length ?? 0}</td>
-        <td className="num whitespace-nowrap">{type === "land" ? <span className="admin-chip admin-chip--gray">참고용</span> : q?.missing.length ? <span className="admin-chip admin-chip--warning">미수집 {q.missing.length}</span> : <span className="admin-chip admin-chip--success">완료</span>}</td>
+        <td className="num whitespace-nowrap">{type === "land" ? <span className="text-[var(--admin-text-soft)]">—</span> : q?.missing.length ? <span className="admin-chip admin-chip--warning">미수집 {q.missing.length}</span> : <span className="admin-chip admin-chip--success">완료</span>}</td>
+        <td className="whitespace-nowrap"><ProductPublicSwitch id={p.id} name={p.name} hidden={!!p.publicHidden} blocked={!p.groupId || !groupIds.has(p.groupId) ? "상품군에 넣어야 고객 사이트에 보입니다" : groupHidden.has(p.groupId) ? "상품군이 숨김이라 보이지 않습니다 — 상품군 수정에서 공개로 바꾸세요" : ""} /></td>
         <td className="num whitespace-nowrap"><a className="admin-btn admin-btn--light admin-btn--xs" href={`/api/products/${p.id}/export`}><i className="ri-download-2-line" /> .xlsx</a></td>
       </tr>
     );
@@ -61,7 +64,7 @@ export default async function ProductsPage() {
     return (
       <tbody key={grp.id}>
         <tr className="bg-[var(--admin-surface-muted)]">
-          <td colSpan={7} className="!py-3">
+          <td colSpan={8} className="!py-3">
             <div className="flex flex-wrap items-center gap-2">
               <i className="ri-folder-3-fill text-lg text-[var(--admin-primary)]" />
               <span className="text-[15px] font-extrabold text-[var(--admin-text-strong)]">{grp.name}</span>
@@ -87,7 +90,7 @@ export default async function ProductsPage() {
           </td>
         </tr>
         {sheetRows(children)}
-        {!children.length && <tr><td colSpan={9} className="pl-12 text-sm text-[var(--admin-text-soft)]">아직 여행상품이 없습니다. 여행상품 설정에서 이 상품군을 고르면 여기에 붙습니다.</td></tr>}
+        {!children.length && <tr><td colSpan={10} className="pl-12 text-sm text-[var(--admin-text-soft)]">아직 여행상품이 없습니다. 여행상품 설정에서 이 상품군을 고르면 여기에 붙습니다.</td></tr>}
       </tbody>
     );
   };
@@ -132,11 +135,11 @@ export default async function ProductsPage() {
             </div>
             <div className="admin-card__body admin-card__body--flush overflow-x-auto">
               <table className="admin-table">
-                <thead><tr><th>상품군 › 여행상품</th><th>유형</th><th>일정 · 항공편</th><th>숙박</th><th>골프</th><th>출발 기간</th><th className="num">행</th><th className="num">항공 운임</th><th></th></tr></thead>
+                <thead><tr><th>상품군 › 여행상품</th><th>유형</th><th>일정 · 항공편</th><th>숙박</th><th>골프</th><th>출발 기간</th><th className="num">행</th><th className="num">항공 운임</th><th className="whitespace-nowrap">고객 사이트</th><th></th></tr></thead>
                 {regionGroups.map(groupBlock)}
                 {loose.length > 0 && (
                   <tbody>
-                    <tr className="bg-[var(--admin-surface-muted)]"><td colSpan={9} className="!py-3"><i className="ri-folder-unknow-line mr-1.5 text-lg text-[var(--admin-text-soft)]" /><span className="font-bold text-[var(--admin-text-muted)]">미분류</span><span className="ml-2 text-xs text-[var(--admin-text-soft)]">여행상품 설정에서 상품군을 지정하세요</span></td></tr>
+                    <tr className="bg-[var(--admin-surface-muted)]"><td colSpan={10} className="!py-3"><i className="ri-folder-unknow-line mr-1.5 text-lg text-[var(--admin-text-soft)]" /><span className="font-bold text-[var(--admin-text-muted)]">미분류</span><span className="ml-2 text-xs text-[var(--admin-text-soft)]">여행상품 설정에서 상품군을 지정하세요</span></td></tr>
                     {sheetRows(loose)}
                   </tbody>
                 )}

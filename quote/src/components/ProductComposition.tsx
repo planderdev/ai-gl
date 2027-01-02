@@ -50,8 +50,12 @@ export default function ProductComposition({ product: p, ctx, courses }: { produ
       </div>
       <div className="admin-card__body admin-card__body--flush">
         <Row icon="ri-flight-takeoff-line" label="항공">
-          <p>{airlineName(p.airline)} · {p.outbound.flightNo} {p.outbound.origin} {p.outbound.dep} → {p.outbound.destination} {p.outbound.arr} / {p.inbound.flightNo} {p.inbound.origin} {p.inbound.dep} → {p.inbound.destination} {p.inbound.arr}</p>
-          <p className="text-xs text-[var(--admin-text-muted)]">{land ? "현지착 — 항공료는 원가에 넣지 않습니다. 표의 운임은 참고용입니다." : "인디비 = 출발편(출발일) + 귀국편(귀국일) 운임 · 그룹 = 날짜별 그룹가 + 월별 유택"}</p>
+          {land
+            ? <p>현지착 — 항공편이 없는 상품입니다. <span className="text-xs text-[var(--admin-text-muted)]">항공권은 고객이 직접 준비하고 원가에 넣지 않습니다.</span></p>
+            : <>
+              <p>{airlineName(p.airline)} · {p.outbound.flightNo} {p.outbound.origin} {p.outbound.dep} → {p.outbound.destination} {p.outbound.arr} / {p.inbound.flightNo} {p.inbound.origin} {p.inbound.dep} → {p.inbound.destination} {p.inbound.arr}</p>
+              <p className="text-xs text-[var(--admin-text-muted)]">인디비 = 출발편(출발일) + 귀국편(귀국일) 운임 · 그룹 = 날짜별 그룹가 + 월별 유택</p>
+            </>}
         </Row>
         <Row icon="ri-hotel-bed-line" label={`숙박 ${p.nights}박`}>
           {stayRows.map((s, i) => {

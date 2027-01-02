@@ -61,6 +61,7 @@ const productBase = z.object({
   name: z.string().min(1),
   groupId: z.string().optional(),
   saleType: z.enum(["air", "land"]).optional(),
+  publicHidden: z.boolean().optional(),
   paxBasis: z.number().int().min(1).max(40).nullable().optional(),
   region: z.string().min(1),
   airline: z.string().min(1),

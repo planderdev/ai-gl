@@ -125,7 +125,7 @@ async function build(): Promise<Catalog> {
   const visible = groups.filter((g) => g.publicStatus !== "hidden").sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99) || a.name.localeCompare(b.name, "ko"));
   const packages: PublicPackage[] = [];
   for (const g of visible) {
-    const children = sortSheets(list.filter((p) => p.groupId === g.id && p.dateTo > today));
+    const children = sortSheets(list.filter((p) => p.groupId === g.id && !p.publicHidden && p.dateTo > today));
     const sheets: PublicSheet[] = [];
     for (const p of children) {
       const q = await quoteProduct(p.id);

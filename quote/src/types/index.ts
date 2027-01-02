@@ -163,6 +163,8 @@ export interface ExtraCost { label: string; krw?: number; jpy?: number }
 export interface CareFee { krw: number; pay: "prepaid" | "onsite" }
 
 export interface Product {
+  /** 고객 사이트에서 이 여행상품만 내린다(2027-01-02 — 목록의 스위치). 상품군이 숨김이면 이 값과 상관없이 보이지 않는다 */
+  publicHidden?: boolean;
   id: string;
   name: string; // 시트명 (예: 다카마쓰 사카이데 그랜드호텔 3박 36홀)
   groupId?: string; // 상위 상품(상품군)

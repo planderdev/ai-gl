@@ -343,7 +343,7 @@ export function importInputWorkbook(wb: ExcelJS.Workbook, ctx: InputImportContex
       golfCourseIds, ...(golfStyles.some(Boolean) ? { golfStyles } : {}), ...(optional("엑셀 머리글 골프 문구") ? { golfLabel: optional("엑셀 머리글 골프 문구") } : {}),
       vehicleRuleId: vehicle?.id ?? "", ...(extras.length ? { extras } : {}), ...(optional("비고") ? { note: optional("비고") } : {}),
       // 입력표에 칸이 없는 고객 사이트 문구는 저장된 값을 그대로 둔다
-      ...(cur?.publicCourse ? { publicCourse: cur.publicCourse } : {}), ...(cur?.publicIncludes ? { publicIncludes: cur.publicIncludes } : {}), ...(cur?.publicNotes ? { publicNotes: cur.publicNotes } : {}), ...(cur?.careFee ? { careFee: cur.careFee } : {}),
+      ...(cur?.publicCourse ? { publicCourse: cur.publicCourse } : {}), ...(cur?.publicHidden ? { publicHidden: true } : {}), ...(cur?.publicIncludes ? { publicIncludes: cur.publicIncludes } : {}), ...(cur?.publicNotes ? { publicNotes: cur.publicNotes } : {}), ...(cur?.careFee ? { careFee: cur.careFee } : {}),
       exchangeRate, margins, dateFrom: dateFrom ?? "", dateTo: dateTo ?? "", groupFares, groupTaxByMonth, overrides,
       ...(optional("범례 문구") ? { legend: optional("범례 문구") } : {}),
       createdAt: cur?.createdAt ?? now, updatedAt: now,

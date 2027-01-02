@@ -37,7 +37,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       <PageHead
         crumb={["상품/행사", group?.country ?? "일본", p.region, group?.name ?? "미분류"].join(" › ")}
         title={<>{p.name} <span className={`admin-chip align-middle ${type === "land" ? "admin-chip--success" : ""}`}>{SALE_TYPE_LABEL[type]}</span></>}
-        desc={<>{p.nights}박{p.nights + 1}일 · {p.outbound.flightNo} {p.outbound.dep}-{p.outbound.arr} / {p.inbound.flightNo} {p.inbound.dep}-{p.inbound.arr} · 골프 {golfPlanLabel(p.golfPlan)} · 환율 {p.exchangeRate} · 마진 {p.margins.map((m) => `${Math.round(m * 100)}%`).join("/")}{p.paxBasis ? ` · ${p.paxBasis}인 기준` : ""}</>}
+        desc={<>{p.nights}박{p.nights + 1}일 · {saleTypeOf(p) === "land" ? "항공편 없음(현지착)" : `${p.outbound.flightNo} ${p.outbound.dep}-${p.outbound.arr} / ${p.inbound.flightNo} ${p.inbound.dep}-${p.inbound.arr}`} · 골프 {golfPlanLabel(p.golfPlan)} · 환율 {p.exchangeRate} · 마진 {p.margins.map((m) => `${Math.round(m * 100)}%`).join("/")}{p.paxBasis ? ` · ${p.paxBasis}인 기준` : ""}</>}
         stats={[
           { label: "상품 코드", value: <Link href={`/mng/products/codes?region=${encodeURIComponent(p.region)}`} title="항공 · 지역 · 호텔 · 골프장 · 이동 코드로 자동으로 만든 코드입니다. 누르면 기초데이터 · 상품 코드 화면이 열립니다"><ProductCodeChip code={productCode(p, codeBase)} /></Link> },
           { label: "출발일", value: `${p.dateFrom.slice(2)} ~ ${p.dateTo.slice(2)}` }, { label: "행", value: rows.length },

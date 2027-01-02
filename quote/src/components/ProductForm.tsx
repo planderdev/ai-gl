@@ -31,6 +31,8 @@ const parsePlan = (s: string) => s.split(",").map((x) => parseInt(x.trim()) || 0
 /** 골프장이 가진 플레이 스타일(요금 구간에 적힌 것) */
 const stylesOf = (c?: GolfCourse) => [...new Set((c?.periods ?? []).map((p) => p.style).filter((s): s is string => !!s))];
 
+const NO_LEG = { flightNo: "", origin: "", destination: "", dep: "", arr: "" };
+
 export default function ProductForm({ product, groups, hotels, courses, vehicles, defaults, codeBase, regions }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -78,9 +80,10 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
     for (const line of f.groupTax.split("\n")) { const [k, v] = line.split("="); if (k?.trim()) groupTaxByMonth[k.trim()] = v?.trim() === "미정" || !v ? "미정" : Number(v.replace(/[^\d]/g, "")); }
     const cleanStays = stays.filter((s) => s.hotelId && s.nights > 0).map((s) => ({ hotelId: s.hotelId, nights: Number(s.nights) }));
     return {
-      name: f.name, groupId: f.groupId, saleType: f.saleType, paxBasis: f.paxBasis ? Number(f.paxBasis) : undefined, region: f.region, airline: f.airline,
-      outbound: { flightNo: f.outFlight, origin: f.origin, destination: f.destination, dep: f.outDep, arr: f.outArr },
-      inbound: { flightNo: f.inFlight, origin: f.destination, destination: f.origin, dep: f.inDep, arr: f.inArr },
+      name: f.name, groupId: f.groupId, saleType: f.saleType, paxBasis: f.paxBasis ? Number(f.paxBasis) : undefined, region: f.region, airline: land ? "NN" : f.airline,
+      // 현지착은 항공편이 없는 상품이다(2027-01-02 사용자 지시 “항공편이 없으면 현지착”) — 편명 · 시각을 저장하지 않는다
+      outbound: land ? NO_LEG : { flightNo: f.outFlight, origin: f.origin, destination: f.destination, dep: f.outDep, arr: f.outArr },
+      inbound: land ? NO_LEG : { flightNo: f.inFlight, origin: f.destination, destination: f.origin, dep: f.inDep, arr: f.inArr },
       nights, golfPlan: plan, hotelId: cleanStays[0]?.hotelId ?? "", stays: cleanStays.length > 1 ? cleanStays : [], hotelLabel: f.hotelLabel,
       golfCourseIds: shownRounds.map((r) => r.courseId).filter(Boolean), golfStyles: shownRounds.some((r) => r.style) ? shownRounds.map((r) => r.style) : [], golfLabel: f.golfLabel,
       vehicleRuleId: f.vehicleRuleId, extras: extras.filter((x) => x.label.trim() && (x.krw || x.jpy)).map((x) => ({ label: x.label.trim(), krw: x.krw ? Number(x.krw.replace(/[^\d.-]/g, "")) : undefined, jpy: x.jpy ? Number(x.jpy.replace(/[^\d.-]/g, "")) : undefined })), note: f.note,
@@ -142,14 +145,16 @@ export default function ProductForm({ product, groups, hotels, courses, vehicles
         <span className="text-xs text-[var(--admin-text-muted)]">{code.complete ? "항공(현지착) · 지역 · 호텔과 박수 · 골프장 · 이동을 고르면 저절로 바뀝니다. 손으로 적지 않습니다." : <>코드가 아직 없는 기초데이터: {code.missing.join(" · ")} — <a href={`/mng/products/codes?region=${encodeURIComponent(f.region)}`} target="_blank" className="font-semibold text-[var(--admin-primary)] underline">기초데이터 · 상품 코드</a>에서 적으면 채워집니다.</>}</span>
       </div>
 
-      <Section icon="ri-flight-takeoff-line" title="항공 · 일정" hint={land ? "현지착: 항공료는 원가에 넣지 않고 참고용으로만 보여 줍니다" : "인디비 운임은 크롤러, 그룹가는 표에서 날짜별 입력"}>
+      <Section icon="ri-flight-takeoff-line" title={land ? "일정" : "항공 · 일정"} hint={land ? "현지착: 항공편이 없는 상품입니다(항공권은 고객이 직접 준비). 항공편을 넣으려면 판매 유형을 ‘항공 포함’으로 바꾸세요" : "인디비 운임은 크롤러, 그룹가는 표에서 날짜별 입력"}>
         <div className="grid gap-3 md:grid-cols-7">
+          {!land && <>
           <Field label="항공사 코드"><input value={f.airline} onChange={set("airline")} className="w-full" /></Field>
           <Field label="출발편"><input value={f.outFlight} onChange={set("outFlight")} className="w-full" /></Field>
           <Field label="출발 → 도착"><div className="flex gap-1"><input value={f.origin} onChange={set("origin")} className="w-full" /><input value={f.destination} onChange={set("destination")} className="w-full" /></div></Field>
           <Field label="출발편 시간"><div className="flex gap-1"><input value={f.outDep} onChange={set("outDep")} className="w-full" /><input value={f.outArr} onChange={set("outArr")} className="w-full" /></div></Field>
           <Field label="귀국편"><input value={f.inFlight} onChange={set("inFlight")} className="w-full" /></Field>
           <Field label="귀국편 시간"><div className="flex gap-1"><input value={f.inDep} onChange={set("inDep")} className="w-full" /><input value={f.inArr} onChange={set("inArr")} className="w-full" /></div></Field>
+          </>}
           <Field label="박수"><input type="number" min={1} max={14} value={f.nights} onChange={(e) => { setF({ ...f, nights: Number(e.target.value) }); if (stays.length === 1) setStays([{ ...stays[0], nights: Number(e.target.value) }]); }} className="w-full" /></Field>
         </div>
         <div className="grid gap-3 md:grid-cols-4">

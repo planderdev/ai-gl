@@ -59,7 +59,7 @@ export default function QuoteTable({ product, rows }: Props) {
       <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-600">
         <span className="admin-chip admin-chip--warning">주황 셀 = 수동 입력(비우면 자동)</span>
         <span className="admin-chip" style={{ background: "#fef9c3", color: "#854d0e" }}>노란 날짜 = {land ? "강조(연휴·성수기)" : "스팟특가"}</span>
-        <span className="admin-chip admin-chip--gray">{land ? "항공 운임 = 참고용(원가 제외)" : "회색 운임 = 미수집"}</span>
+        {land ? <span className="admin-chip admin-chip--gray">현지착 = 항공편 없음</span> : <span className="admin-chip admin-chip--gray">회색 운임 = 미수집</span>}
         <span className="text-[var(--admin-text-soft)]">날짜를 누르면 계산 내역</span>
         <label className="ml-auto flex items-center gap-1"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> 숨긴 날짜 표시 ({hiddenDates.length})</label>
         {pending && <span className="text-neutral-400">저장 중…</span>}
@@ -68,8 +68,8 @@ export default function QuoteTable({ product, rows }: Props) {
         <table className="min-w-full border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
-              <th className="th sticky left-0 z-20 bg-neutral-100">날짜</th><th className="th">요일</th><th className="th">{product.outbound.flightNo}</th><th className="th">귀국</th><th className="th">{product.inbound.flightNo}</th>
-              {!land && <><th className="th">그룹가</th><th className="th">유택</th></>}<th className="th">항공{"\n"}{land ? "(참고)" : "인디비"}</th>{!land && <th className="th">항공{"\n"}그룹</th>}
+              <th className="th sticky left-0 z-20 bg-neutral-100">날짜</th><th className="th">요일</th>{!land && <th className="th">{product.outbound.flightNo}</th>}<th className="th">귀국</th>{!land && <th className="th">{product.inbound.flightNo}</th>}
+              {!land && <><th className="th">그룹가</th><th className="th">유택</th></>}{!land && <th className="th">항공{"\n"}인디비</th>}{!land && <th className="th">항공{"\n"}그룹</th>}
               <th className="th">호텔 ¥</th><th className="th">호텔 ₩</th><th className="th">골프 ¥</th><th className="th">골프 ₩</th><th className="th">{land ? "차량" : `차량+\n지원비`}</th>
               {hasExtras && <th className="th">{product.extras!.map((e) => e.label).join("\n+ ")}</th>}
               {!land && <th className="th">항공{"\n"}추가금</th>}
@@ -88,12 +88,12 @@ export default function QuoteTable({ product, rows }: Props) {
                 <tr key={r.date} className={`hover:bg-neutral-50 ${r.weekday === 0 || r.weekday === 6 ? "bg-neutral-50/60" : ""}`}>
                   <td className={`td sticky left-0 z-10 cursor-pointer text-center ${dateCls}`} onClick={() => setDetail(r)} title="계산 내역 보기">{md(r.date)}</td>
                   <td className={`td text-center ${r.weekday === 0 ? "text-red-500" : r.weekday === 6 ? "text-blue-600" : ""}`}>{r.weekdayLabel}</td>
-                  <td className={`td ${fareCls(r.outboundFare)}`}><Cell onSave={save} r={r} k="outboundFare" value={r.outboundFare ?? "미정"} /></td>
+                  {!land && <td className={`td ${fareCls(r.outboundFare)}`}><Cell onSave={save} r={r} k="outboundFare" value={r.outboundFare ?? "미정"} /></td>}
                   <td className="td text-center text-neutral-500">{md(r.returnDate)}</td>
-                  <td className={`td ${fareCls(r.inboundFare)}`}><Cell onSave={save} r={r} k="inboundFare" value={r.inboundFare ?? "미정"} /></td>
+                  {!land && <td className={`td ${fareCls(r.inboundFare)}`}><Cell onSave={save} r={r} k="inboundFare" value={r.inboundFare ?? "미정"} /></td>}
                   {!land && <><td className={`td ${ov.groupSpecial ? "bg-yellow-100" : ""}`}><Cell onSave={save} r={r} k="groupFare" value={r.groupFare ?? ""} /></td>
                   <td className="td text-neutral-600">{num(r.groupTax)}</td></>}
-                  {land ? <td className="td text-neutral-400">{typeof r.airIndiv === "number" ? num(r.airIndiv) : r.breakdown.fareMissing ? "" : r.airIndiv}</td> : <td className={`td font-medium ${ov.airIndivKrw != null ? "bg-orange-50" : ""}`}><Cell onSave={save} r={r} k="airIndivKrw" value={r.airIndiv} /></td>}
+                  {land ? null : <td className={`td font-medium ${ov.airIndivKrw != null ? "bg-orange-50" : ""}`}><Cell onSave={save} r={r} k="airIndivKrw" value={r.airIndiv} /></td>}
                   {!land && <td className={`td font-medium ${ov.groupSpecial ? "bg-yellow-100" : ""}`}>{num(r.airGroup)}</td>}
                   <td className="td"><Cell onSave={save} r={r} k="hotelJpy" value={r.hotelJpy} jp /></td>
                   <td className="td text-neutral-600">{krw(r.hotelKrw)}</td>
