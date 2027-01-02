@@ -135,7 +135,7 @@ export function FieldGrid({ sections, value, onChange }: { sections: SectionDef[
                   ) : f.type === "select" ? (
                     <SelectField f={f} value={toInput(f, v)} onChange={(x) => onChange(f.name, x)} />
                   ) : ["textarea", "html", "list", "json"].includes(f.type) ? (
-                    <textarea rows={f.rows ?? (f.type === "json" ? 6 : f.type === "html" ? 8 : 4)} value={toInput(f, v)} onChange={(e) => onChange(f.name, e.target.value)} className={`w-full ${f.type === "json" ? "font-mono text-xs" : ""}`} />
+                    <textarea rows={f.rows ?? (f.type === "json" ? 6 : f.type === "html" ? 8 : 4)} value={toInput(f, v)} onChange={(e) => onChange(f.name, e.target.value)} className={`w-full ${f.type === "json" ? "font-mono text-xs" : ""}`} readOnly={f.readonly} />
                   ) : (
                     <input type={f.type === "password" && !showPw ? "password" : f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "datetime" ? "datetime-local" : "text"} value={toInput(f, v)} onChange={(e) => onChange(f.name, e.target.value)} className="w-full" readOnly={f.readonly} />
                   )}

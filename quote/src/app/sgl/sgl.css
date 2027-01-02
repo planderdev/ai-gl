@@ -515,6 +515,8 @@ body:has(.sgl) { background: none; overflow-x: hidden; }
 .sgl-terms dt { display: inline; font-weight: 600; }
 .sgl-terms dd { display: inline; margin: 0 0 0 6px; }
 .sgl-terms p { margin: 4px 0 0; }
+.sgl-policy-link { display: block; width: fit-content; max-width: calc(100% - 30px); margin: 2px 0 0 30px; padding: 4px 0; font-size: 14px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; } /* 동의 문구 아래의 처리방침 링크(체크박스 라벨 밖 — 글이 있을 때만) */
+.sgl-policy-link:hover { color: var(--ink); }
 .sgl-honey { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .sgl-choice { display: grid; gap: 8px; min-width: 0; }
 .sgl-choice label { display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border: 1px solid var(--line-2); border-radius: var(--r-2); cursor: pointer; transition: border-color 0.2s; }

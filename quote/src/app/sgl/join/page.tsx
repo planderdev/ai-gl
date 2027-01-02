@@ -27,7 +27,7 @@ export default async function JoinPage() {
         <nav className="sgl-crumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden>›</span><span>회원 가입</span></nav>
         <h1 className="sgl-h1">회원 가입</h1>
         <p className="sgl-sub" style={{ marginBottom: 32 }}>{pending.nick ? `${pending.nick}님, ` : ""}이름과 휴대폰 번호만 입력하면 가입 완료</p>
-        <section className="sgl-panel sgl-panel--plain"><JoinForm tel={config.tel} retention={access.retention} /></section>
+        <section className="sgl-panel sgl-panel--plain"><JoinForm tel={config.tel} retention={access.retention} policy={config.privacy} /></section>
       </div>
     </div>
   );

@@ -29,11 +29,17 @@ export function Field({ id, label, optional, error, help, children }: { id: stri
     </div>
   );
 }
-function Consent({ id, checked, onChange, error, label, children }: { id: string; checked: boolean; onChange: (v: boolean) => void; error?: string; label: ReactNode; children?: ReactNode }) {
+/**
+ * policy: 처리방침 화면(`/sgl/privacy`)이 열려 있으면 동의 문구 아래에 그 화면으로 가는 링크를 둔다(2027-01-02 사용자 결정).
+ * 링크는 체크박스 라벨 · 동의 문구 상자 **밖**의 따로 놓인 요소다 — 눌러도 체크가 바뀌지 않고, 동의 문구(와 그 버전)에는 들어가지 않는다.
+ * 새 탭으로 연다(적던 폼 내용이 남게).
+ */
+function Consent({ id, checked, onChange, error, label, children, policy = false }: { id: string; checked: boolean; onChange: (v: boolean) => void; error?: string; label: ReactNode; children?: ReactNode; policy?: boolean }) {
   return (
     <div>
       <label className="sgl-check"><input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={!!error} /><span>{label}</span></label>
       {children && <details className="sgl-terms"><summary>내용 보기</summary>{children}</details>}
+      {policy && <a className="sgl-policy-link" href="/sgl/privacy" target="_blank" rel="noopener" title="새 창에서 열립니다" aria-label="개인정보처리방침 보기(새 창)">개인정보처리방침 보기</a>}
       {error && <p className="sgl-error" style={{ marginLeft: 30 }}>{error}</p>}
     </div>
   );
@@ -55,7 +61,7 @@ const MemberNote = ({ me, what }: { me?: FormMember; what: "예약" | "문의" }
  * scope: 담당자가 확인하는 수배 범위(`arrangeScope(판매 유형)` — 현지착은 항공이 빠진다). 동의 문구에 들어가므로 바꾸면 `SGL_CONSENT_VERSION` 을 올린다.
  * 예약 대상은 여행상품(sheetId) 아니면 포스터 상품(posterId) 하나. 포스터 상품은 판매 유형을 모르므로 scope 를 비워 ‘예약 내용을 확인해’로 보인다(이미 있던 문구라 버전은 그대로).
  */
-export function BookForm({ sheetId = "", posterId = "", date, people, tel, cancelSummary, scope, me = null }: { sheetId?: string; posterId?: string; date: string; people: number; tel: string; cancelSummary: string[]; scope: string; me?: FormMember }) {
+export function BookForm({ sheetId = "", posterId = "", date, people, tel, cancelSummary, scope, me = null, policy = false }: { policy?: boolean; sheetId?: string; posterId?: string; date: string; people: number; tel: string; cancelSummary: string[]; scope: string; me?: FormMember }) {
   const [v, setV] = useState({ name: me?.name ?? "", phone: me?.phone ?? "", email: "", companions: "", request: "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -92,7 +98,7 @@ export function BookForm({ sheetId = "", posterId = "", date, people, tel, cance
       <Field id="book-companions" label="동행자 이름" optional help="여권 영문 이름은 예약 확정 후 담당자가 따로 받습니다"><textarea id="book-companions" className="sgl-input" value={v.companions} onChange={set("companions")} maxLength={1000} placeholder="김철수, 이영희, 박민수" /></Field>
       <Field id="book-request" label="요청 사항" optional><textarea id="book-request" className="sgl-input" value={v.request} onChange={set("request")} maxLength={2000} placeholder="객실 배정, 티오프 시간, 클럽 대여 등 원하시는 점을 적어 주세요" /></Field>
 
-      <Consent id="book-privacyConsent" checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용 동의</>}>
+      <Consent id="book-privacyConsent" policy={policy} checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용 동의</>}>
         <dl>
           <div><dt>수집 항목</dt><dd>필수: 이름, 휴대폰 번호 / 선택: 이메일, 동행자 이름, 요청 사항</dd></div>
           <div><dt>이용 목적</dt><dd>여행 예약 접수·확정, 결제, 일정 안내</dd></div>
@@ -190,7 +196,7 @@ export function PaymentPanel({ no, k, total, deposit, methods, tossClientKey, de
 
 /* ---------- 상담 ---------- */
 /** retention: 동의 문구의 보유 기간 줄(설정에 적은 회사 처리방침의 문장 — `SglConfig.inquiryRetention`). 접수할 때 서버가 같은 문장을 기록에 남긴다 */
-export function ConsultForm({ packages, regions, initial, tel, retention = INQUIRY_RETENTION_DEFAULT, me = null }: { packages: { id: string; title: string; region: string }[]; regions: string[]; initial: { packageId: string; sheetId: string; date: string; people: string; message?: string }; tel: string; retention?: string; me?: FormMember }) {
+export function ConsultForm({ packages, regions, initial, tel, retention = INQUIRY_RETENTION_DEFAULT, me = null, policy = false }: { policy?: boolean; packages: { id: string; title: string; region: string }[]; regions: string[]; initial: { packageId: string; sheetId: string; date: string; people: string; message?: string }; tel: string; retention?: string; me?: FormMember }) {
   const [v, setV] = useState({ name: me?.name ?? "", phone: me?.phone ?? "", contact: "phone", region: packages.find((p) => p.id === initial.packageId)?.region ?? "", packageId: initial.packageId, date: initial.date, people: initial.people, message: initial.message ?? "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -247,7 +253,7 @@ export function ConsultForm({ packages, regions, initial, tel, retention = INQUI
         <Field id="consult-people" label="인원" optional><input id="consult-people" className="sgl-input" type="number" inputMode="numeric" min={1} max={99} value={v.people} onChange={set("people")} placeholder="4" /></Field>
       </div>
       <Field id="consult-message" label="문의 내용" optional error={errors.message}><textarea id="consult-message" className="sgl-input" value={v.message} onChange={set("message")} maxLength={2000} placeholder="원하시는 일정, 골프장, 예산 등을 편하게 적어 주세요" /></Field>
-      <Consent id="consult-privacyConsent" checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용 동의</>}>
+      <Consent id="consult-privacyConsent" policy={policy} checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용 동의</>}>
         <dl>
           <div><dt>수집 항목</dt><dd>필수: 이름, 휴대폰 번호 / 선택: 여행지, 관심 상품, 희망 출발일, 인원, 문의 내용</dd></div>
           <div><dt>이용 목적</dt><dd>골프여행 상담과 견적 안내</dd></div>
@@ -273,7 +279,7 @@ export function ConsultForm({ packages, regions, initial, tel, retention = INQUI
  * 그 안내를 본 접수라는 표시(`alimtalkNotice`)를 함께 보낸다 — 서버는 이 표시가 있는 접수에만 접수 확인을 보낸다.
  * 이 안내 문구를 바꾸면 `INQUIRY_FORM_CONSENT_VERSION_NOTICE` 를 올린다.
  */
-export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = false, retention = INQUIRY_RETENTION_DEFAULT, me = null }: { tel: string; hours: string; channel: string; today: string; confirmNotice?: boolean; retention?: string; me?: FormMember }) {
+export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = false, retention = INQUIRY_RETENTION_DEFAULT, me = null, policy = false }: { policy?: boolean; tel: string; hours: string; channel: string; today: string; confirmNotice?: boolean; retention?: string; me?: FormMember }) {
   const [v, setV] = useState({ name: me?.name ?? "", phone: me?.phone ?? "", contact: "phone", departure: "", destination: "", date: "", when: "", people: "", plan: "", message: "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -337,7 +343,7 @@ export function OwnInquiryForm({ tel, hours, channel, today, confirmNotice = fal
         <Field id="inq-plan" label="희망 일정" optional error={errors.plan}><input id="inq-plan" className="sgl-input" value={v.plan} onChange={set("plan")} maxLength={200} placeholder="예: 2박 3일 54홀" aria-invalid={!!errors.plan} /></Field>
       </div>
       <Field id="inq-message" label="문의 내용" optional error={errors.message}><textarea id="inq-message" className="sgl-input" value={v.message} onChange={set("message")} maxLength={2000} placeholder="원하시는 골프장, 숙소, 예산 등을 편하게 적어 주세요" aria-invalid={!!errors.message} /></Field>
-      <Consent id="inq-privacyConsent" checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용 동의</>}>
+      <Consent id="inq-privacyConsent" policy={policy} checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용 동의</>}>
         <dl>
           <div><dt>수집 항목</dt><dd>필수: 이름, 휴대폰 번호 / 선택: 출발 공항, 희망 지역, 희망 출발일(시기), 인원, 희망 일정, 문의 내용</dd></div>
           <div><dt>이용 목적</dt><dd>골프여행 상담과 견적 안내{confirmNotice && ", 문의 접수 확인 안내(카카오 알림톡)"}</dd></div>
@@ -390,7 +396,7 @@ const LOGIN_AGAIN = "/sgl/login?next=/sgl/me/profile";
  * 카카오 로그인 뒤 처음 한 번 적는 가입 폼. 카카오 회원번호는 서버가 가입 대기 쿠키에서 읽는다(여기서 보내지 않는다).
  * 동의 문구(수집 항목 · 이용 목적)를 바꾸면 `MEMBER_CONSENT_VERSION` 을 올린다. retention: 보유 기간 문장(설정에서 읽은 값).
  */
-export function JoinForm({ tel, retention }: { tel: string; retention: string }) {
+export function JoinForm({ tel, retention, policy = false }: { tel: string; retention: string; policy?: boolean }) {
   const [v, setV] = useState({ name: "", phone: "", website: "" });
   const [privacy, setPrivacy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -418,7 +424,7 @@ export function JoinForm({ tel, retention }: { tel: string; retention: string })
       <Field id="join-name" label="이름" error={errors.name}><input id="join-name" className="sgl-input" value={v.name} onChange={set("name")} autoComplete="name" maxLength={30} aria-invalid={!!errors.name} aria-describedby={errors.name ? "join-name-error" : undefined} /></Field>
       <Field id="join-phone" label="휴대폰 번호" error={errors.phone} help="예약 · 상담 안내 연락에 씁니다"><input id="join-phone" className="sgl-input" type="tel" inputMode="numeric" value={v.phone} onChange={set("phone")} autoComplete="tel-national" placeholder="010-1234-5678" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "join-phone-error" : undefined} /></Field>
       <Honeypot value={v.website} onChange={(website) => setV({ ...v, website })} />
-      <Consent id="join-privacyConsent" checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용에 동의합니다</>}>
+      <Consent id="join-privacyConsent" policy={policy} checked={privacy} onChange={(c) => { setPrivacy(c); setErrors((x) => ({ ...x, privacyConsent: undefined })); }} error={errors.privacyConsent} label={<><b>[필수]</b> 개인정보 수집·이용에 동의합니다</>}>
         <dl>
           <div><dt>수집 항목</dt><dd>{MEMBER_CONSENT_ITEMS}</dd></div>
           <div><dt>이용 목적</dt><dd>{MEMBER_CONSENT_PURPOSE}</dd></div>

@@ -7,6 +7,16 @@ type Raw = Record<string, unknown>;
 
 export const PRIVACY_TEXT_FIELD = "privacy_policy_text";
 export const PRIVACY_DATE_FIELD = "privacy_policy_effective_date";
+/** 이 두 칸을 **바꾸는** 저장은 관리자와 관리자가 열어 준 계정만 한다(권한 `privacy.manage` — `/api/cms/settings`) */
+export const PRIVACY_FIELDS = [PRIVACY_TEXT_FIELD, PRIVACY_DATE_FIELD] as const;
+/**
+ * 처리방침 칸의 값이 지금 저장된 값과 같은가(권한 검사용). 비어 있음(없음 · "")과 줄바꿈 표기(\r\n)만 같은 것으로 본다 —
+ * 알림 설정의 `sameSetting` 은 빈 줄 · 줄 앞뒤 공백을 무시해서 쓰지 않는다(이 글은 빈 줄이 문단을 나눈다: 빈 줄만 바꿔도 고객 화면이 달라진다).
+ */
+export function samePrivacyValue(a: unknown, b: unknown): boolean {
+  const norm = (v: unknown) => (v == null ? "" : typeof v === "string" ? v.replace(/\r\n?/g, "\n") : JSON.stringify(v));
+  return norm(a) === norm(b);
+}
 /** 저장할 수 있는 글의 길이(자). 처리방침 전문은 보통 수천~수만 자다 — 잘못 붙여 넣은 큰 글이 설정 문서를 키우지 않게 막는다 */
 export const PRIVACY_TEXT_MAX = 100_000;
 /** 시행일은 글자 그대로 보여 주는 한 줄이다(예: 2027-01-05) */

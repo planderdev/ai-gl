@@ -11,7 +11,7 @@ export const ROLE_LABEL: Record<Role, string> = { staff: "담당자", admin: "�
 const RANK: Record<Role, number> = { staff: 0, admin: 1 };
 
 /** 역할로 막는 일. 새로 막을 일이 생기면 여기에 더하고, 서버(서비스·API·페이지)에서 `assertCan` 으로 검사한다 */
-export type Permission = "voucher.approve" | "voucher.pay" | "line.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write" | "localfee.view" | "notify.manage" | "agent.manage" | "access.manage";
+export type Permission = "voucher.approve" | "voucher.pay" | "line.pay" | "settlement.stage" | "profit.view" | "logs.view" | "masters.write" | "localfee.view" | "notify.manage" | "agent.manage" | "privacy.manage" | "access.manage";
 /**
  * named: 관리자를 **지정한 뒤에만** 열리는 일. ‘관리자 지정 전’에는 모든 계정이 관리자로 동작하지만, 이 표시가 있는 일은 그때 아무에게도 열리지 않는다
  * (숨겨야 하는 기록을 모든 계정이 보게 되는 일을 막는다 — 2026-12-08 사용자 결정, 현지 현금 수취).
@@ -29,6 +29,7 @@ const RULES: Record<Permission, { min: Role; what: string; named?: boolean; fixe
   "localfee.view": { min: "admin", what: "현지 현금 수취 기록을 보고 고치는 일은", named: true, label: "현지 현금 수취", group: "상담", desc: "현지에서 현금으로 받은 금액의 기록을 보고 고칩니다(메뉴 · 문의 진행의 카드 · 현황 화면)." }, // 문의 진행 화면의 숨은 칸과 현지 현금 수취 현황(히든 메뉴). 매출에 넣지 않는 금액이라 관리자에게만 보낸다. 관리자 지정 전에는 아무에게도 보이지 않는다
   "notify.manage": { min: "admin", what: "알림 설정을 바꾸고 알림톡을 시험 발송하는 일은", label: "알림 설정", group: "설정", desc: "문의 접수 알림톡의 설정을 바꾸고 시험 발송합니다." }, // 설정 › 알림 설정의 저장과 시험 발송(2026-12-08 사용자 결정). 보는 일은 누구나
   "agent.manage": { min: "admin", what: "에이전트 설정(AI 채팅 켜기 · AI 로 보내는 범위 · 하루 한도)을 바꾸는 일은", label: "에이전트 설정", group: "설정", desc: "업무 에이전트의 AI 채팅 켜기 · AI 로 보내는 범위 · 하루 한도를 바꿉니다." }, // 설정 › 에이전트 설정의 저장. 고객 정보가 AI 사업자에게 나가는 범위를 정하는 스위치라 관리자만 바꾼다(관리자 지정 전에는 모든 계정). 보는 일 · 채팅을 쓰는 일은 누구나
+  "privacy.manage": { min: "admin", what: "개인정보처리방침 글과 시행일을 고치는 일은", label: "개인정보처리방침", group: "설정", desc: "고객 사이트에 보이는 개인정보처리방침 글과 시행일을 고칩니다." }, // 설정 › 고객 사이트 › 개인정보처리방침 두 칸의 저장(2027-01-02 사용자 결정 — Manyfast 답). 보는 일은 누구나. 관리자 지정 전에는 모든 계정(notify.manage 와 같다)
   "access.manage": { min: "admin", what: "계정별로 기능을 열어 주거나 닫는 일은", named: true, fixed: true, label: "계정 권한", group: "설정", desc: "담당자 계정에 기능을 열어 주거나 닫습니다." }, // 설정 › 계정 권한. 관리자를 지정한 뒤에만 열리고(지정 전에는 모든 계정이 관리자라 열어 줄 것이 없다), 다른 계정에 열어 줄 수 없다
 };
 

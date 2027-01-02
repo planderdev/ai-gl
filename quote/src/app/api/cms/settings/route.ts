@@ -5,7 +5,7 @@ import { getSiteSettings, saveSiteSettings } from "@/lib/cms/service";
 import { AGENT_SETTING_PREFIX } from "@/lib/agent/labels";
 import { NOTIFY_SETTING_PREFIX, sameSetting } from "@/lib/notify/labels";
 import { cancelTableProblem } from "@/lib/sgl/cancel";
-import { PRIVACY_DATE_FIELD, PRIVACY_TEXT_FIELD, privacyDateProblem, privacyTextProblem } from "@/lib/sgl/privacy";
+import { PRIVACY_DATE_FIELD, PRIVACY_FIELDS, PRIVACY_TEXT_FIELD, privacyDateProblem, privacyTextProblem, samePrivacyValue } from "@/lib/sgl/privacy";
 import { blankProblem, cleanCode, CODE_SETTING_PREFIX } from "@/lib/products/codes";
 import { PLUUUG_RETENTION_FIELD, PLUUUG_RETENTION_MAX, PLUUUG_RETENTION_MIN, retentionMonthsOf } from "@/lib/customers/pluuug";
 
@@ -16,7 +16,9 @@ export const GET = handle(async () => json(await getSiteSettings()));
  * 알림 설정(`alimtalk_*`)을 **바꾸는** 저장은 관리자만 한다(권한 `notify.manage` — 2026-12-08 사용자 결정). 값이 지금과 같으면 막지 않는다.
  * 에이전트 설정(`agent_*`)을 바꾸는 저장도 관리자만 한다(권한 `agent.manage` — 고객 정보가 AI 로 나가는 범위를 정하는 칸이다).
  * 플러그 문의 보유 기간(`pluuug_retention_months`)은 비우거나 1~120 사이의 정수만 받는다(틀린 값이 저장돼 가져오기가 까닭 없이 잠기지 않게).
- * 개인정보처리방침 글(`privacy_policy_text`)은 글자만, 정해 둔 길이까지 받는다(역할 구분 없음 — 같은 묶음의 다른 칸과 같다).
+ * 개인정보처리방침 글 · 시행일(`privacy_policy_text` · `privacy_policy_effective_date`)은 글자만, 정해 둔 길이까지 받는다.
+ * 이 두 칸을 **바꾸는** 저장은 관리자와 관리자가 열어 준 계정만 한다(권한 `privacy.manage` — 2027-01-02 사용자 결정). 값이 지금과 같으면 막지 않는다
+ * (설정 화면이 같은 묶음의 다른 칸과 함께 보내도 다른 칸의 저장은 된다). 관리자 지정 전에는 모든 계정이 한다.
  */
 export const PUT = handle(async (req: Request) => {
   const patch = (await req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -54,6 +56,13 @@ export const PUT = handle(async (req: Request) => {
   if (agentKeys.length) {
     const cur = await getSiteSettings();
     if (agentKeys.some((k) => !sameSetting(cur[k], patch[k]))) assertCan(await currentActor(), "agent.manage");
+  }
+  const privacyKeys = PRIVACY_FIELDS.filter((k) => k in patch);
+  if (privacyKeys.length) {
+    const cur = await getSiteSettings();
+    // 값이 그대로인 칸은 저장에서 뺀다(권한 없는 계정의 저장이 줄바꿈 표기만 다른 같은 글로 저장된 글을 다시 쓰지 않게)
+    for (const k of privacyKeys) if (samePrivacyValue(cur[k], patch[k])) delete patch[k];
+    if (privacyKeys.some((k) => k in patch)) assertCan(await currentActor(), "privacy.manage");
   }
   return json(await saveSiteSettings(patch));
 });

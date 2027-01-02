@@ -44,7 +44,7 @@ export default async function OwnInquiryPage({ searchParams }: Props) {
   const { config, allowed, preview, confirmNotice } = await inquiryFormAccess();
   if (!allowed) notFound();
   const channel = inquiryChannelOf(one((await searchParams).ch));
-  // 처리방침 링크는 글이 있고 고객 사이트가 열려 있을 때만 — 닫혀 있으면 `/sgl/privacy` 도 고객에게 열리지 않는다
+  // 처리방침 링크(푸터 · 동의 문구 아래)는 글이 있고 고객 사이트가 열려 있을 때만 — 닫혀 있으면 `/sgl/privacy` 도 고객에게 열리지 않는다
   const privacy = config.privacy && config.status === "open";
   return (
     <div className={`sgl ${suit.variable}`}>
@@ -60,7 +60,7 @@ export default async function OwnInquiryPage({ searchParams }: Props) {
           <p className="sgl-sub" style={{ marginBottom: 32 }}>일정·인원·희망 지역을 남겨 주시면 담당자가 맞는 골프여행과 견적을 안내해 드립니다.</p>
           <div className="sgl-two">
             <section className="sgl-panel sgl-panel--plain" aria-label="문의 남기기">
-              <OwnInquiryForm tel={config.tel} hours={config.hours} channel={channel} today={todayKstIso()} confirmNotice={confirmNotice} retention={config.inquiryRetention} me={await formMember()} />
+              <OwnInquiryForm tel={config.tel} hours={config.hours} channel={channel} today={todayKstIso()} confirmNotice={confirmNotice} retention={config.inquiryRetention} me={await formMember()} policy={privacy} />
             </section>
             <aside>
               <div className="sgl-panel">

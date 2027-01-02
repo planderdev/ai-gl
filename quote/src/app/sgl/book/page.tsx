@@ -61,7 +61,7 @@ export default async function BookPage({ searchParams }: Props) {
         <div className="sgl-two">
           <section className="sgl-panel sgl-panel--plain">
             <h2 className="sgl-h3">예약자 정보</h2>
-            <BookForm sheetId={v.sheetId} posterId={v.posterId} date={v.date} people={v.people} tel={config.tel} cancelSummary={cancel} scope={v.scope} me={await formMember()} />
+            <BookForm sheetId={v.sheetId} posterId={v.posterId} date={v.date} people={v.people} tel={config.tel} cancelSummary={cancel} scope={v.scope} me={await formMember()} policy={config.privacy} />
           </section>
           <aside className="sgl-panel">
             {/* eslint-disable-next-line @next/next/no-img-element -- 포스터 이미지는 공개 여부를 확인하는 경로로 내보낸다 */}

@@ -15,7 +15,8 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "
 
 /** 상담 신청. 상세에서 넘어오면 보던 상품·출발일·인원이 미리 채워진다. 포스터 상품에서 넘어오면(poster) 문의 내용에 그 상품 이름이 미리 적힌다 */
 export default async function ConsultPage({ searchParams }: Props) {
-  if (!(await guardSite()).allowed) return null;
+  const access = await guardSite();
+  if (!access.allowed) return null;
   const sp = await searchParams;
   const catalog = await loadCatalog();
   const { config, packages } = catalog;
@@ -31,7 +32,7 @@ export default async function ConsultPage({ searchParams }: Props) {
         <p className="sgl-sub" style={{ marginBottom: 32 }}>일정·인원·예산을 알려 주시면 담당자가 맞는 상품과 출발일을 안내해 드립니다.</p>
         <div className="sgl-two">
           <section className="sgl-panel sgl-panel--plain">
-            <ConsultForm me={await formMember()} tel={config.tel} retention={config.inquiryRetention} regions={[...new Set(packages.map((p) => p.region))]} packages={packages.map((p) => ({ id: p.id, title: `${p.title}${p.airline ? ` (${p.airline})` : ""}`, region: p.region }))}
+            <ConsultForm policy={access.config.privacy} me={await formMember()} tel={config.tel} retention={config.inquiryRetention} regions={[...new Set(packages.map((p) => p.region))]} packages={packages.map((p) => ({ id: p.id, title: `${p.title}${p.airline ? ` (${p.airline})` : ""}`, region: p.region }))}
               initial={{ packageId, sheetId: hit?.sheet.id ?? "", date, people: one(sp.pax).replace(/\D/g, "").slice(0, 2), message: poster ? `[포스터 상품] ${poster.title} 문의드립니다.` : "" }} />
           </section>
           <aside>
