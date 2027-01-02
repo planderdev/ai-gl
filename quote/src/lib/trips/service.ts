@@ -105,12 +105,16 @@ function fromSettlement(st: Settlement): Trip {
   };
 }
 
-/** 예약 + 정산 → 행사 목록(출발일 빠른 순, 날짜 없는 건은 뒤로) */
-export async function listTrips(): Promise<Trip[]> {
+/**
+ * 예약 + 정산 → 행사 목록(출발일 빠른 순, 날짜 없는 건은 뒤로). 조회 화면은 한쪽을 읽지 못해도 나머지로 연다.
+ * 이 목록으로 계산한 값을 **저장**할 때는 `strict` 로 읽는다 — 읽지 못한 쪽을 없는 것으로 보고 줄어든 값을 적지 않게 던진다.
+ */
+export async function listTrips(opts: { strict?: boolean } = {}): Promise<Trip[]> {
+  const orEmpty = <T,>(label: string, p: Promise<T[]>): Promise<T[]> => (opts.strict ? p : p.catch((e) => { console.error(`[trips] ${label} 읽지 못했습니다`, e); return []; }));
   const [bookings, settlements, sheets] = await Promise.all([
-    listItems(collectionById("bookings")!).catch((e) => { console.error("[trips] 예약을 읽지 못했습니다", e); return [] as CmsItem[]; }),
-    listSettlements().catch((e) => { console.error("[trips] 정산을 읽지 못했습니다", e); return [] as Settlement[]; }),
-    products().list().catch(() => []),
+    orEmpty("예약을", listItems(collectionById("bookings")!)),
+    orEmpty("정산을", listSettlements()),
+    orEmpty("여행상품을", products().list()),
   ]);
   const regionOf = new Map(sheets.map((p) => [p.id, p.region]));
   const byBooking = new Map(settlements.filter((x) => x.bookingId).map((x) => [x.bookingId!, x]));

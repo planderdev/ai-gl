@@ -1,5 +1,5 @@
 import { blobReadJson, blobWriteJson } from "@/lib/store/blob-collection";
-import { collection, nowIso, readDoc, recordCollection, storeDriver, writeDoc } from "@/lib/store/collection";
+import { collection, nowIso, readDoc, readDocForSave, recordCollection, storeDriver, writeDoc } from "@/lib/store/collection";
 import { isFileName } from "@/lib/store/files";
 import { picksOf, sectionProblem } from "@/lib/sgl/section-rules";
 import { MEMBER_COLLECTION, MEMBER_LOCKED_FIELDS } from "@/lib/members/labels";
@@ -139,4 +139,6 @@ export async function removeItem(cid: string, id: string) {
 }
 
 export const getSiteSettings = () => readDoc<Record<string, unknown>>("cms-settings", {});
-export async function saveSiteSettings(patch: Record<string, unknown>) { const cur = await getSiteSettings(); return writeDoc("cms-settings", { ...cur, ...patch, updated_at: nowIso() }); }
+/** 편집 · 저장의 바탕으로 쓸 설정. 읽지 못하면 던진다(빈 설정을 바탕으로 저장해 다른 칸을 지우지 않게) */
+export const getSiteSettingsForSave = () => readDocForSave<Record<string, unknown>>("cms-settings", {});
+export async function saveSiteSettings(patch: Record<string, unknown>) { const cur = await getSiteSettingsForSave(); return writeDoc("cms-settings", { ...cur, ...patch, updated_at: nowIso() }); }

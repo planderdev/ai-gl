@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { COLLECTIONS } from "../src/lib/cms/schema";
-import { cmsStore, saveSiteSettings, getSiteSettings } from "../src/lib/cms/service";
+import { cmsStore, saveSiteSettings, getSiteSettingsForSave } from "../src/lib/cms/service";
 
 async function main() {
   const args = process.argv.slice(2);
@@ -19,7 +19,7 @@ async function main() {
     console.log(`seeded ${c.id}: ${list.length}건 ← ${c.source ?? "코드"}${c.sourceGroup ? `#${c.sourceGroup}` : ""}`);
   }
   const s = JSON.parse(readFileSync(path.join(root, "admin/data/settings.json"), "utf8")) as Record<string, unknown>;
-  const cur = await getSiteSettings();
+  const cur = await getSiteSettingsForSave();
   if (!Object.keys(cur).length || force) {
     const flat: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(s)) if (typeof v !== "object" || v === null) flat[k] = v;

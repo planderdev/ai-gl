@@ -7,7 +7,7 @@ import { decodeId } from "@/lib/api";
 import { currentActor } from "@/lib/auth/access";
 import { canActor, denyMessage } from "@/lib/auth/roles";
 import { SETTINGS_TABS, settingsTabById } from "@/lib/cms/schema";
-import { getSiteSettings } from "@/lib/cms/service";
+import { getSiteSettingsForSave } from "@/lib/cms/service";
 import { agentStatus } from "@/lib/agent/llm";
 import { alimtalkStatus } from "@/lib/notify/alimtalk";
 
@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage({ params }: PageProps<"/mng/cms/settings/[tab]">) {
   const tab = settingsTabById(decodeId((await params).tab));
   if (!tab) notFound();
-  const value = await getSiteSettings();
+  // 읽지 못하면 화면을 열지 않는다 — 빈 칸으로 열린 폼을 저장하면 그 탭의 값이 모두 지워진다
+  const value = await getSiteSettingsForSave();
   // 알림 설정 탭에는 저장 폼 아래에 연동 상태 · 시험 발송 · 권장 템플릿 문안 · 발송 기록을 함께 보여 준다
   const notify = tab.id === "notify" ? await alimtalkStatus() : null;
   // 알림 설정을 바꾸고 시험 발송하는 일은 관리자만(서버가 막고, 화면은 버튼을 잠그고 이유를 보여 준다)

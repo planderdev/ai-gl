@@ -21,9 +21,10 @@ export const AGE_BANDS = ["20대 이하", "30대", "40대", "50대", "60대", "7
 export const ageBand = (age: number | null) => (age == null ? "미입력" : age < 30 ? "20대 이하" : age < 40 ? "30대" : age < 50 ? "40대" : age < 60 ? "50대" : age < 70 ? "60대" : "70대 이상");
 export const GENDER_LABEL: Record<string, string> = { M: "남", F: "여" };
 
-export async function customerStats(today: string): Promise<{ stats: CustomerStat[]; trips: Trip[]; customers: CmsItem[] }> {
+/** 고객 분석. 여기서 나온 값을 고객 목록에 저장할 때는 `strict` — 예약 · 정산 · 고객 목록 가운데 하나라도 읽지 못하면 던진다(실적을 줄여 적거나 있는 고객을 또 만들지 않게) */
+export async function customerStats(today: string, opts: { strict?: boolean } = {}): Promise<{ stats: CustomerStat[]; trips: Trip[]; customers: CmsItem[] }> {
   const c = collectionById("customers")!;
-  const [trips, customers] = await Promise.all([listTrips(), listItems(c).catch(() => [] as CmsItem[])]);
+  const [trips, customers] = await Promise.all([listTrips(opts), opts.strict ? listItems(c) : listItems(c).catch(() => [] as CmsItem[])]);
   const byKey = new Map(customers.map((x) => [keyOf(s(x.name), s(x.phone)), x]));
   const m = new Map<string, CustomerStat>();
   for (const t of trips) {
@@ -74,7 +75,7 @@ function customerChange(c: CollectionDef, g: CustomerStat, cur: CmsItem | undefi
  */
 export async function syncCustomersFromTrips(today: string) {
   const c = collectionById("customers")!;
-  const { stats, customers } = await customerStats(today);
+  const { stats, customers } = await customerStats(today, { strict: true });
   const byPhone = byPhoneOf(customers);
   let seq = Number(await nextId(c)), created = 0, updated = 0, skipped = 0;
   const changed: CmsItem[] = [];
@@ -97,14 +98,14 @@ let queue: Promise<unknown> = Promise.resolve();
  * 예약자 한 명(연락처 기준)만 고객 목록에 넣거나 갱신한다. 규칙과 채우는 값은 ‘예약에서 고객 불러오기’와 같다.
  * - 연락처가 없거나 그 연락처의 예약이 없으면 건너뛴다(skipped). 값이 같으면 쓰지 않는다(same).
  * - create: false 면 이미 있는 고객만 갱신하고 새로 만들지 않는다.
- * - 고객 목록을 읽지 못하면 던진다(없는 고객으로 잘못 보고 같은 사람을 또 만들지 않게).
+ * - 고객 목록 · 예약 · 정산을 읽지 못하면 던진다(실적을 줄여 적거나, 없는 고객으로 잘못 보고 같은 사람을 또 만들지 않게).
  */
 export function syncCustomerByPhone(phone: unknown, today: string, opts: { create?: boolean } = {}): Promise<CustomerSyncResult> {
   const run = async (): Promise<CustomerSyncResult> => {
     const pk = phoneKey(phone);
     if (!pk) return "skipped";
     const c = collectionById("customers")!;
-    const g = (await customerStats(today)).stats.find((x) => x.key === pk);
+    const g = (await customerStats(today, { strict: true })).stats.find((x) => x.key === pk);
     if (!g) return "skipped";
     const cur = byPhoneOf(await listItems(c)).get(pk);
     if (!cur && opts.create === false) return "skipped";

@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getSiteSettings } from "@/lib/cms/service";
 import { todayKst } from "@/lib/crawler/airseoul";
-import { readDoc, writeDoc } from "@/lib/store/collection";
+import { readDoc, readDocForSave, writeDoc } from "@/lib/store/collection";
 import { agentSettings, type AgentStatus } from "./labels";
 
 /**
@@ -27,10 +27,12 @@ const g = globalThis as unknown as { __aiglAgentClient?: Anthropic };
 export const agentClient = () => (g.__aiglAgentClient ??= new Anthropic({ maxRetries: 2, timeout: 120_000 }));
 
 interface Usage { day: string; n: number }
-const usage = () => readDoc<Usage>("agent-usage", { day: "", n: 0 });
+const NO_USAGE: Usage = { day: "", n: 0 };
+const usage = () => readDoc<Usage>("agent-usage", NO_USAGE);
 /** 오늘 보낸 요청 수(한도 검사용 — 사람 · 내용은 적지 않는다) */
 export async function usedToday(): Promise<number> { const u = await usage(), today = todayKst(); return u.day === today ? u.n : 0; }
-export async function bumpUsage(): Promise<number> { const today = todayKst(), u = await usage(); const n = (u.day === today ? u.n : 0) + 1; await writeDoc("agent-usage", { day: today, n }); return n; }
+/** 한 번 더 센다. 지금까지 센 수를 읽지 못하면 던진다 — 1 로 되돌려 적으면 하루 한도가 풀린다(그 요청은 AI 로 나가지 않는다) */
+export async function bumpUsage(): Promise<number> { const today = todayKst(), u = await readDocForSave<Usage>("agent-usage", NO_USAGE); const n = (u.day === today ? u.n : 0) + 1; await writeDoc("agent-usage", { day: today, n }); return n; }
 
 export async function agentStatus(): Promise<AgentStatus> {
   const s = agentSettings(await getSiteSettings()), key = keyState(), used = await usedToday().catch(() => 0);

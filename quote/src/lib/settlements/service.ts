@@ -3,7 +3,7 @@ import { collection, newId, nowIso, recordCollection } from "@/lib/store/collect
 import { addDays } from "@/lib/pricing/date";
 import { computeRow } from "@/lib/pricing/engine";
 import { buildContext, products } from "@/lib/products/service";
-import { getSettings } from "@/lib/masters/service";
+import { getSettingsForSave } from "@/lib/masters/service";
 import type { SglBooking } from "@/lib/sgl/bookings";
 import { ForbiddenError, assertCan, canActor, denyMessage, type Actor } from "@/lib/auth/roles";
 import { lineKey, linkedEditMessage, linkedLockMessage, linkedRemoveMessage, voucherCodeByLine } from "@/lib/expenses/labels";
@@ -97,7 +97,7 @@ export async function createSettlement(input: SettlementInput): Promise<Settleme
     productName: cost?.product.name ?? input.productName ?? "", region: cost?.product.region ?? input.region ?? "", customerName: input.customerName,
     departDate: input.departDate, returnDate: addDays(input.departDate, nights), nights, people: input.people,
     saleAmount: input.saleAmount ?? (cost ? salePerPersonOf(cost.row) * input.people : 0), receipts, paidAmount: 0,
-    exchangeRate: cost?.product.exchangeRate ?? input.exchangeRate ?? (await getSettings()).exchangeRate, lines: cost?.lines ?? [],
+    exchangeRate: cost?.product.exchangeRate ?? input.exchangeRate ?? (await getSettingsForSave()).exchangeRate, lines: cost?.lines ?? [],
     manager: input.manager, confirmed: false, closed: false, memo: input.memo, createdAt: now, updatedAt: now,
   }));
 }
