@@ -44,6 +44,8 @@ export default async function OwnInquiryPage({ searchParams }: Props) {
   const { config, allowed, preview, confirmNotice } = await inquiryFormAccess();
   if (!allowed) notFound();
   const channel = inquiryChannelOf(one((await searchParams).ch));
+  // 처리방침 링크는 글이 있고 고객 사이트가 열려 있을 때만 — 닫혀 있으면 `/sgl/privacy` 도 고객에게 열리지 않는다
+  const privacy = config.privacy && config.status === "open";
   return (
     <div className={`sgl ${suit.variable}`}>
       <header className="sgl-bar">
@@ -84,7 +86,12 @@ export default async function OwnInquiryPage({ searchParams }: Props) {
       <footer className="sgl-footer">
         <div className="sgl-footer__top">
           <span className="sgl-logo"><LogoMark brand={config.brand} /></span>
-          {config.instagramUrl && <nav className="sgl-footer__links" aria-label="바로가기"><a href={config.instagramUrl} target="_blank" rel="noreferrer">인스타그램</a></nav>}
+          {(config.instagramUrl || privacy) && (
+            <nav className="sgl-footer__links" aria-label="바로가기">
+              {config.instagramUrl && <a href={config.instagramUrl} target="_blank" rel="noreferrer">인스타그램</a>}
+              {privacy && <Link href="/sgl/privacy" prefetch={false}>개인정보처리방침</Link>}
+            </nav>
+          )}
         </div>
         <p><span>{config.company}</span> · <span>대표 {config.ceo}</span> · <span>사업자등록번호 {config.bizNo}</span> · <span>관광사업 등록번호 {config.license}</span></p>
         <p>{config.address} · <span>고객센터 <a href={`tel:${config.tel}`}>{config.tel}</a> ({config.hours})</span></p>

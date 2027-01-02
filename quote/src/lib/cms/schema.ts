@@ -7,12 +7,13 @@ import type { Permission } from "@/lib/auth/roles";
 import { MEMBER_COLLECTION, MEMBER_GRADES, MEMBER_RETENTION_DEFAULT, MEMBER_STATUS } from "@/lib/members/labels";
 import { AIRLINES } from "@/lib/format";
 import { ACCOUNTS, ACCOUNTS_SETTING, ACCOUNT_MAX, SETTLEMENT_ACCOUNT_SETTING } from "@/lib/expenses/labels";
+import { PRIVACY_DATE_FIELD, PRIVACY_DATE_MAX, PRIVACY_TEXT_FIELD, PRIVACY_TEXT_MAX } from "@/lib/sgl/privacy";
 import { SECTION_LAYOUTS, SECTION_LIMIT_DEFAULT, SECTION_LIMIT_MAX, SECTION_PLACES, SECTION_SEEDS, SECTION_SORTS, SECTION_SOURCES, SECTION_SUB_MAX, SECTION_TITLE_MAX } from "@/lib/sgl/section-rules";
 
 export type FieldType = "text" | "textarea" | "html" | "number" | "select" | "boolean" | "date" | "datetime" | "list" | "json" | "password" | "image" | "picks"; // image = 올린 이미지 한 장의 파일 이름(`/api/cms-files`) · picks = 선택지에서 여러 개를 골라 순서대로 둔 값의 배열
 /** optionsFrom = 다른 컬렉션에 등록된 이름을 선택지로 쓰는 칸(예: 지역의 국가). 수정 화면이 `withLinkedOptions` 로 채운다 */
 /** showIf = [다른 칸 이름, 값]: 그 칸의 값이 같을 때만 이 칸을 보인다(값은 숨겨도 지우지 않는다) */
-export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; optionsFrom?: string; help?: string; full?: boolean; readonly?: boolean; showIf?: [string, string] }
+export interface FieldDef { name: string; label: string; type: FieldType; options?: [string, string][]; optionsFrom?: string; help?: string; full?: boolean; readonly?: boolean; showIf?: [string, string]; rows?: number } // rows = 여러 줄 칸의 높이(줄 수)
 export interface SectionDef { title: string; fields: FieldDef[] }
 export interface ColumnDef { key: string; label: string; type?: "text" | "status" | "number" | "date" | "boolean" | "money"; width?: string }
 export interface CollectionDef {
@@ -405,6 +406,11 @@ export const SETTINGS_TABS: { id: string; label: string; sections: SectionDef[] 
       t("inquiry_retention_text", "상담 문의 보유 기간(동의 문구)", { full: true, help: "문의폼(/sgl-inquiry)과 고객 사이트 상담 폼의 개인정보 동의 문구 가운데 ‘보유 기간’ 줄에 그대로 보이는 문장입니다. 회사 개인정보처리방침에 적힌 상담 문의 보유 기간을 그대로 적으세요(80자까지). 비워 두면 ‘상담 접수일로부터 1년 또는 삭제 요청 시까지’로 보입니다. 접수할 때 고객이 본 문장이 그 문의에 함께 남습니다. 보유 기간이 지난 문의는 자동으로 지워지지 않으니 문의관리에서 직접 지우세요." })] },
     { title: "회원 로그인(카카오)", fields: [b("member_login_open", "회원 로그인 공개", { full: true, help: "켜면 고객 사이트 머리줄에 ‘로그인’이 생기고 카카오 로그인으로 가입 · 로그인하고 마이페이지(/sgl/me — 예약 내역 · 문의 내역 · 내 정보)를 쓸 수 있습니다(/sgl/login). 꺼 두면 고객에게는 열리지 않고(404), 로그인한 관리자만 미리 볼 수 있습니다. 카카오 로그인 열쇠(환경 변수 KAKAO_REST_API_KEY)가 없으면 켜도 열리지 않습니다. 가입 화면의 문구와 개인정보 동의 문구를 확인한 뒤 켜세요. 가입한 회원은 고객 › 회원 목록에 쌓입니다." }),
       t("member_retention_text", "회원 정보 보유 기간(동의 문구)", { full: true, help: `가입 화면의 개인정보 동의 문구 가운데 ‘보유 기간’ 줄에 그대로 보이는 문장입니다. 회사 개인정보처리방침에 적힌 회원 정보 보유 기간을 그대로 적으세요(80자까지). 비워 두면 ‘${MEMBER_RETENTION_DEFAULT}’로 보입니다. 가입할 때 회원이 본 문장이 그 회원 기록에 남습니다.` })] },
+    // 고객 사이트의 개인정보처리방침 화면(/sgl/privacy). 읽는 곳은 `sgl/privacy.ts`. 글은 회사가 정하는 문서라 코드에 기본 문장이 없다 — 비워 두면 화면과 푸터 링크가 닫힌다
+    { title: "개인정보처리방침", fields: [
+      ta(PRIVACY_TEXT_FIELD, "개인정보처리방침 전문", { rows: 16, help: `회사 개인정보처리방침 전문을 그대로 붙여 넣으세요(${PRIVACY_TEXT_MAX.toLocaleString("ko-KR")}자까지). 넣으면 고객 사이트에 처리방침 화면(/sgl/privacy)이 열리고 고객 사이트 · 문의폼의 화면 아래에 ‘개인정보처리방침’ 링크가 생깁니다. 비워 두면 화면과 링크가 닫힙니다. 줄 맨 앞의 ‘# ’ 는 큰 제목, ‘## ’ 는 작은 제목, ‘- ’ 는 목록으로 보이고 빈 줄은 문단을 나눕니다. HTML 은 쓰지 않습니다(적으면 글자 그대로 보입니다).` }),
+      t(PRIVACY_DATE_FIELD, "시행일", { help: `처리방침 제목 아래에 ‘시행일 …’로 그대로 보이는 한 줄입니다(예: 2027-01-05, ${PRIVACY_DATE_MAX}자까지). 비우면 보이지 않습니다.` }),
+    ] },
     { title: "브랜드 · 상담 채널", fields: [t("sgl_brand_name", "브랜드명", { help: "비우면 SGL" }), t("sgl_tel", "고객센터 전화", { help: "비우면 1544-7567" }), t("sgl_hours", "상담 시간", { help: "비우면 평일 09:00~18:00" }), t("sgl_kakao_url", "카카오톡 채널 주소", { help: "https://pf.kakao.com/… 넣으면 상담 버튼이 생깁니다" }), t("sgl_instagram_url", "인스타그램 주소")] },
     { title: "가격 노출", fields: [sel("sgl_price_mode", "판매가 기준", [["direct_first", "여행상품의 실제 판매가 우선, 없으면 마진 판매가"], ["direct_only", "실제 판매가를 적은 날짜만 가격 공개"]]), n("sgl_price_margin", "마진 판매가에 쓸 마진(%)", { help: "비우면 여행상품 마진 중 가장 높은 값" }), sel("sgl_price_round", "올림 단위(원)", [["1000", "1,000원"], ["10000", "10,000원"], ["100", "100원"]])] },
     { title: "예약 조건", fields: [n("sgl_min_people", "최소 인원", { help: "비우면 2명" }), n("sgl_max_people", "온라인 예약 최대 인원", { help: "비우면 8명 · 넘으면 상담으로 안내" }), n("sgl_booking_lead_days", "온라인 예약 마감(출발 며칠 전)", { help: "비우면 7일 · 그보다 임박한 출발일은 상담으로 안내" })] },

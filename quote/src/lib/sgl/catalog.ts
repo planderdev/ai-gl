@@ -10,6 +10,7 @@ import { publicCourseName, roundsOf, saleTypeOf, stayText } from "@/lib/products
 import { productGroups, products, quoteProduct, sortSheets } from "@/lib/products/service";
 import { staysOf } from "@/lib/pricing/engine";
 import { parseCancelTable } from "./cancel";
+import { hasPrivacy } from "./privacy";
 import { addDaysIso, CARD_PHOTOS, GALLERY_PHOTOS, playText, regionInfo, retentionText, SGL_DEFAULTS, todayKstIso, type PayMethod, type PublicDeparture, type PublicPackage, type PublicSheet, type SglConfig } from "./config";
 
 type Raw = Record<string, unknown>;
@@ -51,6 +52,7 @@ export function toConfig(s: Raw): SglConfig {
     cancel: { freeDays: Math.max(0, num(s.cancel_free_days, 0)), feePercent: Math.min(100, Math.max(0, num(s.cancel_fee_percent, 0))), tiers: parseCancelTable(s.cancel_fee_table).tiers },
     tossClientKey: toss?.clientKey ?? null,
     inquiryRetention: retentionText(s.inquiry_retention_text),
+    privacy: hasPrivacy(s),
   };
 }
 export const loadConfig = async () => toConfig(await getSiteSettings());

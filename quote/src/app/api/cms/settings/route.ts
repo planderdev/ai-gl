@@ -5,6 +5,7 @@ import { getSiteSettings, saveSiteSettings } from "@/lib/cms/service";
 import { AGENT_SETTING_PREFIX } from "@/lib/agent/labels";
 import { NOTIFY_SETTING_PREFIX, sameSetting } from "@/lib/notify/labels";
 import { cancelTableProblem } from "@/lib/sgl/cancel";
+import { PRIVACY_DATE_FIELD, PRIVACY_TEXT_FIELD, privacyDateProblem, privacyTextProblem } from "@/lib/sgl/privacy";
 import { blankProblem, cleanCode, CODE_SETTING_PREFIX } from "@/lib/products/codes";
 import { PLUUUG_RETENTION_FIELD, PLUUUG_RETENTION_MAX, PLUUUG_RETENTION_MIN, retentionMonthsOf } from "@/lib/customers/pluuug";
 
@@ -15,12 +16,21 @@ export const GET = handle(async () => json(await getSiteSettings()));
  * 알림 설정(`alimtalk_*`)을 **바꾸는** 저장은 관리자만 한다(권한 `notify.manage` — 2026-12-08 사용자 결정). 값이 지금과 같으면 막지 않는다.
  * 에이전트 설정(`agent_*`)을 바꾸는 저장도 관리자만 한다(권한 `agent.manage` — 고객 정보가 AI 로 나가는 범위를 정하는 칸이다).
  * 플러그 문의 보유 기간(`pluuug_retention_months`)은 비우거나 1~120 사이의 정수만 받는다(틀린 값이 저장돼 가져오기가 까닭 없이 잠기지 않게).
+ * 개인정보처리방침 글(`privacy_policy_text`)은 글자만, 정해 둔 길이까지 받는다(역할 구분 없음 — 같은 묶음의 다른 칸과 같다).
  */
 export const PUT = handle(async (req: Request) => {
   const patch = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) return fail("invalid_json", 400);
   if ("cancel_fee_table" in patch) {
     const problem = cancelTableProblem(patch.cancel_fee_table);
+    if (problem) return fail(problem, 400);
+  }
+  if (PRIVACY_TEXT_FIELD in patch) {
+    const problem = privacyTextProblem(patch[PRIVACY_TEXT_FIELD]);
+    if (problem) return fail(problem, 400);
+  }
+  if (PRIVACY_DATE_FIELD in patch) {
+    const problem = privacyDateProblem(patch[PRIVACY_DATE_FIELD]);
     if (problem) return fail(problem, 400);
   }
   // 상품 코드의 빈 자리 표기(`pcode_*`)는 영문 · 숫자 1~4자만 받고 대문자로 맞춰 저장한다(빈 값 = 기본값)

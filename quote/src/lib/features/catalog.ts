@@ -212,7 +212,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { name: "취소/환불 설정", desc: "무료 취소 가능 일수, 취소 수수료율, 노쇼·우천 규정을 정합니다. 회사 약관의 취소 수수료 표(출발 며칠 전까지 몇 %)를 넣으면 환불 계산과 고객 사이트·예약 문서의 취소 안내가 그 표를 따릅니다.", href: "/mng/cms/settings/cancellation" },
       { name: "회계 설정", desc: "지출결의서의 사용계정으로 고를 회사 계정과목 목록과, 정산 지급 결의서에 넣을 계정을 정합니다.", href: "/mng/cms/settings/accounting" },
       { name: "상품 코드 설정", desc: "상품 코드에서 구성에 없는 자리를 무엇으로 채울지 정합니다(항공 미포함 NN, 호텔·골프장·이동 없음 00).", href: "/mng/cms/settings/product-code" },
-      { name: "고객 사이트 설정", desc: "사이트 공개, 브랜드·상담 채널·사업자 정보, 판매가 기준(마진 · 올림 단위), 온라인 예약 인원 범위와 마감일을 정합니다.", href: "/mng/cms/settings/sgl" },
+      { name: "고객 사이트 설정", desc: "사이트 공개, 브랜드·상담 채널·사업자 정보, 판매가 기준(마진 · 올림 단위), 온라인 예약 인원 범위와 마감일을 정합니다. 개인정보처리방침 전문을 붙여 넣으면 고객 사이트에 처리방침 화면(/sgl/privacy)과 화면 아래 링크가 열립니다.", href: "/mng/cms/settings/sgl" },
     ],
   },
   {

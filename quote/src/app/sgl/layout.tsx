@@ -58,6 +58,8 @@ export default async function SglLayout({ children }: { children: React.ReactNod
               <Link href="/sgl/lookup">예약 조회 · 결제</Link>
               <MemberNavLink member={member} />
               {config.instagramUrl && <a href={config.instagramUrl} target="_blank" rel="noreferrer">인스타그램</a>}
+              {/* 설정에 처리방침 글이 있을 때만(없으면 그 화면도 닫혀 있다) */}
+              {config.privacy && <Link href="/sgl/privacy" prefetch={false}>개인정보처리방침</Link>}
             </nav>
           </div>
           <p><span>{config.company}</span> · <span>대표 {config.ceo}</span> · <span>사업자등록번호 {config.bizNo}</span> · <span>관광사업 등록번호 {config.license}</span></p>

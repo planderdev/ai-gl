@@ -139,6 +139,8 @@ export interface SglConfig {
   tossClientKey: string | null;
   /** 상담 문의 동의 문구의 보유 기간 줄(설정에 적은 처리방침의 문장, 없으면 기본 문장) */
   inquiryRetention: string;
+  /** 개인정보처리방침 글이 설정에 있는가(푸터 링크와 `/sgl/privacy` 를 여는 조건). 글 자체는 여기 싣지 않는다 — 이 값은 화면 데이터로 내려간다 */
+  privacy: boolean;
 }
 
 /** 예약금: 정책이 없거나 부분결제를 꺼 두었거나 총액 이상이면 null(전액 결제만) */
